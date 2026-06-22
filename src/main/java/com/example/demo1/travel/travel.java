@@ -9,6 +9,6 @@ public class travel {
 
     @RequestMapping("/hello")
     public String test() {
-        return "hello world";
+        return "world";
     }
 }
