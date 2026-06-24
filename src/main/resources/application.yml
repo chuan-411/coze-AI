@@ -22,4 +22,14 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 server:
-  port: 8080
+  port: 8081
+
+coze:
+  api:
+    base-url: https://api.coze.cn
+    pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}
+    bot:
+      recommend: 7654845267112116251
+      route: 7654873882366181410
+      budget: 7654906720103481353
+      avoid-pit: 7654914624433094719

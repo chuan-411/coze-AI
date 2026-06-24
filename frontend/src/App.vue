@@ -1,111 +1,142 @@
 <template>
   <div id="app">
-    <div class="hero">
-      <h1>🍜 AI 智能美食推荐</h1>
-      <p>基于 Coze 智能体 · 发现你身边的宝藏餐厅</p>
-    </div>
+    <!-- ===== 导航栏 ===== -->
+    <nav class="navbar">
+      <span class="logo">🍜 美食推荐</span>
+      <div class="nav-links">
+        <button
+          :class="['nav-btn', { active: currentPage === 'home' }]"
+          @click="switchPage('home')"
+        >
+          🏠 首页
+        </button>
+        <button
+          :class="['nav-btn', { active: currentPage === 'chat' }]"
+          @click="switchPage('chat')"
+        >
+          🤖 AI 助手
+        </button>
+      </div>
+    </nav>
 
-    <div class="stats">
-      <div class="stat-item">
-        <span class="stat-num">{{ total }}</span>
-        <span class="stat-label">收录餐厅</span>
+    <!-- ===== 首页（美食浏览） ===== -->
+    <div v-if="currentPage === 'home'" class="home-page">
+      <div class="hero">
+        <h1>🍜 AI 智能美食推荐</h1>
+        <p>基于 Coze 智能体 · 发现你身边的宝藏餐厅</p>
       </div>
-      <div class="stat-item">
-        <span class="stat-num">{{ cuisines.length }}</span>
-        <span class="stat-label">菜系种类</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">{{ cities.length }}</span>
-        <span class="stat-label">覆盖城市</span>
-      </div>
-    </div>
 
-    <div class="filter-card-row">
-      <div class="filter-bar">
-        <div class="filter-group">
-          <span class="filter-label">🏙️ 城市</span>
-          <div class="filter-btns">
-            <button
-              v-for="city in cities"
-              :key="city"
-              class="filter-btn"
-              :class="{ active: selectedCity === city }"
-              @click="selectedCity = city; pageNum = 1; fetchRestaurants()"
-            >
-              {{ city }}
-            </button>
-            <button
-              class="filter-btn"
-              :class="{ active: selectedCity === '' }"
-              @click="selectedCity = ''; pageNum = 1; fetchRestaurants()"
-            >
-              全部
-            </button>
-          </div>
+      <div class="stats">
+        <div class="stat-item">
+          <span class="stat-num">{{ total }}</span>
+          <span class="stat-label">收录餐厅</span>
         </div>
-        <div class="filter-group">
-          <span class="filter-label">🍽️ 菜系</span>
-          <div class="filter-btns">
-            <button
-              v-for="cuisine in cuisines"
-              :key="cuisine"
-              class="filter-btn"
-              :class="{ active: selectedCuisine === cuisine }"
-              @click="selectedCuisine = cuisine; pageNum = 1; fetchRestaurants()"
-            >
-              {{ cuisine }}
-            </button>
-            <button
-              class="filter-btn"
-              :class="{ active: selectedCuisine === '' }"
-              @click="selectedCuisine = ''; pageNum = 1; fetchRestaurants()"
-            >
-              全部
-            </button>
-          </div>
+        <div class="stat-item">
+          <span class="stat-num">{{ cuisines.length }}</span>
+          <span class="stat-label">菜系种类</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">{{ cities.length }}</span>
+          <span class="stat-label">覆盖城市</span>
         </div>
       </div>
 
-      <div class="card-wrap">
-        <div v-if="loading" class="loading">⏳ 加载美食中...</div>
-        <div v-else class="card-grid">
-          <div v-for="item in restaurantList" :key="item.id" class="card">
-            <div class="card-image">
-              <span class="card-emoji">🍽️</span>
-            </div>
-            <div class="card-body">
-              <div class="card-header">
-                <h3>{{ item.name }}</h3>
-                <span class="rating">⭐ {{ item.rating }}</span>
-              </div>
-              <div class="card-tags">
-                <span class="tag">{{ item.city }}</span>
-                <span class="tag">{{ item.cuisine }}</span>
-                <span class="price">¥{{ item.avgPrice }}</span>
-              </div>
-              <p class="desc">{{ item.description }}</p>
+      <div class="filter-card-row">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <span class="filter-label">🏙️ 城市</span>
+            <div class="filter-btns">
+              <button
+                v-for="city in cities"
+                :key="city"
+                class="filter-btn"
+                :class="{ active: selectedCity === city }"
+                @click="selectedCity = city; pageNum = 1; fetchRestaurants()"
+              >
+                {{ city }}
+              </button>
+              <button
+                class="filter-btn"
+                :class="{ active: selectedCity === '' }"
+                @click="selectedCity = ''; pageNum = 1; fetchRestaurants()"
+              >
+                全部
+              </button>
             </div>
           </div>
+          <div class="filter-group">
+            <span class="filter-label">🍽️ 菜系</span>
+            <div class="filter-btns">
+              <button
+                v-for="cuisine in cuisines"
+                :key="cuisine"
+                class="filter-btn"
+                :class="{ active: selectedCuisine === cuisine }"
+                @click="selectedCuisine = cuisine; pageNum = 1; fetchRestaurants()"
+              >
+                {{ cuisine }}
+              </button>
+              <button
+                class="filter-btn"
+                :class="{ active: selectedCuisine === '' }"
+                @click="selectedCuisine = ''; pageNum = 1; fetchRestaurants()"
+              >
+                全部
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-wrap">
+          <div v-if="loading" class="loading">⏳ 加载美食中...</div>
+          <div v-else class="card-grid">
+            <div v-for="item in restaurantList" :key="item.id" class="card">
+              <div class="card-image">
+                <span class="card-emoji">🍽️</span>
+              </div>
+              <div class="card-body">
+                <div class="card-header">
+                  <h3>{{ item.name }}</h3>
+                  <span class="rating">⭐ {{ item.rating }}</span>
+                </div>
+                <div class="card-tags">
+                  <span class="tag">{{ item.city }}</span>
+                  <span class="tag">{{ item.cuisine }}</span>
+                  <span class="price">¥{{ item.avgPrice }}</span>
+                </div>
+                <p class="desc">{{ item.description }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-row">
+        <div class="pagination-wrap" v-if="!isAll">
+          <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :total="total"
+            :page-sizes="[6, 12, 18]"
+            layout="total, sizes, prev, pager, next"
+            @size-change="fetchRestaurants"
+            @current-change="fetchRestaurants"
+          />
+        </div>
+        <div class="chart-wrap">
+          <h3>📊 各菜系人均消费统计</h3>
+          <div id="chart"></div>
         </div>
       </div>
     </div>
 
-    <div class="bottom-row">
-      <div class="pagination-wrap" v-if="!isAll">
-        <el-pagination
-          v-model:current-page="pageNum"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[6, 12, 18]"
-          layout="total, sizes, prev, pager, next"
-          @size-change="fetchRestaurants"
-          @current-change="fetchRestaurants"
-        />
+    <!-- ===== AI 助手独立页面 ===== -->
+    <div v-else class="chat-page">
+      <div class="chat-header">
+        <h1>🤖 AI 智能美食助手</h1>
+        <p>选择智能体，开始你的美食探索之旅</p>
       </div>
-      <div class="chart-wrap">
-        <h3>📊 各菜系人均消费统计</h3>
-        <div id="chart"></div>
-      </div>
+      <ChatBox />
     </div>
   </div>
 </template>
@@ -116,7 +147,20 @@ import axios from 'axios'
 import * as echarts from 'echarts'
 import { ElPagination } from 'element-plus'
 import 'element-plus/dist/index.css'
+import ChatBox from './components/ChatBox.vue'
 
+// ===== 页面切换 =====
+const currentPage = ref('home')
+const switchPage = (page) => {
+  currentPage.value = page
+  if (page === 'home') {
+    nextTick(() => {
+      renderChart()
+    })
+  }
+}
+
+// ===== 餐厅数据 =====
 const restaurantList = ref([])
 const loading = ref(true)
 const total = ref(0)
@@ -162,14 +206,30 @@ const renderChart = async () => {
     const chartDom = document.getElementById('chart')
     if (!chartDom) return
 
+    const existing = echarts.getInstanceByDom(chartDom)
+    if (existing) existing.dispose()
+
     const myChart = echarts.init(chartDom)
     const option = {
       tooltip: { trigger: 'axis' },
-      grid: { left: 70, right: 30, top: 30, bottom: 30 },
+      grid: {
+        left: 70,
+        right: 30,
+        top: 30,
+        bottom: 20,
+        containLabel: true   // 自动为标签预留空间
+      },
       xAxis: {
         type: 'category',
         data: data.map(item => item.cuisine),
-        axisLabel: { fontSize: 14, fontWeight: 500 }
+        axisLabel: {
+          fontSize: 11,
+          fontWeight: 500,
+          rotate: 0,
+          interval: 0,
+          margin: 8,
+          align: 'center'
+        }
       },
       yAxis: {
         type: 'value',
@@ -188,13 +248,22 @@ const renderChart = async () => {
             ]),
             borderRadius: [6, 6, 0, 0]
           },
-          barWidth: '40%',
+          barWidth: '38%',
           label: {
             show: true,
             position: 'top',
             formatter: '¥{c}',
-            fontSize: 13
+            fontSize: 12,
+            fontWeight: 600,
+            color: '#e67e22'
           }
+        }
+      ],
+      dataZoom: [
+        {
+          type: 'inside',
+          start: 0,
+          end: 100
         }
       ]
     }
@@ -228,10 +297,57 @@ body {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   padding: 14px 20px;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   background: #f8f4ef;
+}
+
+/* ===== 导航栏 ===== */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+.logo {
+  font-size: 20px;
+  font-weight: 700;
+  color: #e67e22;
+}
+.nav-links {
+  display: flex;
+  gap: 8px;
+}
+.nav-btn {
+  padding: 6px 18px;
+  border: none;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: #666;
+  transition: 0.2s;
+}
+.nav-btn:hover {
+  background: #f5ede6;
+}
+.nav-btn.active {
+  background: #e67e22;
+  color: white;
+}
+
+/* ===== 首页内容 ===== */
+.home-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
 }
 
 .hero {
@@ -282,13 +398,15 @@ body {
   color: #888;
 }
 
+/* 卡片区域和图表区域的比例调整 */
 .filter-card-row {
-  flex: 1;
+  flex: 2;                     /* 卡片占 2/3 */
   display: flex;
   gap: 14px;
   overflow: hidden;
   min-height: 0;
 }
+
 .filter-bar {
   flex: 0 0 24%;
   background: white;
@@ -354,7 +472,7 @@ body {
 .card-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
   overflow-y: auto;
   align-content: start;
@@ -383,7 +501,7 @@ body {
   font-size: 34px;
 }
 .card-body {
-  padding: 10px 14px 14px;
+  padding: 10px 10px 14px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -391,23 +509,22 @@ body {
 .card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  align-items: flex-start;
+  gap: 5px;
+  margin-bottom: 6px;
 }
 .card-header h3 {
-  font-size: 15px;
+  font-size: 14px;
   color: #2c3e50;
   font-weight: 600;
-  white-space: normal;
   word-break: break-word;
   line-height: 1.3;
 }
 .rating {
   background: #fef0e0;
-  padding: 1px 8px;
-  border-radius: 16px;
-  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 14px;
+  font-size: 10px;
   color: #e67e22;
   white-space: nowrap;
   flex-shrink: 0;
@@ -415,24 +532,26 @@ body {
 .card-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 5px;
+  gap: 3px 5px;
+  margin-bottom: 6px;
 }
 .tag {
   background: #f0ebe6;
-  padding: 1px 8px;
-  border-radius: 12px;
-  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  font-size: 9px;
   color: #666;
+  white-space: nowrap;
 }
 .price {
   font-weight: 700;
   color: #e67e22;
-  font-size: 13px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 .desc {
   color: #999;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -440,11 +559,13 @@ body {
   overflow: hidden;
 }
 
+/* 图表区域占 1/3，保证足够高度展示标签 */
 .bottom-row {
-  flex: 0 0 28vh;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-height: 220px;
 }
 .pagination-wrap {
   display: flex;
@@ -458,6 +579,7 @@ body {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 .chart-wrap h3 {
   font-size: 15px;
@@ -470,6 +592,35 @@ body {
   min-height: 0;
 }
 
+/* ===== AI 助手独立页面 ===== */
+.chat-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+  overflow: hidden;
+}
+.chat-header {
+  text-align: center;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+.chat-header h1 {
+  font-size: 28px;
+  color: #e67e22;
+}
+.chat-header p {
+  color: #888;
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+/* ===== 响应式 ===== */
+@media (max-width: 1300px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+}
 @media (max-width: 1100px) {
   .filter-card-row {
     flex-direction: column;
@@ -479,7 +630,11 @@ body {
     max-height: 140px;
   }
   .bottom-row {
-    flex: 0 0 25vh;
+    flex: 0 0 30vh;
+    min-height: 200px;
+  }
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   }
 }
 </style>
