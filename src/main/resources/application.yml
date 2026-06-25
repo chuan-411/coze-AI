@@ -33,3 +33,7 @@ coze:
       route: 7654873882366181410
       budget: 7654906720103481353
       avoid-pit: 7654914624433094719
+# JWT 配置
+jwt:
+  secret: mySecretKeyForJwt2026FoodRecommendSystem32Bytes!
+  expiration: 86400000
