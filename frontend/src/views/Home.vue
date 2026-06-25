@@ -72,8 +72,15 @@
           <div v-for="item in restaurantList" :key="item.id" class="card">
             <div class="card-image">
               <span class="card-emoji">🍽️</span>
+              <button
+                class="fav-btn"
+                :class="{ favorited: item.favorited }"
+                @click.stop="toggleFavorite(item)"
+              >
+                {{ item.favorited ? '❤️' : '🤍' }}
+              </button>
             </div>
-            <div class="card-body">
+            <div class="card-body" @click="goToDetail(item.id)">
               <div class="card-header">
                 <h3>{{ item.name }}</h3>
                 <span class="rating">⭐ {{ item.rating }}</span>
@@ -112,12 +119,15 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
-import axios from 'axios'
+import { useRouter } from 'vue-router'
+import axios from '../utils/request'
 import * as echarts from 'echarts'
 import { ElPagination } from 'element-plus'
 import 'element-plus/dist/index.css'
 
-// ===== 餐厅数据 =====
+const router = useRouter()
+
+// ===== 数据 =====
 const restaurantList = ref([])
 const loading = ref(true)
 const total = ref(0)
@@ -131,6 +141,23 @@ const selectedCuisine = ref('')
 
 const isAll = computed(() => selectedCity.value === '' && selectedCuisine.value === '')
 
+// ===== 获取收藏列表（用于标记） =====
+const fetchFavorites = async () => {
+  try {
+    const res = await axios.get('/favorites/list')
+    if (res.data.code === 200) {
+      const records = res.data.data.records || []
+      const favIds = records.map(item => item.id)
+      restaurantList.value.forEach(item => {
+        item.favorited = favIds.includes(item.id)
+      })
+    }
+  } catch (error) {
+    console.error('获取收藏列表失败', error)
+  }
+}
+
+// ===== 获取餐厅列表 =====
 const fetchRestaurants = async () => {
   loading.value = true
   try {
@@ -144,10 +171,14 @@ const fetchRestaurants = async () => {
     if (selectedCity.value) params.city = selectedCity.value
     if (selectedCuisine.value) params.cuisine = selectedCuisine.value
 
-    const res = await axios.get('/api/restaurants/page', { params })
+    const res = await axios.get('/restaurants/page', { params })
     restaurantList.value = res.data.data.records || []
     total.value = res.data.data.total || 0
+    // 初始化 favorited 字段
+    restaurantList.value.forEach(item => item.favorited = false)
     loading.value = false
+    // 加载收藏状态并标记
+    await fetchFavorites()
     nextTick(() => renderChart())
   } catch (error) {
     console.error('接口请求失败:', error)
@@ -155,9 +186,31 @@ const fetchRestaurants = async () => {
   }
 }
 
+// ===== 切换收藏 =====
+const toggleFavorite = async (item) => {
+  try {
+    if (item.favorited) {
+      await axios.delete(`/favorites/${item.id}`)
+      item.favorited = false
+    } else {
+      await axios.post(`/favorites/${item.id}`)
+      item.favorited = true
+    }
+  } catch (error) {
+    console.error('收藏操作失败:', error)
+    alert('操作失败，请重试')
+  }
+}
+
+// ===== 跳转详情 =====
+const goToDetail = (id) => {
+  router.push(`/restaurant/${id}`)
+}
+
+// ===== 图表 =====
 const renderChart = async () => {
   try {
-    const res = await axios.get('/api/restaurants/statistics/price-by-cuisine')
+    const res = await axios.get('/restaurants/statistics/price-by-cuisine')
     const data = res.data.data || []
 
     const chartDom = document.getElementById('chart')
@@ -380,6 +433,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   transition: 0.2s;
+  cursor: pointer;
 }
 .card:hover {
   transform: translateY(-3px);
@@ -387,12 +441,39 @@ onMounted(() => {
   border-color: #e67e22;
 }
 .card-image {
+  position: relative;
   height: 70px;
   background: linear-gradient(135deg, #fef3e8, #fce4d6);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 34px;
+}
+.card-emoji {
+  font-size: 34px;
+}
+.fav-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(255,255,255,0.85);
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fav-btn:hover {
+  transform: scale(1.15);
+}
+.fav-btn.favorited {
+  background: #fff0e8;
 }
 .card-body {
   padding: 10px 10px 14px;

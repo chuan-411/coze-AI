@@ -2,11 +2,21 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import Login from '../views/Login.vue'
 import ChatView from '../views/ChatView.vue'
+import Profile from '../views/Profile.vue'
+
+import Detail from '../views/Detail.vue'
 
 const routes = [
     { path: '/', component: Home, meta: { requiresAuth: true } },
     { path: '/login', component: Login, meta: { requiresAuth: false } },
-    { path: '/chat', component: ChatView, meta: { requiresAuth: true } }
+    { path: '/chat', component: ChatView, meta: { requiresAuth: true } },
+    { path: '/profile', component: Profile, meta: { requiresAuth: true } },
+    // 使用动态导入
+    {
+        path: '/restaurant/:id',
+        component: Detail,
+        meta: { requiresAuth: true }
+    }
 ]
 
 const router = createRouter({

@@ -11,7 +11,7 @@
         <!-- ===== 用户区域 ===== -->
         <div class="user-section">
           <template v-if="isLoggedIn">
-            <span class="username">👤 {{ user?.username }}</span>
+            <router-link to="/profile" class="username">👤 {{ user?.username }}</router-link>
             <button class="logout-btn" @click="logout">退出</button>
           </template>
           <router-link v-else to="/login" class="login-btn">登录</router-link>
