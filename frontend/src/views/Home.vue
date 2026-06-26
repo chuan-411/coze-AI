@@ -1,10 +1,24 @@
 <template>
   <div class="home-page">
+    <!-- ===== 顶部横幅（移到最上方） ===== -->
     <div class="hero">
       <h1>🍜 AI 智能美食推荐</h1>
       <p>基于 Coze 智能体 · 发现你身边的宝藏餐厅</p>
     </div>
 
+    <!-- ===== 轮播图 ===== -->
+    <el-carousel :interval="4000" type="card" height="200px" class="banner-carousel">
+      <el-carousel-item v-for="(item, index) in banners" :key="index">
+        <div class="banner-item" :style="{ backgroundImage: `url(${item.image})` }">
+          <div class="banner-text">
+            <h2>{{ item.title }}</h2>
+            <p>{{ item.subtitle }}</p>
+          </div>
+        </div>
+      </el-carousel-item>
+    </el-carousel>
+
+    <!-- ===== 统计卡片 ===== -->
     <div class="stats">
       <div class="stat-item">
         <span class="stat-num">{{ total }}</span>
@@ -20,6 +34,7 @@
       </div>
     </div>
 
+    <!-- ===== 筛选栏 + 卡片 ===== -->
     <div class="filter-card-row">
       <div class="filter-bar">
         <div class="filter-group">
@@ -66,37 +81,69 @@
         </div>
       </div>
 
+      <!-- ===== 餐厅卡片网格 ===== -->
       <div class="card-wrap">
-        <div v-if="loading" class="loading">⏳ 加载美食中...</div>
+        <!-- 骨架屏加载 -->
+        <div v-if="loading" class="card-grid skeleton-grid">
+          <el-skeleton v-for="n in 6" :key="n" animated>
+            <template #template>
+              <el-skeleton-item variant="image" style="width: 100%; height: 140px;" />
+              <div style="padding: 14px;">
+                <el-skeleton-item variant="h3" style="width: 60%;" />
+                <el-skeleton-item variant="text" style="width: 40%;" />
+                <el-skeleton-item variant="text" style="width: 30%;" />
+              </div>
+            </template>
+          </el-skeleton>
+        </div>
+
+        <!-- 卡片列表 -->
         <div v-else class="card-grid">
-          <div v-for="item in restaurantList" :key="item.id" class="card">
-            <div class="card-image">
-              <span class="card-emoji">🍽️</span>
-              <button
-                class="fav-btn"
-                :class="{ favorited: item.favorited }"
-                @click.stop="toggleFavorite(item)"
-              >
-                {{ item.favorited ? '❤️' : '🤍' }}
-              </button>
-            </div>
-            <div class="card-body" @click="goToDetail(item.id)">
-              <div class="card-header">
-                <h3>{{ item.name }}</h3>
-                <span class="rating">⭐ {{ item.rating }}</span>
+          <div v-for="item in restaurantList" :key="item.id" class="card-item" @click="goToDetail(item.id)">
+            <el-card shadow="hover" :body-style="{ padding: '0px' }">
+              <div class="card-image-wrapper">
+                <img
+                  :src="item.imageUrl || `https://picsum.photos/seed/${item.id}/300/200`"
+                  class="card-img"
+                  alt="餐厅图片"
+                  loading="lazy"
+                />
+                <el-button
+                  class="fav-btn"
+                  :class="{ favorited: item.favorited }"
+                  @click.stop="toggleFavorite(item)"
+                  circle
+                  size="small"
+                >
+                  <el-icon><StarFilled v-if="item.favorited" /><Star v-else /></el-icon>
+                </el-button>
               </div>
-              <div class="card-tags">
-                <span class="tag">{{ item.city }}</span>
-                <span class="tag">{{ item.cuisine }}</span>
-                <span class="price">¥{{ item.avgPrice }}</span>
+              <div class="card-body">
+                <div class="card-header">
+                  <span class="card-name">{{ item.name }}</span>
+                  <el-rate
+                    v-model="item.rating"
+                    disabled
+                    show-score
+                    :colors="['#f39c12', '#f39c12', '#f39c12']"
+                    :allow-half="true"
+                    text-color="#e67e22"
+                  />
+                </div>
+                <div class="card-tags">
+                  <el-tag size="small" type="info">{{ item.city }}</el-tag>
+                  <el-tag size="small" type="success">{{ item.cuisine || '特色美食' }}</el-tag>
+                  <span class="price">¥{{ item.avgPrice }}</span>
+                </div>
+                <p class="desc">{{ item.description }}</p>
               </div>
-              <p class="desc">{{ item.description }}</p>
-            </div>
+            </el-card>
           </div>
         </div>
       </div>
     </div>
 
+    <!-- ===== 分页 + 图表 ===== -->
     <div class="bottom-row">
       <div class="pagination-wrap" v-if="!isAll">
         <el-pagination
@@ -122,10 +169,30 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
-import { ElPagination } from 'element-plus'
+import { ElPagination, ElCard, ElSkeleton, ElTag, ElRate, ElButton, ElCarousel, ElCarouselItem } from 'element-plus'
+import { Star, StarFilled } from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 
 const router = useRouter()
+
+// ===== 轮播图数据 =====
+const banners = ref([
+  {
+    title: '🍜 发现本地美食',
+    subtitle: '探索你身边的宝藏餐厅',
+    image: 'https://picsum.photos/seed/food1/1200/400'
+  },
+  {
+    title: '🔥 人气推荐',
+    subtitle: '精选口碑餐厅等你来尝',
+    image: 'https://picsum.photos/seed/food2/1200/400'
+  },
+  {
+    title: '📍 城市美食地图',
+    subtitle: '一键找到你所在城市的美味',
+    image: 'https://picsum.photos/seed/food3/1200/400'
+  }
+])
 
 // ===== 数据 =====
 const restaurantList = ref([])
@@ -141,7 +208,7 @@ const selectedCuisine = ref('')
 
 const isAll = computed(() => selectedCity.value === '' && selectedCuisine.value === '')
 
-// ===== 获取收藏列表（用于标记） =====
+// ===== 获取收藏列表 =====
 const fetchFavorites = async () => {
   try {
     const res = await axios.get('/favorites/list')
@@ -174,10 +241,8 @@ const fetchRestaurants = async () => {
     const res = await axios.get('/restaurants/page', { params })
     restaurantList.value = res.data.data.records || []
     total.value = res.data.data.total || 0
-    // 初始化 favorited 字段
     restaurantList.value.forEach(item => item.favorited = false)
     loading.value = false
-    // 加载收藏状态并标记
     await fetchFavorites()
     nextTick(() => renderChart())
   } catch (error) {
@@ -226,7 +291,7 @@ const renderChart = async () => {
         left: 70,
         right: 30,
         top: 30,
-        bottom: 20,
+        bottom: 30,
         containLabel: true
       },
       xAxis: {
@@ -235,10 +300,8 @@ const renderChart = async () => {
         axisLabel: {
           fontSize: 11,
           fontWeight: 500,
-          rotate: 0,
           interval: 0,
-          margin: 8,
-          align: 'center'
+          margin: 8
         }
       },
       yAxis: {
@@ -268,13 +331,6 @@ const renderChart = async () => {
             color: '#e67e22'
           }
         }
-      ],
-      dataZoom: [
-        {
-          type: 'inside',
-          start: 0,
-          end: 100
-        }
       ]
     }
     myChart.setOption(option)
@@ -298,30 +354,71 @@ onMounted(() => {
   overflow: hidden;
 }
 
+/* ===== 顶部横幅（放在最上方） ===== */
 .hero {
-  flex: 0 0 11vh;
+  flex: 0 0 auto;
   background: linear-gradient(135deg, #e67e22, #f39c12);
   border-radius: 18px;
-  padding: 16px;
+  padding: 20px 16px;
   color: white;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   box-shadow: 0 6px 24px rgba(230, 126, 34, 0.25);
 }
 .hero h1 {
   font-size: 32px;
   font-weight: 700;
+  margin: 0;
 }
 .hero p {
   font-size: 15px;
   opacity: 0.9;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
+/* ===== 轮播图 ===== */
+.banner-carousel {
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+}
+.banner-item {
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  position: relative;
+}
+.banner-item::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.3);
+  border-radius: 12px;
+}
+.banner-text {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+.banner-text h2 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+.banner-text p {
+  font-size: 16px;
+  opacity: 0.9;
+}
+
+/* ===== 统计卡片 ===== */
 .stats {
-  flex: 0 0 9vh;
+  flex: 0 0 auto;
   display: flex;
   gap: 14px;
 }
@@ -346,6 +443,7 @@ onMounted(() => {
   color: #888;
 }
 
+/* ===== 筛选栏 ===== */
 .filter-card-row {
   flex: 2;
   display: flex;
@@ -353,7 +451,6 @@ onMounted(() => {
   overflow: hidden;
   min-height: 0;
 }
-
 .filter-bar {
   flex: 0 0 24%;
   background: white;
@@ -402,145 +499,132 @@ onMounted(() => {
   border-color: #e67e22;
 }
 
+/* ===== 卡片区域 ===== */
 .card-wrap {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.loading {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #999;
-  font-size: 16px;
-}
+
 .card-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
   overflow-y: auto;
   align-content: start;
 }
-.card {
+
+/* ===== 骨架屏 ===== */
+.skeleton-grid {
+  gap: 16px;
+}
+.skeleton-grid .el-skeleton {
   background: white;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid #f0ebe6;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  display: flex;
-  flex-direction: column;
-  transition: 0.2s;
+}
+
+/* ===== 卡片样式 ===== */
+.card-item {
   cursor: pointer;
+  transition: transform 0.25s ease;
 }
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.10);
+.card-item:hover {
+  transform: translateY(-4px);
+}
+.card-item .el-card {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #f0ebe6;
+}
+.card-item .el-card:hover {
   border-color: #e67e22;
+  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.12);
 }
-.card-image {
+
+.card-image-wrapper {
   position: relative;
-  height: 70px;
+  height: 140px;
+  overflow: hidden;
   background: linear-gradient(135deg, #fef3e8, #fce4d6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
 }
-.card-emoji {
-  font-size: 34px;
+.card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
+
 .fav-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: rgba(255,255,255,0.85);
+  top: 8px;
+  right: 8px;
+  background: rgba(255, 255, 255, 0.85);
   border: none;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.2s;
   box-shadow: 0 2px 8px rgba(0,0,0,0.10);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  transition: all 0.2s;
 }
 .fav-btn:hover {
-  transform: scale(1.15);
+  transform: scale(1.1);
 }
 .fav-btn.favorited {
   background: #fff0e8;
+  color: #e74c3c;
 }
+
 .card-body {
-  padding: 10px 10px 14px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  padding: 14px 16px 16px;
 }
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 5px;
+  gap: 8px;
   margin-bottom: 6px;
 }
-.card-header h3 {
-  font-size: 14px;
-  color: #2c3e50;
+.card-name {
+  font-size: 16px;
   font-weight: 600;
-  word-break: break-word;
-  line-height: 1.3;
+  color: #2c3e50;
 }
-.rating {
-  background: #fef0e0;
-  padding: 1px 5px;
-  border-radius: 14px;
-  font-size: 10px;
+.card-name:hover {
   color: #e67e22;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
+
 .card-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-bottom: 6px;
+  gap: 6px;
   align-items: center;
-}
-.tag {
-  background: #f0ebe6;
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 11px;
-  color: #666;
-  white-space: nowrap;
+  margin-bottom: 6px;
 }
 .price {
   font-weight: 700;
   color: #e67e22;
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 14px;
+  margin-left: auto;
 }
+
 .desc {
-  color: #999;
-  font-size: 11px;
-  line-height: 1.4;
+  color: #888;
+  font-size: 13px;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin-top: 4px;
 }
 
+/* ===== 底部 ===== */
 .bottom-row {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 220px;
+  min-height: 260px; /* 增加最小高度，防止图表被压扁 */
 }
 .pagination-wrap {
   display: flex;
@@ -564,12 +648,13 @@ onMounted(() => {
 #chart {
   flex: 1;
   width: 100%;
-  min-height: 0;
+  min-height: 400px; /* 保证图表有基本高度 */
 }
 
+/* ===== 响应式 ===== */
 @media (max-width: 1300px) {
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
 }
 @media (max-width: 1100px) {
@@ -581,11 +666,30 @@ onMounted(() => {
     max-height: 140px;
   }
   .bottom-row {
-    flex: 0 0 30vh;
-    min-height: 200px;
+    flex: 0 0 auto;
+    min-height: 240px;
   }
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .card-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .banner-text h2 {
+    font-size: 20px;
+  }
+  .banner-text p {
+    font-size: 13px;
+  }
+  .hero h1 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 480px) {
+  .card-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

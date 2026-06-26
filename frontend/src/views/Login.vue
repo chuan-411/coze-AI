@@ -1,70 +1,115 @@
 <template>
   <div class="login-container">
-    <div class="login-box">
-      <h1>🍜 美食推荐系统</h1>
+    <el-card class="login-box" shadow="hover">
+      <h1>🍜 美食推荐</h1>
       <h2>{{ isLogin ? '登录' : '注册' }}</h2>
-      <form @submit.prevent="submit">
-        <div class="form-group">
-          <input v-model="form.username" placeholder="用户名" required />
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-width="0"
+        @submit.prevent="submit"
+      >
+        <el-form-item prop="username">
+          <el-input v-model="form.username" placeholder="用户名" prefix-icon="User" />
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input v-model="form.password" type="password" placeholder="密码" prefix-icon="Lock" show-password />
+        </el-form-item>
+        <el-form-item v-if="!isLogin" prop="confirmPassword">
+          <el-input v-model="form.confirmPassword" type="password" placeholder="确认密码" prefix-icon="Lock" />
+        </el-form-item>
+        <el-form-item v-if="!isLogin" prop="email">
+          <el-input v-model="form.email" placeholder="邮箱（选填）" prefix-icon="Message" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
+            {{ isLogin ? '登录' : '注册' }}
+          </el-button>
+        </el-form-item>
+        <div class="switch-link">
+          <span @click="toggleMode">
+            {{ isLogin ? '没有账号？立即注册' : '已有账号？去登录' }}
+          </span>
         </div>
-        <div class="form-group">
-          <input v-model="form.password" type="password" placeholder="密码" required />
-        </div>
-        <div class="form-group" v-if="!isLogin">
-          <input v-model="form.email" type="email" placeholder="邮箱（可选）" />
-        </div>
-        <button type="submit" class="submit-btn">
-          {{ isLogin ? '登录' : '注册' }}
-        </button>
-      </form>
-      <p class="switch-link">
-        <span @click="toggleMode">
-          {{ isLogin ? '没有账号？立即注册' : '已有账号？去登录' }}
-        </span>
-      </p>
-    </div>
+      </el-form>
+    </el-card>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import axios from '../utils/request'
 
 const router = useRouter()
 const isLogin = ref(true)
+const loading = ref(false)
+const formRef = ref()
 
 const form = reactive({
   username: '',
   password: '',
+  confirmPassword: '',
   email: ''
 })
 
+const validateConfirm = (rule, value, callback) => {
+  if (value !== form.password) {
+    callback(new Error('两次密码不一致'))
+  } else {
+    callback()
+  }
+}
+
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  confirmPassword: [
+    { required: true, message: '请再次输入密码', trigger: 'blur' },
+    { validator: validateConfirm, trigger: 'blur' }
+  ],
+  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }]
+}
+
 const toggleMode = () => {
   isLogin.value = !isLogin.value
+  form.confirmPassword = ''
   form.email = ''
+  formRef.value?.clearValidate()
 }
 
 const submit = async () => {
+  if (!formRef.value) return
+  await formRef.value.validate()
+  loading.value = true
   try {
     const url = isLogin.value ? '/auth/login' : '/auth/register'
-    const res = await axios.post(url, form)
+    const payload = isLogin.value
+      ? { username: form.username, password: form.password }
+      : { username: form.username, password: form.password, email: form.email }
+    const res = await axios.post(url, payload)
     if (res.data.code === 200) {
       if (isLogin.value) {
-        // 登录成功，保存token和用户信息
         localStorage.setItem('token', res.data.data.token)
         localStorage.setItem('user', JSON.stringify(res.data.data.user))
+        ElMessage.success('登录成功')
         router.push('/')
       } else {
-        // 注册成功，自动切换到登录
-        alert('注册成功，请登录')
+        ElMessage.success('注册成功，请登录')
         isLogin.value = true
+        form.password = ''
+        form.confirmPassword = ''
+        form.email = ''
       }
     } else {
-      alert(res.data.message)
+      ElMessage.error(res.data.message || '操作失败')
     }
   } catch (error) {
-    alert('请求失败，请稍后重试')
+    ElMessage.error('请求失败，请检查网络')
+  } finally {
+    loading.value = false
   }
 }
 </script>
@@ -75,59 +120,39 @@ const submit = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, #f8f4ef, #fce4d6);
+  background: #f8f4ef;
 }
 .login-box {
-  background: white;
-  padding: 40px 32px;
-  border-radius: 20px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.08);
-  width: 360px;
-  text-align: center;
+  width: 380px;
+  padding: 30px 28px;
+  border-radius: 16px;
 }
 .login-box h1 {
+  text-align: center;
   color: #e67e22;
   font-size: 28px;
-  margin-bottom: 8px;
+  margin: 0 0 4px;
 }
 .login-box h2 {
-  font-size: 20px;
-  color: #333;
-  margin-bottom: 24px;
-}
-.form-group {
-  margin-bottom: 16px;
-}
-.form-group input {
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid #e0d6cc;
-  border-radius: 10px;
-  font-size: 14px;
-  box-sizing: border-box;
-}
-.form-group input:focus {
-  outline: none;
-  border-color: #e67e22;
+  text-align: center;
+  font-weight: 400;
+  color: #555;
+  margin: 0 0 24px;
 }
 .submit-btn {
   width: 100%;
-  padding: 12px;
+  margin-top: 8px;
   background: #e67e22;
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background 0.2s;
+  border-color: #e67e22;
 }
 .submit-btn:hover {
   background: #d35400;
+  border-color: #d35400;
 }
 .switch-link {
-  margin-top: 16px;
+  text-align: center;
+  margin-top: 12px;
   color: #888;
-  font-size: 14px;
   cursor: pointer;
 }
 .switch-link span:hover {

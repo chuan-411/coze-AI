@@ -1,107 +1,98 @@
 <template>
   <div class="profile-page">
-    <div class="profile-card">
-      <!-- ===== 头像区域 ===== -->
+    <el-card class="profile-card" shadow="hover">
+      <!-- 头像 -->
       <div class="avatar-section">
-        <div class="avatar-wrapper" @click="triggerUpload">
-          <img v-if="user?.avatar" :src="getAvatarUrl(user.avatar)" alt="头像" />
-          <span v-else class="avatar-text">{{ user?.username?.charAt(0)?.toUpperCase() || '?' }}</span>
-          <div class="avatar-overlay">📷 更换</div>
-        </div>
-        <input type="file" ref="fileInput" accept="image/*" style="display:none" @change="uploadAvatar" />
+        <el-upload
+          class="avatar-uploader"
+          action="/api/user/avatar"
+          :headers="{ Authorization: 'Bearer ' + token }"
+          :show-file-list="false"
+          :on-success="handleAvatarSuccess"
+          :before-upload="beforeAvatarUpload"
+        >
+          <img v-if="user?.avatar" :src="getAvatarUrl(user.avatar)" class="avatar" />
+          <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+        </el-upload>
         <h2>{{ user?.username }}</h2>
         <p>{{ user?.email }}</p>
       </div>
 
-      <!-- ===== 个人信息设置 ===== -->
-      <div class="info-section">
-        <div class="info-item">
-          <label>偏好城市</label>
-          <select v-model="form.preferCity">
-            <option value="">请选择</option>
-            <option v-for="city in cities" :key="city" :value="city">{{ city }}</option>
-          </select>
-        </div>
-        <div class="info-item">
-          <label>偏好菜系</label>
-          <select v-model="form.preferCuisine">
-            <option value="">请选择</option>
-            <option v-for="cuisine in cuisines" :key="cuisine" :value="cuisine">{{ cuisine }}</option>
-          </select>
-        </div>
-        <button class="save-btn" @click="saveProfile">保存设置</button>
-      </div>
+      <!-- 偏好设置 -->
+      <el-form :model="form" label-width="80px" class="info-form">
+        <el-form-item label="偏好城市">
+          <el-select v-model="form.preferCity" placeholder="请选择城市">
+            <el-option v-for="city in cities" :key="city" :label="city" :value="city" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="偏好菜系">
+          <el-select v-model="form.preferCuisine" placeholder="请选择菜系">
+            <el-option v-for="cuisine in cuisines" :key="cuisine" :label="cuisine" :value="cuisine" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="saveProfile">保存设置</el-button>
+        </el-form-item>
+      </el-form>
 
-      <!-- ===== Tab 切换 ===== -->
-      <div class="tabs">
-        <button :class="['tab-btn', { active: activeTab === 'favorites' }]" @click="switchTab('favorites')">
-          ❤️ 我的收藏 ({{ favorites.length }})
-        </button>
-        <button :class="['tab-btn', { active: activeTab === 'reviews' }]" @click="switchTab('reviews')">
-          💬 我的评论 ({{ reviews.length }})
-        </button>
-      </div>
-
-      <!-- ===== 收藏列表 ===== -->
-      <div v-if="activeTab === 'favorites'" class="favorites-list">
-        <div v-if="loadingFavorites" class="loading-text">加载中...</div>
-        <div v-else-if="favorites.length === 0" class="empty">暂无收藏，去首页挑选喜欢的餐厅吧 🍽️</div>
-        <div v-else v-for="item in favorites" :key="item.id" class="favorite-item">
-          <div class="fav-info" @click="goToRestaurant(item.id)">
-            <span class="fav-name">{{ item.name }}</span>
-            <div class="fav-tags">
-              <span class="tag">{{ item.city }}</span>
-              <span class="tag">{{ item.cuisine }}</span>
-              <span class="price">¥{{ item.avgPrice }}</span>
+      <!-- Tabs -->
+      <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+        <el-tab-pane label="我的收藏" name="favorites">
+          <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:80px;"></div>
+          <div v-else-if="favorites.length === 0" class="empty">暂无收藏，去首页挑选喜欢的餐厅吧 🍽️</div>
+          <div v-else v-for="item in favorites" :key="item.id" class="favorite-item">
+            <div class="fav-info" @click="goToRestaurant(item.id)">
+              <span class="fav-name">{{ item.name }}</span>
+              <div class="fav-tags">
+                <el-tag size="small">{{ item.city }}</el-tag>
+                <el-tag size="small" type="success">{{ item.cuisine || '特色' }}</el-tag>
+                <span class="price">¥{{ item.avgPrice }}</span>
+              </div>
             </div>
+            <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
           </div>
-          <button class="remove-btn" @click="removeFavorite(item.id)">✕</button>
-        </div>
-      </div>
-
-      <!-- ===== 评论列表 ===== -->
-      <div v-if="activeTab === 'reviews'" class="reviews-list">
-        <div v-if="loadingReviews" class="loading-text">加载中...</div>
-        <div v-else-if="reviews.length === 0" class="empty">暂无评论，去餐厅发表你的看法吧 💬</div>
-        <div v-else v-for="item in reviews" :key="item.id" class="review-item">
-          <div class="review-header">
-            <span class="review-restaurant">{{ item.restaurantName || '餐厅' }}</span>
-            <span class="rating">⭐ {{ item.rating }}</span>
+        </el-tab-pane>
+        <el-tab-pane label="我的评论" name="reviews">
+          <div v-if="loadingReviews" v-loading="loadingReviews" style="min-height:80px;"></div>
+          <div v-else-if="reviews.length === 0" class="empty">暂无评论，去餐厅发表你的看法吧 💬</div>
+          <div v-else v-for="item in reviews" :key="item.id" class="review-item">
+            <div class="review-header">
+              <span class="review-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+              <el-rate v-model="item.rating" disabled size="small" />
+              <span class="review-time">{{ formatTime(item.createTime) }}</span>
+            </div>
+            <p class="review-comment">{{ item.comment || '（无文字评论）' }}</p>
+            <el-button type="text" size="small" @click="deleteReview(item.id)">删除</el-button>
           </div>
-          <p class="review-comment">{{ item.comment || '（无文字评论）' }}</p>
-          <div class="review-footer">
-            <span class="review-time">{{ formatTime(item.createTime) }}</span>
-            <button class="delete-btn" @click="deleteReview(item.id)">删除</button>
-          </div>
-        </div>
-      </div>
-    </div>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 import axios from '../utils/request'
 
 const router = useRouter()
+const token = computed(() => localStorage.getItem('token'))
+
 const user = ref(null)
 const activeTab = ref('favorites')
 const favorites = ref([])
 const reviews = ref([])
 const loadingFavorites = ref(false)
 const loadingReviews = ref(false)
-const fileInput = ref(null)
 
-const cities = ['北京', '上海', '广州', '深圳', '天津', '成都', '杭州', '长沙', '西安', '哈尔滨', '乌鲁木齐']
-const cuisines = ['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜']
+const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
+const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
 
-const form = reactive({
-  preferCity: '',
-  preferCuisine: ''
-})
+const form = reactive({ preferCity: '', preferCuisine: '' })
 
-// ===== 加载用户信息 =====
+// 加载用户信息
 const loadProfile = async () => {
   try {
     const res = await axios.get('/user/profile')
@@ -110,53 +101,40 @@ const loadProfile = async () => {
       form.preferCity = user.value.preferCity || ''
       form.preferCuisine = user.value.preferCuisine || ''
     }
-  } catch (error) {
-    console.error('加载用户信息失败', error)
+  } catch {
+    ElMessage.error('加载用户信息失败')
   }
 }
 
-// ===== 保存用户信息 =====
+// 保存
 const saveProfile = async () => {
   try {
-    const res = await axios.put('/user/profile', form)
-    if (res.data.code === 200) {
-      alert('保存成功')
-      loadProfile()
-    }
-  } catch (error) {
-    alert('保存失败')
+    await axios.put('/user/profile', form)
+    ElMessage.success('保存成功')
+    loadProfile()
+  } catch {
+    ElMessage.error('保存失败')
   }
 }
 
-// ===== 头像上传 =====
-const triggerUpload = () => {
-  fileInput.value?.click()
+// 头像上传
+const handleAvatarSuccess = (res) => {
+  if (res.code === 200) {
+    user.value.avatar = res.data
+    ElMessage.success('头像更新成功')
+  }
+}
+const beforeAvatarUpload = (file) => {
+  const isImage = file.type.startsWith('image/')
+  if (!isImage) ElMessage.error('请上传图片文件')
+  return isImage
+}
+const getAvatarUrl = (path) => {
+  if (!path) return ''
+  return path.startsWith('http') ? path : `http://localhost:8081${path}`
 }
 
-const uploadAvatar = async (event) => {
-  const file = event.target.files[0]
-  if (!file) return
-  if (!file.type.startsWith('image/')) {
-    alert('请选择图片文件')
-    return
-  }
-  const formData = new FormData()
-  formData.append('file', file)
-  try {
-    const res = await axios.post('/user/avatar', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
-    if (res.data.code === 200) {
-      user.value.avatar = res.data.data
-      alert('头像上传成功')
-    }
-  } catch (error) {
-    alert('上传失败')
-  }
-  event.target.value = ''
-}
-
-// ===== 加载收藏 =====
+// 加载收藏/评论
 const loadFavorites = async () => {
   loadingFavorites.value = true
   try {
@@ -164,14 +142,10 @@ const loadFavorites = async () => {
     if (res.data.code === 200) {
       favorites.value = res.data.data.records || []
     }
-  } catch (error) {
-    console.error('加载收藏失败', error)
   } finally {
     loadingFavorites.value = false
   }
 }
-
-// ===== 加载评论 =====
 const loadReviews = async () => {
   loadingReviews.value = true
   try {
@@ -179,65 +153,38 @@ const loadReviews = async () => {
     if (res.data.code === 200) {
       reviews.value = res.data.data || []
     }
-  } catch (error) {
-    console.error('加载评论失败', error)
   } finally {
     loadingReviews.value = false
   }
 }
 
-// ===== 取消收藏 =====
-const removeFavorite = async (restaurantId) => {
-  if (!confirm('确定取消收藏？')) return
+const removeFavorite = async (id) => {
   try {
-    const res = await axios.delete(`/favorites/${restaurantId}`)
-    if (res.data.code === 200) {
-      loadFavorites()
-    }
-  } catch (error) {
-    alert('操作失败')
+    await axios.delete(`/favorites/${id}`)
+    ElMessage.success('已取消收藏')
+    loadFavorites()
+  } catch {
+    ElMessage.error('操作失败')
   }
 }
 
-// ===== 删除评论 =====
-const deleteReview = async (reviewId) => {
-  if (!confirm('确定删除评论？')) return
+const deleteReview = async (id) => {
   try {
-    const res = await axios.delete(`/reviews/${reviewId}`)
-    if (res.data.code === 200) {
-      loadReviews()
-    }
-  } catch (error) {
-    alert('删除失败')
+    await axios.delete(`/reviews/${id}`)
+    ElMessage.success('评论已删除')
+    loadReviews()
+  } catch {
+    ElMessage.error('删除失败')
   }
 }
 
-// ===== 跳转到餐厅详情 =====
-const goToRestaurant = (id) => {
-  router.push(`/restaurant/${id}`)
+const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
+const handleTabClick = (tab) => {
+  if (tab.props.name === 'favorites') loadFavorites()
+  if (tab.props.name === 'reviews') loadReviews()
 }
+const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
 
-// ===== 切换 Tab =====
-const switchTab = (tab) => {
-  activeTab.value = tab
-  if (tab === 'favorites') loadFavorites()
-  if (tab === 'reviews') loadReviews()
-}
-
-// ===== 格式化时间 =====
-const formatTime = (time) => {
-  if (!time) return ''
-  const date = new Date(time)
-  return date.toLocaleString('zh-CN', { hour12: false })
-}
-// ===== 获取头像完整URL =====
-const getAvatarUrl = (path) => {
-  if (!path) return ''
-  if (path.startsWith('http')) return path
-  return `http://localhost:8081${path}`
-}
-
-// ===== 初始化 =====
 onMounted(() => {
   loadProfile()
   loadFavorites()
@@ -245,239 +192,38 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.profile-page {
-  padding: 20px;
-  max-width: 800px;
-  margin: 0 auto;
-}
-.profile-card {
-  background: white;
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-}
-
-/* ===== 头像 ===== */
-.avatar-section {
-  text-align: center;
-  padding: 20px 0;
-  border-bottom: 1px solid #f0ebe6;
-}
-.avatar-wrapper {
+.profile-page { padding: 20px; max-width: 800px; margin: 0 auto; }
+.profile-card { padding: 24px; }
+.avatar-section { text-align: center; margin-bottom: 20px; }
+.avatar-uploader .el-upload {
+  border: 2px dashed #d9d9d9;
+  border-radius: 50%;
+  cursor: pointer;
   width: 100px;
   height: 100px;
-  border-radius: 50%;
-  background: #e67e22;
+  line-height: 100px;
+  text-align: center;
   margin: 0 auto 12px;
-  position: relative;
-  cursor: pointer;
   overflow: hidden;
 }
-.avatar-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.avatar-text {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  font-size: 40px;
-  color: white;
-  font-weight: 700;
-}
-.avatar-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(0,0,0,0.5);
-  color: white;
-  font-size: 12px;
-  padding: 4px 0;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.avatar-wrapper:hover .avatar-overlay {
-  opacity: 1;
-}
-.avatar-section h2 {
-  margin: 0 0 4px;
-  font-size: 20px;
-}
-.avatar-section p {
-  color: #888;
-  margin: 0;
-}
-
-/* ===== 信息设置 ===== */
-.info-section {
-  padding: 20px 0;
-  border-bottom: 1px solid #f0ebe6;
-}
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-.info-item label {
-  width: 80px;
-  font-weight: 500;
-  color: #555;
-}
-.info-item select {
-  flex: 1;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  font-size: 14px;
-}
-.save-btn {
-  padding: 8px 24px;
-  background: #e67e22;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-}
-.save-btn:hover {
-  background: #d35400;
-}
-
-/* ===== Tabs ===== */
-.tabs {
-  display: flex;
-  gap: 8px;
-  padding: 16px 0;
-}
-.tab-btn {
-  padding: 8px 20px;
-  border: none;
-  border-radius: 20px;
-  background: #f0ebe6;
-  cursor: pointer;
-  font-size: 14px;
-  transition: 0.2s;
-}
-.tab-btn.active {
-  background: #e67e22;
-  color: white;
-}
-.tab-btn:hover {
-  background: #e8ddd2;
-}
-.tab-btn.active:hover {
-  background: #d35400;
-}
-
-/* ===== 收藏列表 ===== */
-.favorites-list, .reviews-list {
-  max-height: 400px;
-  overflow-y: auto;
-}
+.avatar-uploader .avatar { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; }
+.avatar-uploader-icon { font-size: 28px; color: #8c939d; }
+.info-form { max-width: 400px; margin: 0 auto 16px; }
 .favorite-item {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid #f5f0eb;
+  border-bottom: 1px solid #f0f0f0;
 }
-.fav-info {
-  flex: 1;
-  cursor: pointer;
-}
-.fav-name {
-  font-weight: 600;
-  color: #2c3e50;
-}
-.fav-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-.fav-tags .tag {
-  background: #f0ebe6;
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  color: #666;
-}
-.fav-tags .price {
-  font-weight: 700;
-  color: #e67e22;
-  font-size: 13px;
-}
-.remove-btn {
-  background: none;
-  border: none;
-  color: #e74c3c;
-  cursor: pointer;
-  font-size: 18px;
-  padding: 0 8px;
-}
-.remove-btn:hover {
-  color: #c0392b;
-}
-
-/* ===== 评论列表 ===== */
-.review-item {
-  padding: 14px 0;
-  border-bottom: 1px solid #f5f0eb;
-}
-.review-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.review-restaurant {
-  font-weight: 600;
-  color: #2c3e50;
-}
-.review-item .rating {
-  color: #e67e22;
-  font-weight: 600;
-}
-.review-comment {
-  margin: 6px 0 8px;
-  color: #555;
-  line-height: 1.6;
-}
-.review-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.review-time {
-  color: #999;
-  font-size: 12px;
-}
-.delete-btn {
-  background: #f0ebe6;
-  border: none;
-  padding: 4px 14px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #e74c3c;
-  font-size: 13px;
-}
-.delete-btn:hover {
-  background: #fde8e8;
-}
-
-.loading-text {
-  text-align: center;
-  padding: 30px 0;
-  color: #999;
-}
-.empty {
-  text-align: center;
-  padding: 40px 0;
-  color: #999;
-  font-size: 15px;
-}
+.fav-info { flex:1; cursor:pointer; }
+.fav-name { font-weight: 600; }
+.fav-tags { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.fav-tags .price { font-weight: 700; color: #e67e22; }
+.review-item { padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+.review-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.review-restaurant { font-weight: 600; }
+.review-time { color: #999; font-size: 12px; margin-left: auto; }
+.review-comment { margin: 6px 0; color: #555; }
+.empty { text-align: center; color: #999; padding: 30px 0; }
 </style>

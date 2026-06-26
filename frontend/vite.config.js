@@ -10,12 +10,15 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5173,               // 前端端口
+    port: 5173,
     proxy: {
-      '/api': {               // 遇到 /api 开头的请求
-        target: 'http://localhost:8081', // 转发到后端
-        changeOrigin: true,
-        rewrite: (path) => path
+      '/api': {
+        target: 'http://localhost:8081', // 你的后端端口（请确认是 8081 还是 8080）
+        changeOrigin: true
+      },
+      '/images': {                        // 新增图片代理
+        target: 'http://localhost:8081', // 和后端端口一致
+        changeOrigin: true
       }
     }
   }
