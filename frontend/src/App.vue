@@ -33,6 +33,9 @@
         <router-view />
       </el-main>
     </el-container>
+
+    <!-- 👇 全局 AI 助手（悬浮按钮 + 对话框） -->
+    <AIAssistant />
   </div>
 </template>
 
@@ -40,6 +43,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+// 导入 AI 助手组件
+import AIAssistant from './components/AIAssistant.vue'
 
 const router = useRouter()
 const route = useRoute()

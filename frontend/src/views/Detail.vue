@@ -152,7 +152,8 @@ import axios from '../utils/request'
 import {
   ElButton, ElRate, ElTag, ElRow, ElCol,
   ElCard, ElInput, ElEmpty, ElSkeleton,
-  ElCarousel, ElCarouselItem, ElIcon, ElProgress
+  ElCarousel, ElCarouselItem, ElIcon, ElProgress,
+  ElMessage
 } from 'element-plus'
 import { ArrowLeft, Star, StarFilled } from '@element-plus/icons-vue'
 
