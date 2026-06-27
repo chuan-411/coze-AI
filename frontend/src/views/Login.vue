@@ -96,6 +96,9 @@ const submit = async () => {
         localStorage.setItem('user', JSON.stringify(res.data.data.user))
         ElMessage.success('登录成功')
         router.push('/')
+        setTimeout(() => {
+          window.location.reload()  // ✅ 加上这一行，强制刷新页面
+        }, 300)
       } else {
         ElMessage.success('注册成功，请登录')
         isLogin.value = true
