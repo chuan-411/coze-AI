@@ -172,13 +172,7 @@ const submitting = ref(false)
 const restaurantImages = computed(() => {
   if (!restaurant.value) return []
   // 如果当前餐厅是潮汕牛肉火锅（id=15），显示三张图片
-  if (restaurant.value.id === 15) {
-    return [
-      '/images/chaoshan_beef.jpg',
-      '/images/chaoshan_beef_1.jpg',
-      '/images/chaoshan_beef_2.jpg'
-    ]
-  }
+
   if (restaurant.value.id === 1) {
       return [
         '/images/quanjude_duck.jpg',
@@ -194,89 +188,453 @@ const restaurantImages = computed(() => {
       ]
     }
   if (restaurant.value.id === 3) {
-        return [
-          '/images/chuanwei.jpg',
-          '/images/chuanwei_1.jpg',
-          '/images/chuanwei_2.jpg'
-        ]
-    }
+    return [
+      '/images/shiji_duck.jpg',
+      '/images/shiji_duck_1.jpg',
+      '/images/shiji_duck_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 4) {
-          return [
-            '/images/yuezhen.jpg',
-            '/images/yuezhen_1.jpg',
-            '/images/yuezhen_2.jpg'
-          ]
-    }
+    return [
+      '/images/nujieqingzhen.jpg',
+      '/images/nujieqingzhen_1.jpg',
+      '/images/nujieqingzhen_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 5) {
-        return [
-          '/images/lanzhou_noodles.jpg',
-          '/images/lanzhou_noodles_1.jpg',
-          '/images/lanzhou_noodles_2.jpg'
-        ]
+    return [
+      '/images/hudafanguan.jpg',
+      '/images/hudafanguan_1.jpg',
+      '/images/hudafanguan_2.jpg'
+    ]
   }
   if (restaurant.value.id === 6) {
-        return [
-          '/images/sichuan_hotpot.jpg',
-          '/images/sichuan_hotpot_1.jpg',
-          '/images/sichuan_hotpot_2.jpg'
-        ]
+    return [
+      '/images/huguoshi_snake.jpg',
+      '/images/huguoshi_snake_1.jpg',
+      '/images/huguoshi_snake_2.jpg'
+    ]
   }
   if (restaurant.value.id === 7) {
-            return [
-              '/images/yuewei.jpg',
-              '/images/yuewei_1.jpg',
-              '/images/yuewei_2.jpg'
-            ]
+    return [
+      '/images/chuanwei.jpg',
+      '/images/chuanwei_1.jpg',
+      '/images/chuanwei_2.jpg'
+    ]
   }
   if (restaurant.value.id === 8) {
-          return [
-            '/images/Japan_food.jpg',
-            '/images/Japan_food_1.jpg',
-            '/images/Japan_food_2.jpg'
-          ]
-    }
+    return [
+      '/images/Japan_food.jpg',
+      '/images/Japan_food_1.jpg',
+      '/images/Japan_food_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 9) {
-          return [
-            '/images/xibei_noodles.jpg',
-            '/images/xibei_noodles_1.jpg',
-            '/images/xibei_noodles_2.jpg'
-          ]
+    return [
+      '/images/laozhenxin.jpg',
+      '/images/laozhenxin_1.jpg',
+      '/images/laozhenxin_2.jpg'
+    ]
   }
   if (restaurant.value.id === 10) {
-              return [
-                '/images/beijing_duck.jpg',
-                '/images/beijing_duck_1.jpg',
-                '/images/beijing_duck_2.jpg'
-              ]
-    }
+    return [
+      '/images/nanxiangbaozi.jpg',
+      '/images/nanxiangbaozi_1.jpg',
+      '/images/nanxiangbaozi_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 11) {
-          return [
-            '/images/xiangwei_people.jpg',
-            '/images/xiangwei_people_1.jpg',
-            '/images/xiangwei_people_2.jpg'
-          ]
-    }
+    return [
+      '/images/lubolang.jpg',
+      '/images/lubolang_1.jpg',
+      '/images/lubolang_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 12) {
-            return [
-              '/images/hangzhou_food.jpg',
-              '/images/hangzhou_food_1.jpg',
-              '/images/hangzhou_food_2.jpg'
-            ]
+    return [
+      '/images/maolongcan.jpg',
+      '/images/maolongcan_1.jpg',
+      '/images/maolongcan_2.jpg'
+    ]
   }
   if (restaurant.value.id === 13) {
-          return [
-            '/images/dumpling.jpg',
-            '/images/dumpling_1.jpg',
-            '/images/dumpling_2.jpg'
-          ]
-    }
+    return [
+      '/images/yuezhen.jpg',
+      '/images/yuezhen_1.jpg',
+      '/images/yuezhen_2.jpg'
+    ]
+  }
   if (restaurant.value.id === 14) {
-        return [
-          '/images/xinjiang_chicken.jpg',
-          '/images/xinjiang_chicken_1.jpg',
-          '/images/xinjiang_chicken_2.jpg'
-        ]
-    }
+    return [
+      '/images/taotaoju.jpg',
+      '/images/taotaoju_1.jpg',
+      '/images/taotaoju_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 15) {
+    return [
+      '/images/diandodei.jpg',
+      '/images/diandodei_1.jpg',
+      '/images/diandodei_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 16) {
+    return [
+      '/images/lianxianlo.jpg',
+      '/images/lianxianlo_1.jpg',
+      '/images/lianxianlo_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 17) {
+    return [
+      '/images/guangzhojiujia.jpg',
+      '/images/guangzhojiujia_1.jpg',
+      '/images/guangzhojiujia_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 18) {
+    return [
+      '/images/baihuatianpin.jpg',
+      '/images/baihuatianpin_1.jpg',
+      '/images/baihuatianpin_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 19) {
+    return [
+      '/images/sichuan_hotpot.jpg',
+      '/images/sichuan_hotpot_1.jpg',
+      '/images/sichuan_hotpot_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 20) {
+    return [
+      '/images/bashudajiang_hotpot.jpg',
+      '/images/bashudajiang_hotpot_1.jpg',
+      '/images/bashudajiang_hotpot_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 21) {
+    return [
+      '/images/chenmapodofu.jpg',
+      '/images/chenmapodofu_1.jpg',
+      '/images/chenmapodofu_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 22) {
+    return [
+      '/images/mawangzi.jpg',
+      '/images/mawangzi_1.jpg',
+      '/images/mawangzi_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 23) {
+    return [
+      '/images/kaojiangyu.jpg',
+      '/images/kaojiangyu_1.jpg',
+      '/images/kaojiangyu_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 24) {
+    return [
+      '/images/zhong_dumpligs.jpg',
+      '/images/zhong_dumpligs_1.jpg',
+      '/images/zhong_dumpligs_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 25) {
+    return [
+      '/images/hangzhou_food.jpg',
+      '/images/hangzhou_food_1.jpg',
+      '/images/hangzhou_food_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 26) {
+    return [
+      '/images/louwailou.jpg',
+      '/images/louwailou_1.jpg',
+      '/images/louwailou_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 27) {
+    return [
+      '/images/zhiweiguan.jpg',
+      '/images/zhiweiguan_1.jpg',
+      '/images/zhiweiguan_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 28) {
+    return [
+      '/images/sizhaoer.jpg',
+      '/images/sizhaoer_1.jpg',
+      '/images/sizhaoer_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 29) {
+    return [
+      '/images/xinzhoji.jpg',
+      '/images/xinzhoji_1.jpg',
+      '/images/xinzhoji_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 30) {
+    return [
+      '/images/huangfaner.jpg',
+      '/images/huangfaner_1.jpg',
+      '/images/huangfaner_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 31) {
+    return [
+      '/images/xibei_noodles.jpg',
+      '/images/xibei_noodles_1.jpg',
+      '/images/xibei_noodles_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 32) {
+    return [
+      '/images/laomipaomo.jpg',
+      '/images/laomipaomo_1.jpg',
+      '/images/laomipaomo_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 33) {
+    return [
+      '/images/jiasan.jpg',
+      '/images/jiasan_1.jpg',
+      '/images/jiasan_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 34) {
+    return [
+      '/images/dingjiashurou.jpg',
+      '/images/dingjiashurou_1.jpg',
+      '/images/dingjiashurou_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 35) {
+    return [
+      '/images/mahongpaomo.jpg',
+      '/images/mahongpaomo_1.jpg',
+      '/images/mahongpaomo_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 36) {
+    return [
+      '/images/laoliujiapaomo.jpg',
+      '/images/laoliujiapaomo_1.jpg',
+      '/images/laoliujiapaomo_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 37) {
+    return [
+      '/images/xiangwei_people.jpg',
+      '/images/xiangwei_people_1.jpg',
+      '/images/xiangwei_people_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 38) {
+    return [
+      '/images/beiluobu.jpg',
+      '/images/beiluobu_1.jpg',
+      '/images/beiluobu_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 39) {
+    return [
+      '/images/feidachu.jpg',
+      '/images/feidachu_1.jpg',
+      '/images/feidachu_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 40) {
+    return [
+      '/images/chuiyanneo.jpg',
+      '/images/chuiyanneo_1.jpg',
+      '/images/chuiyanneo_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 41) {
+    return [
+      '/images/big_bowl.jpg',
+      '/images/big_bowl_1.jpg',
+      '/images/big_bowl_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 42) {
+    return [
+      '/images/yuloudong.jpg',
+      '/images/yuloudong_1.jpg',
+      '/images/yuloudong_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 43) {
+    return [
+      '/images/chaoshan_hotpot.jpg',
+      '/images/chaoshan_hotpot_1.jpg',
+      '/images/chaoshan_hotpot_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 44) {
+    return [
+      '/images/balihe_hotpot.jpg',
+      '/images/balihe_hotpot_1.jpg',
+      '/images/balihe_hotpot_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 45) {
+    return [
+      '/images/chenpenger.jpg',
+      '/images/chenpenger_1.jpg',
+      '/images/chenpenger_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 46) {
+    return [
+      '/images/wenlou.jpg',
+      '/images/wenlou_1.jpg',
+      '/images/wenlou_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 47) {
+    return [
+      '/images/shuende.jpg',
+      '/images/shuende_1.jpg',
+      '/images/shuende_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 48) {
+    return [
+      '/images/xinfacha.jpg',
+      '/images/xinfacha_1.jpg',
+      '/images/xinfacha_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 49) {
+    return [
+      '/images/lanzhou_noodles.jpg',
+      '/images/lanzhou_noodles_1.jpg',
+      '/images/lanzhou_noodles_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 50) {
+    return [
+      '/images/dogignore.jpg',
+      '/images/dogignore_1.jpg',
+      '/images/dogignore_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 51) {
+    return [
+      '/images/guilintin.jpg',
+      '/images/guilintin_1.jpg',
+      '/images/guilintin_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 52) {
+    return [
+      '/images/hongqicai.jpg',
+      '/images/hongqicai_1.jpg',
+      '/images/hongqicai_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 53) {
+    return [
+      '/images/tiantailou.jpg',
+      '/images/tiantailou_1.jpg',
+      '/images/tiantailou_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 54) {
+    return [
+      '/images/stonegate.jpg',
+      '/images/stonegate_1.jpg',
+      '/images/stonegate_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 55) {
+    return [
+      '/images/dumpling.jpg',
+      '/images/dumpling_1.jpg',
+      '/images/dumpling_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 56) {
+    return [
+      '/images/laochujia.jpg',
+      '/images/laochujia_1.jpg',
+      '/images/laochujia_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 57) {
+    return [
+      '/images/huamei_east.jpg',
+      '/images/huamei_east_1.jpg',
+      '/images/huamei_east_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 58) {
+    return [
+      '/images/btm_east.jpg',
+      '/images/btm_east_1.jpg',
+      '/images/btm_east_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 59) {
+    return [
+      '/images/shanhedun.jpg',
+      '/images/shanhedun_1.jpg',
+      '/images/shanhedun_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 60) {
+    return [
+      '/images/laorenyi.jpg',
+      '/images/laorenyi_1.jpg',
+      '/images/laorenyi_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 61) {
+    return [
+      '/images/xinjiang_chicken.jpg',
+      '/images/xinjiang_chicken_1.jpg',
+      '/images/xinjiang_chicken_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 62) {
+    return [
+      '/images/mafenghua.jpg',
+      '/images/mafenghua_1.jpg',
+      '/images/mafenghua_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 63) {
+    return [
+      '/images/xiezhan.jpg',
+      '/images/xiezhan_1.jpg',
+      '/images/xiezhan_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 64) {
+    return [
+      '/images/caiwobaolaiji.jpg',
+      '/images/caiwobaolaiji_1.jpg',
+      '/images/caiwobaolaiji_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 65) {
+    return [
+      '/images/silubeimu.jpg',
+      '/images/silubeimu_1.jpg',
+      '/images/silubeimu_2.jpg'
+    ]
+  }
+  if (restaurant.value.id === 66) {
+    return [
+      '/images/lolan_kaorou.jpg',
+      '/images/lolan_kaorou_1.jpg',
+      '/images/lolan_kaorou_2.jpg'
+    ]
+  }
   const id = restaurant.value.id
   return [
     `https://picsum.photos/seed/${id}/800/400`,
