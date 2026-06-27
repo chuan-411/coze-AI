@@ -32,4 +32,6 @@ public class Restaurant {
     private String description;   // 表里有 description
 
     private LocalDateTime createTime;  // 表里有 create_time
+
+    private Long userId;      // 新增字段：关联店主用户ID
 }

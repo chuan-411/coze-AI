@@ -1,0 +1,409 @@
+<template>
+  <div class="admin-dashboard">
+    <h2>🔐 管理员后台</h2>
+
+    <!-- 统计概览 -->
+    <el-row :gutter="16" class="stats-row">
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <span class="stat-num">{{ stats.users }}</span>
+            <span class="stat-label">总用户</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <span class="stat-num">{{ stats.restaurants }}</span>
+            <span class="stat-label">总餐厅</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <span class="stat-num">{{ stats.orders }}</span>
+            <span class="stat-label">总订单</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover">
+          <div class="stat-item">
+            <span class="stat-num">{{ stats.reviews }}</span>
+            <span class="stat-label">总评论</span>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-tabs v-model="activeTab">
+      <!-- 用户管理 -->
+      <el-tab-pane label="用户管理" name="users">
+        <div class="tab-header">
+          <el-button type="primary" size="small" @click="openAddUser">添加用户</el-button>
+        </div>
+        <el-table :data="users" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="username" label="用户名" />
+          <el-table-column prop="email" label="邮箱" />
+          <el-table-column prop="role" label="角色" width="120">
+            <template #default="{row}">
+              <el-tag :type="row.role === 'manager' ? 'danger' : row.role === 'boss' ? 'warning' : 'info'">
+                {{ row.role === 'manager' ? '管理员' : row.role === 'boss' ? '企业用户' : '普通用户' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="250">
+            <template #default="{row}">
+              <el-select v-model="row.role" size="small" @change="updateRole(row)" style="width:100px">
+                <el-option label="普通用户" value="user" />
+                <el-option label="企业用户" value="boss" />
+                <el-option label="管理员" value="manager" />
+              </el-select>
+              <el-button type="danger" size="small" @click="deleteUser(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- 餐厅管理 -->
+      <el-tab-pane label="餐厅管理" name="restaurants">
+        <div class="tab-header">
+          <el-button type="primary" size="small" @click="openAddRestaurant">添加餐厅</el-button>
+        </div>
+        <el-table :data="restaurants" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="name" label="餐厅名" />
+          <el-table-column prop="city" label="城市" />
+          <el-table-column prop="avgPrice" label="人均" width="100" />
+          <el-table-column prop="category" label="菜系" />
+          <el-table-column label="操作" width="200">
+            <template #default="{row}">
+              <el-button size="small" @click="editRestaurant(row)">编辑</el-button>
+              <el-button type="danger" size="small" @click="deleteRestaurant(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- 订单管理 -->
+      <el-tab-pane label="订单管理" name="orders">
+        <el-table :data="orders" border style="width:100%">
+          <el-table-column prop="id" label="订单号" width="100" />
+          <el-table-column prop="userId" label="用户ID" />
+          <el-table-column prop="restaurantId" label="餐厅ID" />
+          <el-table-column prop="totalAmount" label="金额" width="100" />
+          <el-table-column label="状态" width="120">
+            <template #default="{row}">
+              <el-tag :type="getOrderStatusType(row.status)">
+                {{ getOrderStatusText(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="下单时间" width="180" />
+          <el-table-column label="操作" width="150">
+            <template #default="{row}">
+              <el-button size="small" @click="updateOrderStatus(row)">修改状态</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- 评论管理（显示用户名和餐厅名） -->
+      <el-tab-pane label="评论管理" name="reviews">
+        <el-table :data="reviews" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="username" label="用户" min-width="120" />
+          <el-table-column prop="restaurantName" label="餐厅" min-width="150" />
+          <el-table-column prop="rating" label="评分" width="80" />
+          <el-table-column prop="comment" label="评论内容" min-width="200" />
+          <el-table-column prop="createTime" label="时间" width="180" />
+          <el-table-column label="操作" width="100">
+            <template #default="{row}">
+              <el-button type="danger" size="small" @click="deleteReview(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- 公告管理 -->
+      <el-tab-pane label="公告管理" name="notices">
+        <div class="tab-header">
+          <el-button type="primary" size="small" @click="openAddNotice">发布公告</el-button>
+        </div>
+        <el-table :data="notices" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="title" label="标题" />
+          <el-table-column label="状态" width="100">
+            <template #default="{row}">
+              <el-tag :type="row.status === 1 ? 'success' : 'info'">
+                {{ row.status === 1 ? '已发布' : '草稿' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="发布时间" width="180" />
+          <el-table-column label="操作" width="200">
+            <template #default="{row}">
+              <el-button size="small" @click="editNotice(row)">编辑</el-button>
+              <el-button type="danger" size="small" @click="deleteNotice(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
+
+    <!-- 通用弹窗 -->
+    <el-dialog :title="dialogTitle" v-model="dialogVisible" width="600px">
+      <el-form :model="dialogForm" label-width="100px" ref="dialogFormRef">
+        <el-form-item v-for="(field, key) in dialogFields" :key="key" :label="field.label" :prop="key">
+          <el-input v-if="field.type === 'text'" v-model="dialogForm[key]" />
+          <el-input v-else-if="field.type === 'textarea'" type="textarea" v-model="dialogForm[key]" :rows="4" />
+          <el-select v-else-if="field.type === 'select'" v-model="dialogForm[key]" placeholder="请选择">
+            <el-option v-for="opt in field.options" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+          <el-input-number v-else-if="field.type === 'number'" v-model="dialogForm[key]" :min="0" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitDialog" :loading="dialogLoading">确认</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, reactive } from 'vue'
+import axios from '@/utils/request'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+const activeTab = ref('users')
+const users = ref([])
+const restaurants = ref([])
+const orders = ref([])
+const reviews = ref([])
+const notices = ref([])
+
+const stats = reactive({ users: 0, restaurants: 0, orders: 0, reviews: 0 })
+
+// ===== 弹窗相关 =====
+const dialogVisible = ref(false)
+const dialogLoading = ref(false)
+const dialogTitle = ref('')
+const dialogForm = ref({})
+const dialogFields = ref({})
+const dialogFormRef = ref()
+const dialogMode = ref('create')
+const dialogApi = ref('')
+
+// ===== 加载数据 =====
+const loadUsers = async () => {
+  try {
+    const res = await axios.get('/admin/users')
+    if (res.data.code === 200) users.value = res.data.data || []
+  } catch (e) { console.error('加载用户失败', e) }
+}
+const loadRestaurants = async () => {
+  try {
+    const res = await axios.get('/admin/restaurants')
+    if (res.data.code === 200) restaurants.value = res.data.data || []
+  } catch (e) { console.error('加载餐厅失败', e) }
+}
+const loadOrders = async () => {
+  try {
+    const res = await axios.get('/admin/orders')
+    if (res.data.code === 200) orders.value = res.data.data || []
+  } catch (e) { console.error('加载订单失败', e) }
+}
+const loadReviews = async () => {
+  try {
+    const res = await axios.get('/admin/reviews')
+    if (res.data.code === 200) reviews.value = res.data.data || []
+  } catch (e) { console.error('加载评论失败', e) }
+}
+const loadNotices = async () => {
+  try {
+    const res = await axios.get('/admin/notices')
+    if (res.data.code === 200) notices.value = res.data.data || []
+  } catch (e) { console.error('加载公告失败', e) }
+}
+const loadStats = async () => {
+  try {
+    const res = await axios.get('/admin/stats')
+    if (res.data.code === 200) Object.assign(stats, res.data.data)
+  } catch (e) { console.error('加载统计失败', e) }
+}
+
+// ===== 用户操作 =====
+const updateRole = async (row) => {
+  try {
+    await axios.put(`/admin/users/${row.id}/role?role=${row.role}`)
+    ElMessage.success('角色已更新')
+    loadUsers()
+  } catch { ElMessage.error('更新失败') }
+}
+const deleteUser = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除用户 "${row.username}" 吗？`)
+    await axios.delete(`/admin/users/${row.id}`)
+    ElMessage.success('已删除')
+    loadUsers()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
+}
+
+// ===== 餐厅操作 =====
+const editRestaurant = (row) => {
+  dialogMode.value = 'edit'
+  dialogTitle.value = '编辑餐厅'
+  dialogForm.value = { ...row }
+  dialogFields.value = {
+    name: { label: '餐厅名', type: 'text' },
+    address: { label: '地址', type: 'text' },
+    city: { label: '城市', type: 'text' },
+    avgPrice: { label: '人均', type: 'number' },
+    category: { label: '菜系', type: 'text' },
+    description: { label: '描述', type: 'textarea' }
+  }
+  dialogApi.value = `/admin/restaurants/${row.id}`
+  dialogVisible.value = true
+}
+const deleteRestaurant = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除餐厅 "${row.name}" 吗？`)
+    await axios.delete(`/admin/restaurants/${row.id}`)
+    ElMessage.success('已删除')
+    loadRestaurants()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
+}
+
+// ===== 公告操作 =====
+const openAddNotice = () => {
+  dialogMode.value = 'create'
+  dialogTitle.value = '发布公告'
+  dialogForm.value = { title: '', content: '', status: 1 }
+  dialogFields.value = {
+    title: { label: '标题', type: 'text' },
+    content: { label: '内容', type: 'textarea' },
+    status: { label: '状态', type: 'select', options: [{ label: '发布', value: 1 }, { label: '草稿', value: 0 }] }
+  }
+  dialogApi.value = '/admin/notices'
+  dialogVisible.value = true
+}
+const editNotice = (row) => {
+  dialogMode.value = 'edit'
+  dialogTitle.value = '编辑公告'
+  dialogForm.value = { ...row }
+  dialogFields.value = {
+    title: { label: '标题', type: 'text' },
+    content: { label: '内容', type: 'textarea' },
+    status: { label: '状态', type: 'select', options: [{ label: '发布', value: 1 }, { label: '草稿', value: 0 }] }
+  }
+  dialogApi.value = `/admin/notices/${row.id}`
+  dialogVisible.value = true
+}
+const deleteNotice = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除公告 "${row.title}" 吗？`)
+    await axios.delete(`/admin/notices/${row.id}`)
+    ElMessage.success('已删除')
+    loadNotices()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
+}
+
+// ===== 通用提交 =====
+const submitDialog = async () => {
+  dialogLoading.value = true
+  try {
+    const method = dialogMode.value === 'create' ? 'post' : 'put'
+    await axios[method](dialogApi.value, dialogForm.value)
+    ElMessage.success(dialogMode.value === 'create' ? '创建成功' : '更新成功')
+    dialogVisible.value = false
+    if (activeTab.value === 'users') loadUsers()
+    else if (activeTab.value === 'restaurants') loadRestaurants()
+    else if (activeTab.value === 'notices') loadNotices()
+  } catch (e) {
+    ElMessage.error('操作失败')
+  } finally {
+    dialogLoading.value = false
+  }
+}
+
+const openAddUser = () => {
+  dialogMode.value = 'create'
+  dialogTitle.value = '添加用户'
+  dialogForm.value = { username: '', password: '', email: '', role: 'user' }
+  dialogFields.value = {
+    username: { label: '用户名', type: 'text' },
+    password: { label: '密码', type: 'text' },
+    email: { label: '邮箱', type: 'text' },
+    role: { label: '角色', type: 'select', options: [{ label: '普通用户', value: 'user' }, { label: '企业用户', value: 'boss' }, { label: '管理员', value: 'manager' }] }
+  }
+  dialogApi.value = '/auth/register'
+  dialogVisible.value = true
+}
+
+const openAddRestaurant = () => {
+  dialogMode.value = 'create'
+  dialogTitle.value = '添加餐厅'
+  dialogForm.value = { name: '', address: '', city: '', avgPrice: 0, category: '', description: '' }
+  dialogFields.value = {
+    name: { label: '餐厅名', type: 'text' },
+    address: { label: '地址', type: 'text' },
+    city: { label: '城市', type: 'text' },
+    avgPrice: { label: '人均', type: 'number' },
+    category: { label: '菜系', type: 'text' },
+    description: { label: '描述', type: 'textarea' }
+  }
+  dialogApi.value = '/admin/restaurants'
+  dialogVisible.value = true
+}
+
+const updateOrderStatus = (row) => {
+  dialogMode.value = 'edit'
+  dialogTitle.value = '修改订单状态'
+  dialogForm.value = { id: row.id, status: row.status }
+  dialogFields.value = {
+    status: { label: '状态', type: 'select', options: [{ label: '待支付', value: 0 }, { label: '已支付', value: 1 }, { label: '已完成', value: 2 }, { label: '已取消', value: 3 }] }
+  }
+  dialogApi.value = `/admin/orders/${row.id}/status`
+  dialogVisible.value = true
+}
+
+const deleteReview = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除该评论吗？`)
+    await axios.delete(`/admin/reviews/${row.id}`)
+    ElMessage.success('已删除')
+    loadReviews()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
+}
+
+const getOrderStatusText = (status) => {
+  const map = { 0: '待支付', 1: '已支付', 2: '已完成', 3: '已取消' }
+  return map[status] || '未知'
+}
+const getOrderStatusType = (status) => {
+  const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
+  return map[status] || 'info'
+}
+
+onMounted(() => {
+  loadUsers()
+  loadRestaurants()
+  loadOrders()
+  loadReviews()
+  loadNotices()
+  loadStats()
+})
+</script>
+
+<style scoped>
+.admin-dashboard { padding: 20px; max-width: 1400px; margin: 0 auto; }
+.stats-row { margin-bottom: 20px; }
+.stat-item { text-align: center; padding: 10px 0; }
+.stat-num { font-size: 28px; font-weight: 700; color: #e67e22; display: block; }
+.stat-label { font-size: 14px; color: #888; }
+.tab-header { margin-bottom: 12px; display: flex; justify-content: flex-end; }
+</style>

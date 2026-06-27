@@ -1,10 +1,13 @@
 package com.example.foodrecommend.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.dao.UserMapper;
+import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
+import com.example.foodrecommend.model.dto.ReviewDTO;
 import com.example.foodrecommend.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -12,7 +15,10 @@ import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -36,6 +42,8 @@ public class UserServiceImpl implements UserService {
         user.setUsername(username);
         user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
         user.setEmail(email);
+        user.setRole("user"); // 默认普通用户
+        user.setIsDeleted(0);
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
         userMapper.insert(user);
@@ -45,7 +53,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public User login(String username, String password) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
-        wrapper.eq("username", username);
+        wrapper.eq("username", username)
+                .eq("is_deleted", 0); // 排除已删除的用户
         User user = userMapper.selectOne(wrapper);
         if (user == null) {
             throw new RuntimeException("用户不存在");
@@ -60,7 +69,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public User findByUsername(String username) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
-        wrapper.eq("username", username);
+        wrapper.eq("username", username)
+                .eq("is_deleted", 0);
         return userMapper.selectOne(wrapper);
     }
 
@@ -114,6 +124,7 @@ public class UserServiceImpl implements UserService {
                 .orderByDesc("create_time");
         return reviewMapper.selectList(wrapper);
     }
+
     @Override
     public User updateAvatar(Long userId, String avatarUrl) {
         User user = userMapper.selectById(userId);
@@ -124,4 +135,33 @@ public class UserServiceImpl implements UserService {
         userMapper.updateById(user);
         return user;
     }
+
+    @Override
+    public List<User> listAll() {
+        // MyBatis-Plus 逻辑删除自动过滤 is_deleted=1 的记录
+        return userMapper.selectList(null);
+    }
+
+    // ----- 管理员功能实现 -----
+
+    @Override
+    public void updateUserRole(Long userId, String role) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        user.setRole(role);
+        userMapper.updateById(user);
+    }
+
+    @Override
+    public void deleteUser(Long userId) {
+        // 逻辑删除：将 is_deleted 设为 1（MyBatis-Plus 会自动处理）
+        userMapper.deleteById(userId);
+    }
+    @Override
+    public long count() {
+        return userMapper.selectCount(null);
+    }
+
 }

@@ -52,6 +52,17 @@
       </div>
     </div>
 
+    <!-- 预设问题区域 -->
+    <div class="preset-bar" v-if="presetQuestions.length > 0">
+      <span class="preset-label">💡 你可以继续问我：</span>
+      <el-tag
+        v-for="q in presetQuestions"
+        :key="q"
+        class="preset-tag"
+        @click="askPresetQuestion(q)"
+      >{{ q }}</el-tag>
+    </div>
+
     <!-- 输入区域 -->
     <div class="input-area">
       <el-select v-model="selectedBot" size="default" style="width: 130px; flex-shrink: 0;">
@@ -82,24 +93,46 @@
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-const STORAGE_KEY = 'chatMessages'
-const HISTORY_KEY = 'chatHistoryList'
+// ===== 存储 key（根据用户ID隔离） =====
+const getStorageKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      return `chatMessages_${user.id}`
+    } catch {}
+  }
+  return 'chatMessages_guest'
+}
+
+const getHistoryKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      return `chatHistoryList_${user.id}`
+    } catch {}
+  }
+  return 'chatHistoryList_guest'
+}
 
 const messages = ref([])
 const historyList = ref([])
 const showHistory = ref(false)
 const currentHistoryId = ref(null)
+const presetQuestions = ref([])
 
 const loadHistoryList = () => {
-  const saved = localStorage.getItem(HISTORY_KEY)
+  const saved = localStorage.getItem(getHistoryKey())
   if (saved) {
     try { historyList.value = JSON.parse(saved) } catch { historyList.value = [] }
   } else {
     historyList.value = []
   }
 }
+
 const saveHistoryList = () => {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value))
+  localStorage.setItem(getHistoryKey(), JSON.stringify(historyList.value))
 }
 
 const saveCurrentConversation = () => {
@@ -130,7 +163,7 @@ const deleteHistory = async (id) => {
     if (currentHistoryId.value === id) {
       messages.value = []
       currentHistoryId.value = null
-      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(getStorageKey())
     }
     ElMessage.success('已删除')
   } catch { /* 取消 */ }
@@ -143,7 +176,8 @@ const newConversation = () => {
   messages.value = []
   currentHistoryId.value = null
   showHistory.value = false
-  localStorage.removeItem(STORAGE_KEY)
+  presetQuestions.value = []
+  localStorage.removeItem(getStorageKey())
   ElMessage.success('已开启新对话')
 }
 
@@ -153,7 +187,7 @@ const formatTime = (timestamp) => {
 }
 
 const loadCurrentMessages = () => {
-  const saved = localStorage.getItem(STORAGE_KEY)
+  const saved = localStorage.getItem(getStorageKey())
   if (saved) {
     try { messages.value = JSON.parse(saved) } catch { messages.value = [] }
   }
@@ -161,10 +195,87 @@ const loadCurrentMessages = () => {
 
 watch(messages, (newMessages) => {
   if (newMessages.length > 0) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newMessages))
+    localStorage.setItem(getStorageKey(), JSON.stringify(newMessages))
   }
   nextTick(scrollToBottom)
 }, { deep: true })
+
+// ===== 获取用户地理位置 =====
+const getUserPosition = () => {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      console.warn('⚠️ 浏览器不支持定位')
+      resolve(null)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords
+        console.log(`📍 已获取位置: ${latitude}, ${longitude}`)
+        resolve({ latitude, longitude })
+      },
+      (error) => {
+        console.warn('⚠️ 定位失败:', error.message)
+        resolve(null)
+      },
+      {
+        timeout: 15000,
+        enableHighAccuracy: false,
+        maximumAge: 120000
+      }
+    )
+  })
+}
+
+// ===== 逆地理编码 =====
+const getAddressFromCoords = async (lat, lng) => {
+  try {
+    const key = 'd25efe01f7c467538b9c8efd59c4f601'
+    const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`
+    const res = await fetch(url)
+    const data = await res.json()
+    if (data.status === '1' && data.regeocode) {
+      const addr = data.regeocode.addressComponent
+      const city = addr.city || addr.province || ''
+      const district = addr.district || ''
+      return city + district
+    }
+    return null
+  } catch { return null }
+}
+
+// ===== 提取预设问题 =====
+const extractPresets = (reply) => {
+  const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
+  if (match) {
+    const questionsText = match[1].trim()
+    let questions = []
+    const numbered = questionsText.match(/\d+[.、]\s*[^，。？！\n]+[，。？！]?/g)
+    if (numbered && numbered.length > 0) {
+      questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
+    } else {
+      const parts = questionsText.split(/[？?]+/).filter(s => s.trim().length > 0)
+      if (parts.length > 0) questions = parts.map(s => s.trim())
+    }
+    questions = questions.filter(q => q.length > 3)
+    if (questions.length > 0) {
+      presetQuestions.value = questions.slice(0, 3)
+      return true
+    }
+  }
+  return false
+}
+
+const cleanReply = (reply) => {
+  const index = reply.search(/你可以继续问我[：:]/)
+  if (index !== -1) return reply.substring(0, index).trim()
+  return reply.trim()
+}
+
+const askPresetQuestion = (question) => {
+  userInput.value = question
+  sendMessage()
+}
 
 const userInput = ref('')
 const selectedBot = ref('recommend')
@@ -177,10 +288,24 @@ const scrollToBottom = () => {
   }
 }
 
+// ===== 发送消息（带自动定位） =====
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
   currentHistoryId.value = null
-  const userMsg = userInput.value
+  let userMsg = userInput.value
+
+  try {
+    const pos = await getUserPosition()
+    if (pos) {
+      const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
+      if (addr) {
+        userMsg = `我的位置在：${addr}（经度${pos.longitude}，纬度${pos.latitude}）。${userMsg}`
+      } else {
+        userMsg = `我的位置在：纬度${pos.latitude}，经度${pos.longitude}。${userMsg}`
+      }
+    }
+  } catch {}
+
   messages.value.push({ role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
@@ -196,6 +321,7 @@ const sendMessage = async () => {
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let fullReply = ''
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
@@ -212,12 +338,21 @@ const sendMessage = async () => {
           if (parsed.type === 'answer' && parsed.content) {
             const currentContent = messages.value[aiMsgIndex].content
             if (parsed.content !== currentContent) {
-              messages.value[aiMsgIndex].content += parsed.content
+              fullReply += parsed.content
+              messages.value[aiMsgIndex].content = fullReply
             }
           }
         } catch (e) {}
       }
     }
+
+    const finalReply = messages.value[aiMsgIndex].content
+    extractPresets(finalReply)
+    const cleanContent = cleanReply(finalReply)
+    if (cleanContent && cleanContent.length > 0) {
+      messages.value[aiMsgIndex].content = cleanContent
+    }
+
   } catch (error) {
     console.error('流式请求失败:', error)
     messages.value[aiMsgIndex].content += '（请求失败，请重试）'
@@ -294,6 +429,33 @@ onMounted(() => {
 }
 .message.ai .content {
   white-space: pre-wrap;
+}
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid #f0ebe6;
+  background: #faf8f6;
+}
+.preset-label {
+  font-size: 13px;
+  color: #888;
+  margin-right: 4px;
+  line-height: 28px;
+}
+.preset-tag {
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  border-color: #e67e22;
+  color: #e67e22;
+}
+.preset-tag:hover {
+  background: #e67e22;
+  color: #fff;
+  transform: scale(1.02);
 }
 .input-area {
   display: flex;

@@ -92,12 +92,26 @@ const submit = async () => {
     const res = await axios.post(url, payload)
     if (res.data.code === 200) {
       if (isLogin.value) {
-        localStorage.setItem('token', res.data.data.token)
-        localStorage.setItem('user', JSON.stringify(res.data.data.user))
+        // ✅ 从 userInfo 中获取用户信息（与后端 LoginResponse 对应）
+        const { token, userInfo } = res.data.data
+        localStorage.setItem('token', token)
+        localStorage.setItem('user', JSON.stringify(userInfo))
         ElMessage.success('登录成功')
-        router.push('/')
+
+        // ✅ 根据角色跳转
+        const role = userInfo?.role || 'user'
+        switch (role) {
+          case 'manager':
+            router.push('/admin')
+            break
+          case 'boss':
+            router.push('/owner')
+            break
+          default:
+            router.push('/')
+        }
         setTimeout(() => {
-          window.location.reload()  // ✅ 加上这一行，强制刷新页面
+          window.location.reload()
         }, 300)
       } else {
         ElMessage.success('注册成功，请登录')

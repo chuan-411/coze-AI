@@ -17,7 +17,7 @@ public class User {
     private String avatar;
     private String preferCity;
     private String preferCuisine;
-
+    private String role;      // 新增字段
     @TableLogic
     private Integer isDeleted;
 

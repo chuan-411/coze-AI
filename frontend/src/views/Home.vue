@@ -6,6 +6,17 @@
       <p>基于 Coze 智能体 · 发现你身边的宝藏餐厅</p>
     </div>
 
+    <!-- ===== 公告栏 ===== -->
+    <div class="notice-bar" v-if="notices.length > 0">
+      <el-icon><Bell /></el-icon>
+      <el-carousel :interval="5000" height="36px" direction="vertical" class="notice-carousel">
+        <el-carousel-item v-for="item in notices" :key="item.id">
+          <span class="notice-text" @click="goToNoticeDetail(item)">{{ item.title }}</span>
+        </el-carousel-item>
+      </el-carousel>
+      <span class="notice-more" @click="goToNotices">更多公告 →</span>
+    </div>
+
     <!-- ===== 轮播图 ===== -->
     <el-carousel :interval="4000" type="card" height="200px" class="banner-carousel">
       <el-carousel-item v-for="(item, index) in banners" :key="index">
@@ -103,7 +114,7 @@
             <el-card shadow="hover" :body-style="{ padding: '0px' }">
               <div class="card-image-wrapper">
                 <img
-                  :src="item.imageUrl || `https://picsum.photos/seed/${item.id}/300/200`"
+                  :src="getFirstImage(item.imageUrl) || `https://picsum.photos/seed/${item.id}/300/200`"
                   class="card-img"
                   alt="餐厅图片"
                   loading="lazy"
@@ -132,7 +143,7 @@
                 </div>
                 <div class="card-tags">
                   <el-tag size="small" type="info">{{ item.city }}</el-tag>
-                  <el-tag size="small" type="success">{{ item.cuisine || '特色美食' }}</el-tag>
+                  <el-tag size="small" type="success">{{ item.category || item.cuisine || '特色美食' }}</el-tag>
                   <span class="price">¥{{ item.avgPrice }}</span>
                 </div>
                 <p class="desc">{{ item.description }}</p>
@@ -167,10 +178,11 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
 import { ElPagination, ElCard, ElSkeleton, ElTag, ElRate, ElButton, ElCarousel, ElCarouselItem } from 'element-plus'
-import { Star, StarFilled } from '@element-plus/icons-vue'
+import { Star, StarFilled, Bell } from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 
 const router = useRouter()
@@ -202,11 +214,26 @@ const pageNum = ref(1)
 const pageSize = ref(6)
 
 const cities = ref(['北京', '上海', '广州', '天津', '成都', '西安', '长沙', '杭州', '哈尔滨', '乌鲁木齐', '深圳'])
-const cuisines = ref(['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜'])
+const cuisines = ref(['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜', '西餐', '东南亚菜'])
 const selectedCity = ref('')
 const selectedCuisine = ref('')
 
 const isAll = computed(() => selectedCity.value === '' && selectedCuisine.value === '')
+
+// ===== 公告数据 =====
+const notices = ref([])
+
+// ===== 获取首张图片URL =====
+const getFirstImage = (imageUrl) => {
+  if (!imageUrl) return null
+  const urls = imageUrl.split(',').filter(url => url.trim())
+  if (urls.length === 0) return null
+  let first = urls[0].trim()
+  if (first.startsWith('/')) {
+    first = `http://localhost:8081${first}`
+  }
+  return first
+}
 
 // ===== 获取收藏列表 =====
 const fetchFavorites = async () => {
@@ -340,8 +367,45 @@ const renderChart = async () => {
   }
 }
 
+// ===== 加载公告 =====
+const loadNotices = async () => {
+  try {
+    const res = await axios.get('/notices/public')
+    if (res.data.code === 200) {
+      notices.value = res.data.data || []
+    }
+  } catch (error) {
+    console.error('加载公告失败', error)
+  }
+}
+
+// ===== 点击公告标题，弹窗显示详情 =====
+const goToNoticeDetail = (notice) => {
+  if (!notice) {
+    ElMessage.warning('公告不存在')
+    return
+  }
+  // 弹窗显示公告内容
+  ElMessageBox.alert(
+    notice.content || '暂无详细内容',
+    `📢 ${notice.title}`,
+    {
+      confirmButtonText: '知道了',
+      type: 'info',
+      dangerouslyUseHTMLString: true,
+      customClass: 'notice-dialog'
+    }
+  )
+}
+
+// ===== 查看全部公告 =====
+const goToNotices = () => {
+  router.push('/notices')
+}
+
 onMounted(() => {
   fetchRestaurants()
+  loadNotices()
 })
 </script>
 
@@ -354,7 +418,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-/* ===== 顶部横幅（放在最上方） ===== */
+/* ===== 顶部横幅 ===== */
 .hero {
   flex: 0 0 auto;
   background: linear-gradient(135deg, #e67e22, #f39c12);
@@ -373,6 +437,49 @@ onMounted(() => {
   font-size: 15px;
   opacity: 0.9;
   margin-top: 4px;
+}
+
+/* ===== 公告栏 ===== */
+.notice-bar {
+  display: flex;
+  align-items: center;
+  background: #faf6f0;
+  border-radius: 12px;
+  padding: 4px 16px;
+  gap: 12px;
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+  border: 1px solid #f0ebe6;
+}
+.notice-bar .el-icon {
+  font-size: 18px;
+  color: #e67e22;
+  flex-shrink: 0;
+}
+.notice-carousel {
+  flex: 1;
+}
+.notice-text {
+  font-size: 14px;
+  color: #555;
+  cursor: pointer;
+  display: inline-block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notice-text:hover {
+  color: #e67e22;
+}
+.notice-more {
+  font-size: 13px;
+  color: #999;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.notice-more:hover {
+  color: #e67e22;
 }
 
 /* ===== 轮播图 ===== */
@@ -506,7 +613,6 @@ onMounted(() => {
   flex-direction: column;
   min-width: 0;
 }
-
 .card-grid {
   flex: 1;
   display: grid;
@@ -544,7 +650,6 @@ onMounted(() => {
   border-color: #e67e22;
   box-shadow: 0 8px 24px rgba(230, 126, 34, 0.12);
 }
-
 .card-image-wrapper {
   position: relative;
   height: 140px;
@@ -556,7 +661,6 @@ onMounted(() => {
   height: 100%;
   object-fit: cover;
 }
-
 .fav-btn {
   position: absolute;
   top: 8px;
@@ -573,7 +677,6 @@ onMounted(() => {
   background: #fff0e8;
   color: #e74c3c;
 }
-
 .card-body {
   padding: 14px 16px 16px;
 }
@@ -592,7 +695,6 @@ onMounted(() => {
 .card-name:hover {
   color: #e67e22;
 }
-
 .card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -606,7 +708,6 @@ onMounted(() => {
   font-size: 14px;
   margin-left: auto;
 }
-
 .desc {
   color: #888;
   font-size: 13px;
@@ -624,7 +725,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 260px; /* 增加最小高度，防止图表被压扁 */
+  min-height: 260px;
 }
 .pagination-wrap {
   display: flex;
@@ -648,7 +749,7 @@ onMounted(() => {
 #chart {
   flex: 1;
   width: 100%;
-  min-height: 400px; /* 保证图表有基本高度 */
+  min-height: 400px;
 }
 
 /* ===== 响应式 ===== */

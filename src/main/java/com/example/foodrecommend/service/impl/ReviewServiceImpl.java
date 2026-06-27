@@ -1,21 +1,37 @@
 package com.example.foodrecommend.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.ReviewMapper;
+import com.example.foodrecommend.dao.UserMapper;
+import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.Review;
+import com.example.foodrecommend.entity.User;
+import com.example.foodrecommend.model.dto.ReviewDTO;
 import com.example.foodrecommend.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
     @Autowired
     private ReviewMapper reviewMapper;
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private RestaurantMapper restaurantMapper;
+
+    // ----- 用户端方法 -----
 
     @Override
     @Transactional
@@ -25,7 +41,6 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRestaurantId(restaurantId);
         review.setRating(rating);
         review.setComment(comment);
-        // ✅ 关键：手动设置创建时间
         review.setCreateTime(LocalDateTime.now());
         return reviewMapper.insert(review) > 0;
     }
@@ -42,19 +57,75 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     public List<Review> getReviewsByRestaurant(Long restaurantId) {
-        return reviewMapper.selectByRestaurantId(restaurantId);
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Review::getRestaurantId, restaurantId)
+                .orderByDesc(Review::getCreateTime);
+        return reviewMapper.selectList(wrapper);
     }
 
     @Override
     public Double getAvgRating(Long restaurantId) {
-        return reviewMapper.selectAvgRating(restaurantId);
+        List<Review> reviews = getReviewsByRestaurant(restaurantId);
+        if (reviews.isEmpty()) {
+            return 0.0;
+        }
+        double sum = reviews.stream().mapToInt(Review::getRating).sum();
+        return sum / reviews.size();
     }
 
     @Override
     public List<Review> getUserReviews(Long userId) {
-        QueryWrapper<Review> wrapper = new QueryWrapper<>();
-        wrapper.eq("user_id", userId)
-                .orderByDesc("create_time");
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Review::getUserId, userId)
+                .orderByDesc(Review::getCreateTime);
         return reviewMapper.selectList(wrapper);
+    }
+
+    // ----- 管理员端方法 -----
+
+    @Override
+    public List<Review> listAll() {
+        return reviewMapper.selectList(null);
+    }
+
+    @Override
+    public void delete(Long id) {
+        reviewMapper.deleteById(id);
+    }
+
+    @Override
+    public long count() {
+        return reviewMapper.selectCount(null);
+    }
+
+    @Override
+    public List<ReviewDTO> listAllWithDetails() {
+        List<Review> reviews = reviewMapper.selectList(null);
+        if (reviews.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 收集所有用户ID和餐厅ID
+        List<Long> userIds = reviews.stream().map(Review::getUserId).distinct().collect(Collectors.toList());
+        List<Long> restaurantIds = reviews.stream().map(Review::getRestaurantId).distinct().collect(Collectors.toList());
+
+        // 批量查询用户和餐厅
+        List<User> users = userMapper.selectBatchIds(userIds);
+        List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+
+        Map<Long, String> userMap = users.stream().collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<Long, String> restaurantMap = restaurants.stream().collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+
+        // 组装DTO
+        return reviews.stream().map(review -> {
+            ReviewDTO dto = new ReviewDTO();
+            dto.setId(review.getId());
+            dto.setUsername(userMap.getOrDefault(review.getUserId(), "未知用户"));
+            dto.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
+            dto.setRating(review.getRating());
+            dto.setComment(review.getComment());
+            dto.setCreateTime(review.getCreateTime());
+            return dto;
+        }).collect(Collectors.toList());
     }
 }
