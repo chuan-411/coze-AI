@@ -1,9 +1,16 @@
 <template>
   <div>
     <!-- 悬浮触发按钮 -->
-    <el-button class="ai-toggle-btn" type="primary" circle @click="toggleChat">
-      <el-icon><ChatDotRound /></el-icon>
-    </el-button>
+    <!-- ✅ 只有登录后才显示悬浮按钮 -->
+        <el-button
+          v-if="isLoggedIn"
+          class="ai-toggle-btn"
+          type="primary"
+          circle
+          @click="toggleChat"
+        >
+          <el-icon><ChatDotRound /></el-icon>
+        </el-button>
 
     <!-- 对话窗口 -->
     <el-drawer
@@ -66,7 +73,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick ,computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ChatDotRound } from '@element-plus/icons-vue'
 
@@ -75,6 +82,8 @@ const messages = ref([])
 const userInput = ref('')
 const isLoading = ref(false)
 const messageContainer = ref(null)
+// ===== 判断是否登录 =====
+const isLoggedIn = computed(() => !!localStorage.getItem('token'))
 
 // ===== 预设问题（开场白） =====
 const presetQuestions = [

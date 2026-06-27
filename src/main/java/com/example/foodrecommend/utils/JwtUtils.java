@@ -21,26 +21,27 @@ public class JwtUtils {
     @Value("${jwt.expiration}")
     private Long expiration;
 
-    // 获取 SecretKey 对象（密钥长度必须 ≥ 32 字节）
     private SecretKey getSigningKey() {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    // 生成 Token
-    public String generateToken(String username) {
+    // ✅ 生成 token（包含 username、role、userId）
+    public String generateToken(String username, String role, Long userId) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("username", username);
+        claims.put("role", role);
+        claims.put("userId", userId);
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(username)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(getSigningKey())   // 新版 API
+                .signWith(getSigningKey())
                 .compact();
     }
 
-    // 从 Token 获取用户名
+    // ✅ 从 token 中获取用户名
     public String getUsernameFromToken(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(getSigningKey())
@@ -50,7 +51,27 @@ public class JwtUtils {
         return claims.getSubject();
     }
 
-    // 验证 Token
+    // ✅ 从 token 中获取角色
+    public String getRoleFromToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        return claims.get("role", String.class);
+    }
+
+    // ✅ 从 token 中获取 userId
+    public Long getUserIdFromToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        return claims.get("userId", Long.class);
+    }
+
+    // ✅ 验证 token 是否有效
     public boolean validateToken(String token) {
         try {
             Jwts.parser()

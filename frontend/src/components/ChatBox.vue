@@ -93,8 +93,28 @@
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-const STORAGE_KEY = 'chatMessages'
-const HISTORY_KEY = 'chatHistoryList'
+// ===== 存储 key（根据用户ID隔离） =====
+const getStorageKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      return `chatMessages_${user.id}`
+    } catch {}
+  }
+  return 'chatMessages_guest'
+}
+
+const getHistoryKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      return `chatHistoryList_${user.id}`
+    } catch {}
+  }
+  return 'chatHistoryList_guest'
+}
 
 const messages = ref([])
 const historyList = ref([])
@@ -103,15 +123,16 @@ const currentHistoryId = ref(null)
 const presetQuestions = ref([])
 
 const loadHistoryList = () => {
-  const saved = localStorage.getItem(HISTORY_KEY)
+  const saved = localStorage.getItem(getHistoryKey())
   if (saved) {
     try { historyList.value = JSON.parse(saved) } catch { historyList.value = [] }
   } else {
     historyList.value = []
   }
 }
+
 const saveHistoryList = () => {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value))
+  localStorage.setItem(getHistoryKey(), JSON.stringify(historyList.value))
 }
 
 const saveCurrentConversation = () => {
@@ -142,7 +163,7 @@ const deleteHistory = async (id) => {
     if (currentHistoryId.value === id) {
       messages.value = []
       currentHistoryId.value = null
-      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(getStorageKey())
     }
     ElMessage.success('已删除')
   } catch { /* 取消 */ }
@@ -156,7 +177,7 @@ const newConversation = () => {
   currentHistoryId.value = null
   showHistory.value = false
   presetQuestions.value = []
-  localStorage.removeItem(STORAGE_KEY)
+  localStorage.removeItem(getStorageKey())
   ElMessage.success('已开启新对话')
 }
 
@@ -166,7 +187,7 @@ const formatTime = (timestamp) => {
 }
 
 const loadCurrentMessages = () => {
-  const saved = localStorage.getItem(STORAGE_KEY)
+  const saved = localStorage.getItem(getStorageKey())
   if (saved) {
     try { messages.value = JSON.parse(saved) } catch { messages.value = [] }
   }
@@ -174,7 +195,7 @@ const loadCurrentMessages = () => {
 
 watch(messages, (newMessages) => {
   if (newMessages.length > 0) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newMessages))
+    localStorage.setItem(getStorageKey(), JSON.stringify(newMessages))
   }
   nextTick(scrollToBottom)
 }, { deep: true })
@@ -198,18 +219,18 @@ const getUserPosition = () => {
         resolve(null)
       },
       {
-        timeout: 15000,           // ✅ 从 5000 改为 15000，给浏览器更多时间
-        enableHighAccuracy: false, // ✅ 从 true 改为 false，使用 WiFi/IP 定位更快
-        maximumAge: 120000        // ✅ 从 60000 改为 120000，缓存更久
+        timeout: 15000,
+        enableHighAccuracy: false,
+        maximumAge: 120000
       }
     )
   })
 }
 
-// ===== 逆地理编码（可选，直接传经纬度也行） =====
+// ===== 逆地理编码 =====
 const getAddressFromCoords = async (lat, lng) => {
   try {
-    const key = 'd25efe01f7c467538b9c8efd59c4f601' // 用你的高德 Key
+    const key = 'd25efe01f7c467538b9c8efd59c4f601'
     const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`
     const res = await fetch(url)
     const data = await res.json()
@@ -229,12 +250,10 @@ const extractPresets = (reply) => {
   if (match) {
     const questionsText = match[1].trim()
     let questions = []
-    // 按序号拆分
     const numbered = questionsText.match(/\d+[.、]\s*[^，。？！\n]+[，。？！]?/g)
     if (numbered && numbered.length > 0) {
       questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
     } else {
-      // 按问号拆分
       const parts = questionsText.split(/[？?]+/).filter(s => s.trim().length > 0)
       if (parts.length > 0) questions = parts.map(s => s.trim())
     }
@@ -275,11 +294,9 @@ const sendMessage = async () => {
   currentHistoryId.value = null
   let userMsg = userInput.value
 
-  // 获取位置并附加到消息
   try {
     const pos = await getUserPosition()
     if (pos) {
-      // 尝试获取地址，如果失败直接用经纬度
       const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
       if (addr) {
         userMsg = `我的位置在：${addr}（经度${pos.longitude}，纬度${pos.latitude}）。${userMsg}`
@@ -299,7 +316,7 @@ const sendMessage = async () => {
     const response = await fetch(`/api/ai/chat/stream?botType=${selectedBot.value}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userMsg)  // 发送带位置的消息
+      body: JSON.stringify(userMsg)
     })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
