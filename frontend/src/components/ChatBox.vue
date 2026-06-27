@@ -52,6 +52,17 @@
       </div>
     </div>
 
+    <!-- 预设问题区域 -->
+    <div class="preset-bar" v-if="presetQuestions.length > 0">
+      <span class="preset-label">💡 你可以继续问我：</span>
+      <el-tag
+        v-for="q in presetQuestions"
+        :key="q"
+        class="preset-tag"
+        @click="askPresetQuestion(q)"
+      >{{ q }}</el-tag>
+    </div>
+
     <!-- 输入区域 -->
     <div class="input-area">
       <el-select v-model="selectedBot" size="default" style="width: 130px; flex-shrink: 0;">
@@ -89,6 +100,7 @@ const messages = ref([])
 const historyList = ref([])
 const showHistory = ref(false)
 const currentHistoryId = ref(null)
+const presetQuestions = ref([])
 
 const loadHistoryList = () => {
   const saved = localStorage.getItem(HISTORY_KEY)
@@ -143,6 +155,7 @@ const newConversation = () => {
   messages.value = []
   currentHistoryId.value = null
   showHistory.value = false
+  presetQuestions.value = []
   localStorage.removeItem(STORAGE_KEY)
   ElMessage.success('已开启新对话')
 }
@@ -166,6 +179,85 @@ watch(messages, (newMessages) => {
   nextTick(scrollToBottom)
 }, { deep: true })
 
+// ===== 获取用户地理位置 =====
+const getUserPosition = () => {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      console.warn('⚠️ 浏览器不支持定位')
+      resolve(null)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords
+        console.log(`📍 已获取位置: ${latitude}, ${longitude}`)
+        resolve({ latitude, longitude })
+      },
+      (error) => {
+        console.warn('⚠️ 定位失败:', error.message)
+        resolve(null)
+      },
+      {
+        timeout: 15000,           // ✅ 从 5000 改为 15000，给浏览器更多时间
+        enableHighAccuracy: false, // ✅ 从 true 改为 false，使用 WiFi/IP 定位更快
+        maximumAge: 120000        // ✅ 从 60000 改为 120000，缓存更久
+      }
+    )
+  })
+}
+
+// ===== 逆地理编码（可选，直接传经纬度也行） =====
+const getAddressFromCoords = async (lat, lng) => {
+  try {
+    const key = 'd25efe01f7c467538b9c8efd59c4f601' // 用你的高德 Key
+    const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`
+    const res = await fetch(url)
+    const data = await res.json()
+    if (data.status === '1' && data.regeocode) {
+      const addr = data.regeocode.addressComponent
+      const city = addr.city || addr.province || ''
+      const district = addr.district || ''
+      return city + district
+    }
+    return null
+  } catch { return null }
+}
+
+// ===== 提取预设问题 =====
+const extractPresets = (reply) => {
+  const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
+  if (match) {
+    const questionsText = match[1].trim()
+    let questions = []
+    // 按序号拆分
+    const numbered = questionsText.match(/\d+[.、]\s*[^，。？！\n]+[，。？！]?/g)
+    if (numbered && numbered.length > 0) {
+      questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
+    } else {
+      // 按问号拆分
+      const parts = questionsText.split(/[？?]+/).filter(s => s.trim().length > 0)
+      if (parts.length > 0) questions = parts.map(s => s.trim())
+    }
+    questions = questions.filter(q => q.length > 3)
+    if (questions.length > 0) {
+      presetQuestions.value = questions.slice(0, 3)
+      return true
+    }
+  }
+  return false
+}
+
+const cleanReply = (reply) => {
+  const index = reply.search(/你可以继续问我[：:]/)
+  if (index !== -1) return reply.substring(0, index).trim()
+  return reply.trim()
+}
+
+const askPresetQuestion = (question) => {
+  userInput.value = question
+  sendMessage()
+}
+
 const userInput = ref('')
 const selectedBot = ref('recommend')
 const isLoading = ref(false)
@@ -177,10 +269,26 @@ const scrollToBottom = () => {
   }
 }
 
+// ===== 发送消息（带自动定位） =====
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
   currentHistoryId.value = null
-  const userMsg = userInput.value
+  let userMsg = userInput.value
+
+  // 获取位置并附加到消息
+  try {
+    const pos = await getUserPosition()
+    if (pos) {
+      // 尝试获取地址，如果失败直接用经纬度
+      const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
+      if (addr) {
+        userMsg = `我的位置在：${addr}（经度${pos.longitude}，纬度${pos.latitude}）。${userMsg}`
+      } else {
+        userMsg = `我的位置在：纬度${pos.latitude}，经度${pos.longitude}。${userMsg}`
+      }
+    }
+  } catch {}
+
   messages.value.push({ role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
@@ -191,11 +299,12 @@ const sendMessage = async () => {
     const response = await fetch(`/api/ai/chat/stream?botType=${selectedBot.value}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userMsg)
+      body: JSON.stringify(userMsg)  // 发送带位置的消息
     })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let fullReply = ''
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
@@ -212,12 +321,21 @@ const sendMessage = async () => {
           if (parsed.type === 'answer' && parsed.content) {
             const currentContent = messages.value[aiMsgIndex].content
             if (parsed.content !== currentContent) {
-              messages.value[aiMsgIndex].content += parsed.content
+              fullReply += parsed.content
+              messages.value[aiMsgIndex].content = fullReply
             }
           }
         } catch (e) {}
       }
     }
+
+    const finalReply = messages.value[aiMsgIndex].content
+    extractPresets(finalReply)
+    const cleanContent = cleanReply(finalReply)
+    if (cleanContent && cleanContent.length > 0) {
+      messages.value[aiMsgIndex].content = cleanContent
+    }
+
   } catch (error) {
     console.error('流式请求失败:', error)
     messages.value[aiMsgIndex].content += '（请求失败，请重试）'
@@ -294,6 +412,33 @@ onMounted(() => {
 }
 .message.ai .content {
   white-space: pre-wrap;
+}
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid #f0ebe6;
+  background: #faf8f6;
+}
+.preset-label {
+  font-size: 13px;
+  color: #888;
+  margin-right: 4px;
+  line-height: 28px;
+}
+.preset-tag {
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  border-color: #e67e22;
+  color: #e67e22;
+}
+.preset-tag:hover {
+  background: #e67e22;
+  color: #fff;
+  transform: scale(1.02);
 }
 .input-area {
   display: flex;
