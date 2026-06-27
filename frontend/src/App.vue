@@ -63,6 +63,9 @@ const logout = () => {
   user.value = null
   ElMessage.success('已退出')
   router.push('/login')
+  setTimeout(() => {
+    window.location.reload()  // ✅ 加上这一行
+  }, 300)
 }
 
 onMounted(() => {
