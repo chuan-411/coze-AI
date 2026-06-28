@@ -116,6 +116,17 @@ const getHistoryKey = () => {
   return 'chatHistoryList_guest'
 }
 
+const getPresetsKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      return `chat_presets_${user.id}`
+    } catch {}
+  }
+  return 'chat_presets_guest'
+}
+
 const messages = ref([])
 const historyList = ref([])
 const showHistory = ref(false)
@@ -178,6 +189,7 @@ const newConversation = () => {
   showHistory.value = false
   presetQuestions.value = []
   localStorage.removeItem(getStorageKey())
+  localStorage.removeItem(getPresetsKey())
   ElMessage.success('已开启新对话')
 }
 
@@ -244,22 +256,57 @@ const getAddressFromCoords = async (lat, lng) => {
   } catch { return null }
 }
 
-// ===== 提取预设问题 =====
+// ===== 提取预设问题（支持多种分隔符） =====
 const extractPresets = (reply) => {
   const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
   if (match) {
     const questionsText = match[1].trim()
     let questions = []
-    const numbered = questionsText.match(/\d+[.、]\s*[^，。？！\n]+[，。？！]?/g)
+
+    // 1. 先尝试按序号拆分（如 "1. xxx 2. yyy"）
+    const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
     if (numbered && numbered.length > 0) {
       questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
-    } else {
-      const parts = questionsText.split(/[？?]+/).filter(s => s.trim().length > 0)
-      if (parts.length > 0) questions = parts.map(s => s.trim())
     }
-    questions = questions.filter(q => q.length > 3)
+
+    // 2. 如果没按序号拆分，尝试按中文顿号 "、" 拆分
+    if (questions.length === 0 && questionsText.includes('、')) {
+      const parts = questionsText.split(/[、，,，\n]+/)
+      questions = parts
+        .map(s => s.trim())
+        .filter(s => s.length > 3)
+    }
+
+    // 3. 如果按顿号拆分失败，尝试按问号拆分
+    if (questions.length === 0) {
+      const parts = questionsText.split(/[？?]+/)
+      questions = parts
+        .map(s => s.trim())
+        .filter(s => s.length > 3)
+    }
+
+    // 4. 如果按问号拆分失败，尝试按换行拆分
+    if (questions.length === 0) {
+      const parts = questionsText.split('\n')
+      questions = parts
+        .map(s => s.trim())
+        .filter(s => s.length > 3)
+    }
+
+    // 5. 最后手段：按中文逗号或英文逗号拆分
+    if (questions.length === 0) {
+      const parts = questionsText.split(/[，,]+/)
+      questions = parts
+        .map(s => s.trim())
+        .filter(s => s.length > 3)
+    }
+
+    // 清理每个问题末尾的多余标点
+    questions = questions.map(q => q.replace(/[，。、！!]+$/, '').trim())
+
     if (questions.length > 0) {
       presetQuestions.value = questions.slice(0, 3)
+      localStorage.setItem(getPresetsKey(), JSON.stringify(presetQuestions.value))
       return true
     }
   }
@@ -288,7 +335,7 @@ const scrollToBottom = () => {
   }
 }
 
-// ===== 发送消息（带自动定位） =====
+// ===== 发送消息（带自动定位，隐藏经纬度） =====
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
   currentHistoryId.value = null
@@ -299,9 +346,11 @@ const sendMessage = async () => {
     if (pos) {
       const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
       if (addr) {
-        userMsg = `我的位置在：${addr}（经度${pos.longitude}，纬度${pos.latitude}）。${userMsg}`
+        // ✅ 只显示城市名，不显示经纬度
+        userMsg = `我的位置在：${addr}。${userMsg}`
       } else {
-        userMsg = `我的位置在：纬度${pos.latitude}，经度${pos.longitude}。${userMsg}`
+        // 降级方案：如果无法获取地址，显示经纬度
+        userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`
       }
     }
   } catch {}
@@ -362,9 +411,24 @@ const sendMessage = async () => {
   }
 }
 
+// ===== 组件挂载时恢复消息和预设问题 =====
 onMounted(() => {
   loadHistoryList()
   loadCurrentMessages()
+
+  // 恢复预设问题
+  const savedPresets = localStorage.getItem(getPresetsKey())
+  if (savedPresets) {
+    try {
+      const parsed = JSON.parse(savedPresets)
+      if (parsed.length > 0) {
+        presetQuestions.value = parsed
+      }
+    } catch (e) {
+      console.warn('恢复预设问题失败:', e)
+    }
+  }
+
   nextTick(scrollToBottom)
 })
 </script>

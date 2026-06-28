@@ -5,18 +5,23 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.service.RestaurantService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 @RestController
 @RequestMapping("/api/restaurants")
 public class RestaurantController {
 
     @Autowired
     private RestaurantMapper restaurantMapper;
-
+    @Autowired
+    private RestaurantService restaurantService;
     // 1. 查询全部（已有）
     @GetMapping("/list")
     public ApiResult<List<Restaurant>> listAll() {
@@ -75,5 +80,24 @@ public class RestaurantController {
                 .orderByAsc("category");
         List<Restaurant> list = restaurantMapper.selectList(wrapper);
         return ApiResult.success(list);
+    }
+    // RestaurantController.java
+    @GetMapping("/filters")
+    public ApiResult<Map<String, List<String>>> getFilterOptions() {
+        List<String> cities = restaurantService.getAllCities();
+        List<String> cuisines = restaurantService.getAllCuisines();
+        Map<String, List<String>> data = new HashMap<>();
+        data.put("cities", cities);
+        data.put("cuisines", cuisines);
+        return ApiResult.success(data);
+    }
+    @PutMapping("/{id}")
+    public ApiResult<String> updateRestaurant(@PathVariable Long id, @RequestBody Restaurant restaurant) {
+        System.out.println("📝 收到更新请求: id=" + id);
+        System.out.println("📝 category=" + restaurant.getCuisine());
+        System.out.println("📝 完整 restaurant 对象: " + restaurant);
+        restaurant.setId(id);
+        restaurantService.update(restaurant);
+        return ApiResult.success("更新成功");
     }
 }

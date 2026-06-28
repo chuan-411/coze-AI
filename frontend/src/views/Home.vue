@@ -213,8 +213,8 @@ const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(6)
 
-const cities = ref(['北京', '上海', '广州', '天津', '成都', '西安', '长沙', '杭州', '哈尔滨', '乌鲁木齐', '深圳'])
-const cuisines = ref(['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜', '西餐', '东南亚菜'])
+const cities = ref([])
+const cuisines = ref([])
 const selectedCity = ref('')
 const selectedCuisine = ref('')
 
@@ -403,9 +403,23 @@ const goToNotices = () => {
   router.push('/notices')
 }
 
+// ===== 加载筛选选项（城市和菜系） =====
+const loadFilterOptions = async () => {
+  try {
+    const res = await axios.get('/restaurants/filters')
+    if (res.data.code === 200) {
+      cities.value = res.data.data.cities || []
+      cuisines.value = res.data.data.cuisines || []
+    }
+  } catch (error) {
+    console.error('加载筛选选项失败', error)
+  }
+}
+
 onMounted(() => {
   fetchRestaurants()
   loadNotices()
+  loadFilterOptions()   // ✅ 新增
 })
 </script>
 

@@ -28,7 +28,7 @@
                 <span>💰 ¥{{ item.avgPrice }}</span>
               </div>
               <div class="info">
-                <span>🍽️ {{ item.category || '特色美食' }}</span>
+                <span>🍽️ {{ item.cuisine || '特色美食' }}</span>
               </div>
               <div class="actions">
                 <el-button size="small" type="primary" @click="editRestaurant(item)">编辑</el-button>
@@ -61,8 +61,8 @@
         <el-form-item label="人均消费" prop="avgPrice">
           <el-input-number v-model="form.avgPrice" :min="0" :max="9999" />
         </el-form-item>
-        <el-form-item label="菜系" prop="category">
-          <el-select v-model="form.category" placeholder="选择菜系">
+        <el-form-item label="菜系" prop="cuisine">
+          <el-select v-model="form.cuisine" placeholder="选择菜系">
             <el-option v-for="c in cuisines" :key="c" :label="c" :value="c" />
           </el-select>
         </el-form-item>
@@ -124,7 +124,7 @@ const form = ref({
   address: '',
   city: '',
   avgPrice: 0,
-  category: '',
+  cuisine: '',        // ✅ 改为 cuisine
   rating: 0,
   description: '',
   imageUrl: ''
@@ -134,7 +134,7 @@ const rules = {
   name: [{ required: true, message: '请输入店铺名称', trigger: 'blur' }],
   address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
   city: [{ required: true, message: '请选择城市', trigger: 'change' }],
-  category: [{ required: true, message: '请选择菜系', trigger: 'change' }]
+  cuisine: [{ required: true, message: '请选择菜系', trigger: 'change' }]   // ✅ 改为 cuisine
 }
 
 // ===== 获取首张图片 =====
@@ -166,7 +166,7 @@ const openCreateDialog = () => {
   isEdit.value = false
   editId.value = null
   dialogTitle.value = '创建店铺'
-  form.value = { name: '', address: '', city: '', avgPrice: 0, category: '', rating: 0, description: '', imageUrl: '' }
+  form.value = { name: '', address: '', city: '', avgPrice: 0, cuisine: '', rating: 0, description: '', imageUrl: '' }
   fileList.value = []
   dialogVisible.value = true
 }
@@ -176,7 +176,11 @@ const editRestaurant = (item) => {
   isEdit.value = true
   editId.value = item.id
   dialogTitle.value = '编辑店铺'
-  form.value = { ...item }
+  // ✅ 复制数据，如果 cuisine 为 null 则显示 "特色美食"
+  form.value = {
+    ...item,
+    cuisine: item.cuisine || '特色美食'
+  }
   // 解析图片列表
   if (item.imageUrl) {
     const urls = item.imageUrl.split(',').filter(url => url.trim())

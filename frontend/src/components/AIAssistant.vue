@@ -1,16 +1,15 @@
 <template>
   <div>
     <!-- 悬浮触发按钮 -->
-    <!-- ✅ 只有登录后才显示悬浮按钮 -->
-        <el-button
-          v-if="isLoggedIn"
-          class="ai-toggle-btn"
-          type="primary"
-          circle
-          @click="toggleChat"
-        >
-          <el-icon><ChatDotRound /></el-icon>
-        </el-button>
+    <el-button
+      v-if="isLoggedIn"
+      class="ai-toggle-btn"
+      type="primary"
+      circle
+      @click="toggleChat"
+    >
+      <el-icon><ChatDotRound /></el-icon>
+    </el-button>
 
     <!-- 对话窗口 -->
     <el-drawer
@@ -73,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick ,computed } from 'vue'
+import { ref, nextTick, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ChatDotRound } from '@element-plus/icons-vue'
 
@@ -82,6 +81,7 @@ const messages = ref([])
 const userInput = ref('')
 const isLoading = ref(false)
 const messageContainer = ref(null)
+
 // ===== 判断是否登录 =====
 const isLoggedIn = computed(() => !!localStorage.getItem('token'))
 
@@ -104,6 +104,29 @@ const AMAP_JS_API_KEY = 'd25efe01f7c467538b9c8efd59c4f601'
 console.log('🔍 BOT_ID:', BOT_ID)
 console.log('🔍 API_KEY:', API_KEY ? '已配置（长度：' + API_KEY.length + '）' : '未配置')
 
+// ===== 存储 key（按用户隔离） =====
+const getMessagesKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      if (user && user.id) return `ai_messages_${user.id}`
+    } catch {}
+  }
+  return 'ai_messages_guest'
+}
+
+const getPresetsKey = () => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr)
+      if (user && user.id) return `ai_presets_${user.id}`
+    } catch {}
+  }
+  return 'ai_presets_guest'
+}
+
 // ===== 切换抽屉 =====
 const toggleChat = () => {
   drawerVisible.value = !drawerVisible.value
@@ -118,35 +141,47 @@ const scrollToBottom = () => {
   })
 }
 
-// ===== 提取预设问题 =====
+// ===== 提取预设问题（只提取真正的疑问句） =====
 const extractPresets = (reply) => {
   const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
   if (match) {
     let questionsText = match[1].trim()
 
-    // 按换行或序号拆分
-    let rawQuestions = []
-    // 先按序号拆分（如 "1." "2."）
+    // 1. 先尝试按序号拆分（如 "1. xxx" "2. yyy"）
     const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
     if (numbered && numbered.length > 0) {
-      rawQuestions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').trim())
-    } else {
-      // 按换行拆分
-      rawQuestions = questionsText.split('\n').filter(s => s.trim().length > 0)
+      // 提取每个序号后的内容
+      let rawQuestions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').trim())
+
+      // 过滤：只保留疑问句
+      const questionWords = ['吗', '呢', '怎么', '什么', '多少', '几', '哪', '何', '谁', '？', '?']
+      const questions = rawQuestions
+        .map(q => q.replace(/[，。！!、\s]+$/, '').trim())
+        .filter(q => {
+          if (q.length < 3) return false
+          return questionWords.some(word => q.endsWith(word) || q.includes('？') || q.includes('?'))
+        })
+
+      if (questions.length > 0) {
+        dynamicPresets.value = questions.slice(0, 3).map(q => q.replace(/[，。！!、\s]+$/, '').trim())
+        localStorage.setItem(getPresetsKey(), JSON.stringify(dynamicPresets.value))
+        return true
+      }
     }
 
-    // 过滤：只保留以疑问词结尾的问题（通用规则）
+    // 2. 如果没有序号，按问号、顿号、逗号、换行拆分（降级方案）
+    let parts = questionsText.split(/[？?、，,，\n]+/).filter(s => s.trim().length > 0)
     const questionWords = ['吗', '呢', '怎么', '什么', '多少', '几', '哪', '何', '谁', '？', '?']
-    const questions = rawQuestions
-      .map(q => q.replace(/[，。！!、\s]+$/, '').trim()) // 去掉末尾标点
+    const questions = parts
+      .map(q => q.replace(/[，。！!、\s]+$/, '').trim())
       .filter(q => {
         if (q.length < 3) return false
-        // 检查是否以疑问词结尾
         return questionWords.some(word => q.endsWith(word) || q.includes('？') || q.includes('?'))
       })
 
     if (questions.length > 0) {
-      presetQuestions.value = questions.slice(0, 3)
+      dynamicPresets.value = questions.slice(0, 3).map(q => q.replace(/[，。！!、\s]+$/, '').trim())
+      localStorage.setItem(getPresetsKey(), JSON.stringify(dynamicPresets.value))
       return true
     }
   }
@@ -155,41 +190,58 @@ const extractPresets = (reply) => {
 
 // ===== 清理回复内容（只保留推荐部分） =====
 const cleanReply = (reply) => {
-  // 直接查找 "你可以继续问我" 的位置，截取之前的所有内容
   const index = reply.search(/你可以继续问我[：:]/)
   if (index !== -1) {
     return reply.substring(0, index).trim()
   }
-  // 如果没有找到，尝试去除末尾的 JSON 对象
   return reply.replace(/\s*\{[^{}]*\}$/, '').trim()
 }
 
-// ===== 过滤掉所有开头的 JSON（包括插件调用日志、错误信息等） =====
+// ===== 过滤掉所有开头的 JSON（包括插件日志、错误信息、结束标记等） =====
 const filterJsonPrefix = (text) => {
   let cleaned = text
   let maxIterations = 30
+
   while (maxIterations-- > 0) {
     const trimmed = cleaned.trimStart()
-    // 如果不是以 { 开头，退出循环
     if (!trimmed.startsWith('{')) break
 
-    // 找到匹配的 }
-    let depth = 0
-    let endIndex = -1
-    for (let i = 0; i < trimmed.length; i++) {
-      if (trimmed[i] === '{') depth++
-      else if (trimmed[i] === '}') {
-        depth--
-        if (depth === 0) {
-          endIndex = i
-          break
+    // 检测是否为需要过滤的 JSON（包含常见元数据字段）
+    const first200 = trimmed.substring(0, 200)
+    const isMetadata = first200.includes('"name"') ||
+                       first200.includes('"plugin_id"') ||
+                       first200.includes('"arguments"') ||
+                       first200.includes('"status"') ||
+                       first200.includes('"info"') ||
+                       first200.includes('"infocode"') ||
+                       first200.includes('"code"') ||
+                       first200.includes('"msg"') ||
+                       first200.includes('"reason"') ||
+                       first200.includes('"msg_type"') ||          // ✅ 新增
+                       first200.includes('"finish_reason"') ||    // ✅ 新增
+                       first200.includes('"from_module"') ||      // ✅ 新增
+                       first200.includes('"from_unit"')           // ✅ 新增
+
+    if (isMetadata) {
+      // 找到匹配的 }，去掉整个JSON
+      let depth = 0
+      let endIndex = -1
+      for (let i = 0; i < trimmed.length; i++) {
+        if (trimmed[i] === '{') depth++
+        else if (trimmed[i] === '}') {
+          depth--
+          if (depth === 0) {
+            endIndex = i
+            break
+          }
         }
       }
+      if (endIndex !== -1) {
+        cleaned = trimmed.substring(endIndex + 1).trimStart()
+        continue
+      }
     }
-    if (endIndex === -1) break
-
-    // 直接去掉这一段（不检查内容，全部过滤）
-    cleaned = trimmed.substring(endIndex + 1).trimStart()
+    break
   }
   return cleaned.trimStart()
 }
@@ -249,7 +301,7 @@ const getAddressFromCoords = async (latitude, longitude) => {
   }
 }
 
-// ===== 获取稳定的用户ID（基于登录用户） =====
+// ===== 获取稳定的用户ID =====
 const getStableUserId = () => {
   try {
     const userStr = localStorage.getItem('user')
@@ -259,7 +311,6 @@ const getStableUserId = () => {
         return `user_${user.id}`
       }
     }
-    // 如果没有登录用户，使用一个随机但固定的ID（存储在 localStorage 中）
     let anonymousId = localStorage.getItem('anonymousUserId')
     if (!anonymousId) {
       anonymousId = 'anon_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)
@@ -267,7 +318,6 @@ const getStableUserId = () => {
     }
     return anonymousId
   } catch (e) {
-    // 出错时使用时间戳作为后备
     return 'user_' + Date.now()
   }
 }
@@ -282,6 +332,7 @@ const sendMessage = async () => {
   }
 
   const question = userInput.value
+  // 用户界面上只显示原始问题（不含位置信息）
   messages.value.push({ role: 'user', content: question })
   userInput.value = ''
   isLoading.value = true
@@ -295,14 +346,15 @@ const sendMessage = async () => {
     if (position) {
       const addressInfo = await getAddressFromCoords(position.latitude, position.longitude)
       if (addressInfo) {
-        userMessage = `我的位置在：${addressInfo.short}（经度${position.longitude}，纬度${position.latitude}）。${question}`
+        // 用户消息只包含位置名称，不包含经纬度
+        userMessage = `我的位置在：${addressInfo.short}。${question}`
         console.log(`📍 已获取地址: ${addressInfo.short}`)
       } else {
-        userMessage = `我的位置在：纬度 ${position.latitude}，经度 ${position.longitude}。${question}`
+        userMessage = `我的位置在：${position.latitude},${position.longitude}。${question}`
       }
     }
 
-    // 2. 构建消息
+    // 2. 构建消息（实际发送给 Coze 的包含位置信息）
     const messagesToSend = [
       {
         role: 'user',
@@ -326,7 +378,7 @@ const sendMessage = async () => {
       },
       body: JSON.stringify({
         bot_id: BOT_ID,
-        user_id: userId,  // ✅ 使用稳定ID，而不是 Date.now()
+        user_id: userId,
         stream: true,
         additional_messages: messagesToSend
       })
@@ -364,7 +416,6 @@ const sendMessage = async () => {
           const parsed = JSON.parse(dataStr)
           let contentChunk = ''
 
-          // 尝试多种可能的字段
           if (parsed.message?.content) {
             contentChunk = typeof parsed.message.content === 'string'
               ? parsed.message.content
@@ -390,18 +441,19 @@ const sendMessage = async () => {
     }
 
     // 6. 清理过滤
-    // 提取预设问题（从原始的 fullReply 提取）
-    extractPresets(fullReply)
+    // 先过滤开头的 JSON
+    const filteredReply = filterJsonPrefix(fullReply)
+    // 提取预设问题（从过滤后的内容提取）
+    extractPresets(filteredReply)
 
-    // 从原始 fullReply 截取内容
-    const cleanContent = cleanReply(fullReply)
+    // 从过滤后的内容截取
+    const cleanContent = cleanReply(filteredReply)
 
     if (cleanContent && cleanContent.length > 5) {
       messages.value[aiMsgIndex].content = cleanContent
     } else {
-      // 如果截取失败，尝试过滤开头 JSON 后再截取
-      const filteredReply = filterJsonPrefix(fullReply)
-      const fallbackClean = cleanReply(filteredReply)
+      // 如果截取失败，从原始内容尝试
+      const fallbackClean = cleanReply(fullReply)
       messages.value[aiMsgIndex].content = (fallbackClean && fallbackClean.length > 5) ? fallbackClean : '抱歉，我暂时无法回答这个问题。'
     }
 
@@ -423,6 +475,45 @@ const askPresetQuestion = (question) => {
   userInput.value = question
   sendMessage()
 }
+
+// ===== 监听消息变化并持久化 =====
+watch(messages, (newMessages) => {
+  if (newMessages.length > 0) {
+    localStorage.setItem(getMessagesKey(), JSON.stringify(newMessages))
+  } else {
+    localStorage.removeItem(getMessagesKey())
+  }
+}, { deep: true })
+
+// ===== 组件挂载时恢复消息和预设问题 =====
+onMounted(() => {
+  // 恢复消息
+  const saved = localStorage.getItem(getMessagesKey())
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved)
+      if (parsed.length > 0) {
+        messages.value = parsed
+        nextTick(scrollToBottom)
+      }
+    } catch (e) {
+      console.warn('恢复消息失败:', e)
+    }
+  }
+
+  // 恢复预设问题
+  const savedPresets = localStorage.getItem(getPresetsKey())
+  if (savedPresets) {
+    try {
+      const parsed = JSON.parse(savedPresets)
+      if (parsed.length > 0) {
+        dynamicPresets.value = parsed
+      }
+    } catch (e) {
+      console.warn('恢复预设问题失败:', e)
+    }
+  }
+})
 </script>
 
 <style scoped>
