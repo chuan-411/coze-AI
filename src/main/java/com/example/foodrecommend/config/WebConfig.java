@@ -31,7 +31,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(permissionInterceptor())
-                .addPathPatterns("/admin/**", "/owner/**")  // 只拦截这两个路径
-                .excludePathPatterns("/admin/login", "/owner/login"); // 排除登录接口
+                .addPathPatterns("/api/admin/**", "/api/owner/**")
+                .excludePathPatterns("/api/admin/login", "/api/owner/login");
     }
 }

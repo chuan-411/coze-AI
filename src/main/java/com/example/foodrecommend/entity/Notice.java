@@ -1,13 +1,18 @@
 package com.example.foodrecommend.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
+@TableName("notice")
 public class Notice {
-    @JsonSerialize(using = ToStringSerializer.class)   // ✅ 转为字符串
+    @TableId(type = IdType.AUTO)
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
     private String title;
     private String content;
