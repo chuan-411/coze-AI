@@ -1,695 +1,1170 @@
 <template>
   <div class="home-page">
-    <!-- ===== 顶部横幅（移到最上方） ===== -->
+    <!-- ===== 顶部横幅 AI 智能美食推荐 ===== -->
     <div class="hero">
-      <h1>🍜 AI 智能美食推荐</h1>
-      <p>基于 Coze 智能体 · 发现你身边的宝藏餐厅</p>
-    </div>
-
-    <!-- ===== 轮播图 ===== -->
-    <el-carousel :interval="4000" type="card" height="200px" class="banner-carousel">
-      <el-carousel-item v-for="(item, index) in banners" :key="index">
-        <div class="banner-item" :style="{ backgroundImage: `url(${item.image})` }">
-          <div class="banner-text">
-            <h2>{{ item.title }}</h2>
-            <p>{{ item.subtitle }}</p>
-          </div>
+      <div class="hero-left">
+        <h1>🍜 AI 智能美食推荐</h1>
+        <p class="hero-sub">发现你身边的宝藏餐厅</p>
+        <el-button type="primary" class="hero-btn" @click="goSearch">开始探索 →</el-button>
+      </div>
+      <div class="hero-right">
+        <div class="stat-card">
+          <div class="stat-num">{{ totalRestaurants }}</div>
+          <div class="stat-label">收录餐厅</div>
         </div>
-      </el-carousel-item>
-    </el-carousel>
-
-    <!-- ===== 统计卡片 ===== -->
-    <div class="stats">
-      <div class="stat-item">
-        <span class="stat-num">{{ total }}</span>
-        <span class="stat-label">收录餐厅</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">{{ cuisines.length }}</span>
-        <span class="stat-label">菜系种类</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">{{ cities.length }}</span>
-        <span class="stat-label">覆盖城市</span>
+        <div class="stat-card">
+          <div class="stat-num">{{ totalCuisines }}</div>
+          <div class="stat-label">菜系种类</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">{{ totalCities }}</div>
+          <div class="stat-label">覆盖城市</div>
+        </div>
       </div>
     </div>
 
-    <!-- ===== 筛选栏 + 卡片 ===== -->
-    <div class="filter-card-row">
-      <div class="filter-bar">
-        <div class="filter-group">
-          <span class="filter-label">🏙️ 城市</span>
-          <div class="filter-btns">
-            <button
-              v-for="city in cities"
-              :key="city"
-              class="filter-btn"
-              :class="{ active: selectedCity === city }"
-              @click="selectedCity = city; pageNum = 1; fetchRestaurants()"
-            >
-              {{ city }}
-            </button>
-            <button
-              class="filter-btn"
-              :class="{ active: selectedCity === '' }"
-              @click="selectedCity = ''; pageNum = 1; fetchRestaurants()"
-            >
-              全部
-            </button>
+    <!-- ===== 菜品上新（轮播图） ===== -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2>🔥 菜品上新</h2>
+        <span class="section-tip">今日招牌 · 美味首发</span>
+      </div>
+      <el-carousel
+        height="500px"
+        :autoplay="true"
+        :interval="4000"
+        arrow="hover"
+        type="card"
+      >
+        <el-carousel-item v-for="dish in newDishes" :key="dish.id" @click="goDetail(dish.id)">
+          <div class="carousel-slide">
+            <div class="carousel-image-wrap">
+              <img :src="getImage(dish)" :alt="dish.dishName" class="carousel-image" />
+              <div class="carousel-overlay"></div>
+            </div>
+            <div class="carousel-info">
+              <span class="carousel-tag">{{ dish.cuisine }}</span>
+              <h3 class="carousel-title">{{ dish.dishName }}</h3>
+              <p class="carousel-restaurant">{{ dish.restaurantName }} · {{ dish.city }}</p>
+              <div class="carousel-footer">
+                <span class="carousel-price">¥{{ dish.dishPrice }}</span>
+                <span class="carousel-arrow">查看详情 →</span>
+              </div>
+            </div>
           </div>
+        </el-carousel-item>
+      </el-carousel>
+    </div>
+
+    <!-- ===== 美食排行榜 ===== -->
+    <div class="rank-section">
+      <!-- 左侧：月销售量榜 -->
+      <div class="rank-card">
+        <div class="rank-header">
+          <h2>📦 月销售量榜</h2>
+          <span class="rank-sub">最近 30 天订单数 · TOP5</span>
         </div>
-        <div class="filter-group">
-          <span class="filter-label">🍽️ 菜系</span>
-          <div class="filter-btns">
-            <button
-              v-for="cuisine in cuisines"
-              :key="cuisine"
-              class="filter-btn"
-              :class="{ active: selectedCuisine === cuisine }"
-              @click="selectedCuisine = cuisine; pageNum = 1; fetchRestaurants()"
-            >
-              {{ cuisine }}
-            </button>
-            <button
-              class="filter-btn"
-              :class="{ active: selectedCuisine === '' }"
-              @click="selectedCuisine = ''; pageNum = 1; fetchRestaurants()"
-            >
-              全部
-            </button>
+        <div class="rank-list">
+          <div
+            v-for="(r, idx) in salesTop5"
+            :key="r.id"
+            class="rank-item"
+            @click="goDetail(r.id)"
+          >
+            <div class="rank-index" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</div>
+            <img :src="getImage(r)" :alt="r.name" class="rank-img" />
+            <div class="rank-info">
+              <div class="rank-name">{{ r.name }}</div>
+              <div class="rank-meta">
+                <el-tag size="small" type="warning">{{ r.cuisine }}</el-tag>
+                <span class="rank-rating">★ {{ r.rating }}</span>
+              </div>
+              <div class="rank-value">月售 <b>{{ r.sales }}</b> 单 · 人均 ¥{{ r.avgPrice }}</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- ===== 餐厅卡片网格 ===== -->
-      <div class="card-wrap">
-        <!-- 骨架屏加载 -->
-        <div v-if="loading" class="card-grid skeleton-grid">
-          <el-skeleton v-for="n in 6" :key="n" animated>
-            <template #template>
-              <el-skeleton-item variant="image" style="width: 100%; height: 140px;" />
-              <div style="padding: 14px;">
-                <el-skeleton-item variant="h3" style="width: 60%;" />
-                <el-skeleton-item variant="text" style="width: 40%;" />
-                <el-skeleton-item variant="text" style="width: 30%;" />
-              </div>
-            </template>
-          </el-skeleton>
+      <!-- 右侧：收藏量榜 -->
+      <div class="rank-card">
+        <div class="rank-header">
+          <h2>⭐ 收藏量榜</h2>
+          <span class="rank-sub">用户最多收藏 · TOP5</span>
         </div>
-
-        <!-- 卡片列表 -->
-        <div v-else class="card-grid">
-          <div v-for="item in restaurantList" :key="item.id" class="card-item" @click="goToDetail(item.id)">
-            <el-card shadow="hover" :body-style="{ padding: '0px' }">
-              <div class="card-image-wrapper">
-                <img
-                  :src="item.imageUrl || `https://picsum.photos/seed/${item.id}/300/200`"
-                  class="card-img"
-                  alt="餐厅图片"
-                  loading="lazy"
-                />
-                <el-button
-                  class="fav-btn"
-                  :class="{ favorited: item.favorited }"
-                  @click.stop="toggleFavorite(item)"
-                  circle
-                  size="small"
-                >
-                  <el-icon><StarFilled v-if="item.favorited" /><Star v-else /></el-icon>
-                </el-button>
+        <div class="rank-list">
+          <div
+            v-for="(r, idx) in favoritesTop5"
+            :key="r.id"
+            class="rank-item"
+            @click="goDetail(r.id)"
+          >
+            <div class="rank-index" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</div>
+            <img :src="getImage(r)" :alt="r.name" class="rank-img" />
+            <div class="rank-info">
+              <div class="rank-name">{{ r.name }}</div>
+              <div class="rank-meta">
+                <el-tag size="small" type="danger">{{ r.cuisine }}</el-tag>
+                <span class="rank-rating">★ {{ r.rating }}</span>
               </div>
-              <div class="card-body">
-                <div class="card-header">
-                  <span class="card-name">{{ item.name }}</span>
-                  <el-rate
-                    v-model="item.rating"
-                    disabled
-                    show-score
-                    :colors="['#f39c12', '#f39c12', '#f39c12']"
-                    :allow-half="true"
-                    text-color="#e67e22"
-                  />
+              <div class="rank-value">收藏 <b>{{ r.favorites }}</b> 次 · 人均 ¥{{ r.avgPrice }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 区域美食分布：地图式坐标点 ===== -->
+    <div class="section-card map-section">
+      <div class="section-header">
+        <h2>📍 美食地图</h2>
+        <span class="section-tip">点击地图上的坐标点查看店铺</span>
+      </div>
+      <div class="map-wrap">
+        <div class="map-box">
+          <!-- 网格地图背景 -->
+          <div class="map-grid-bg"></div>
+          <!-- 中心用户点 -->
+          <div class="map-user">
+            <span class="map-user-pulse"></span>
+            <span class="map-user-dot"></span>
+            <span class="map-user-label">你在这里</span>
+          </div>
+          <!-- 店铺坐标点 -->
+          <div
+            v-for="shop in nearbyShops"
+            :key="shop.id"
+            class="map-pin"
+            :style="{ left: shop.x + '%', top: shop.y + '%' }"
+            @mouseenter="hoverShop = shop"
+            @mouseleave="hoverShop = null"
+            @click="openShop(shop)"
+          >
+            <span class="map-pin-index">{{ shop.index }}</span>
+          </div>
+          <!-- 悬浮弹窗 -->
+          <transition name="tooltip-fade">
+            <div
+              v-if="hoverShop"
+              class="map-tooltip"
+              :style="{ left: hoverShop.x + '%', top: hoverShop.y + '%' }"
+            >
+              <img :src="getImage(hoverShop)" :alt="hoverShop.name" class="tooltip-img" />
+              <div class="tooltip-content">
+                <div class="tooltip-header">
+                  <span class="tooltip-name">{{ hoverShop.name }}</span>
+                  <span class="tooltip-rating">★ {{ hoverShop.rating }}</span>
                 </div>
-                <div class="card-tags">
-                  <el-tag size="small" type="info">{{ item.city }}</el-tag>
-                  <el-tag size="small" type="success">{{ item.cuisine || '特色美食' }}</el-tag>
-                  <span class="price">¥{{ item.avgPrice }}</span>
+                <div class="tooltip-meta">
+                  <el-tag size="small" type="warning">{{ hoverShop.cuisine }}</el-tag>
+                  <span class="tooltip-city">{{ hoverShop.city }}</span>
                 </div>
-                <p class="desc">{{ item.description }}</p>
+                <div class="tooltip-desc">{{ hoverShop.address }}</div>
+                <div class="tooltip-footer">
+                  <span class="tooltip-price">¥{{ hoverShop.avgPrice }}/人</span>
+                </div>
               </div>
-            </el-card>
+            </div>
+          </transition>
+          <!-- 图例 -->
+          <div class="map-legend">
+            <span class="legend-item"><span class="dot user"></span>用户位置</span>
+            <span class="legend-item"><span class="dot shop"></span>餐厅</span>
+            <span class="legend-hint">数字与右侧列表对应</span>
+          </div>
+        </div>
+        <!-- 右侧店铺详情卡片（点击坐标点切换高亮） -->
+        <div class="map-shops">
+          <div class="map-shops-title">🏪 附近餐厅（{{ nearbyShops.length }}家）</div>
+          <div class="map-shop-list">
+            <div
+              v-for="shop in nearbyShops"
+              :key="shop.id"
+              class="map-shop-card"
+              :class="{ active: activeShopId === shop.id }"
+              @click="openShop(shop)"
+            >
+              <span class="map-shop-idx">{{ shop.index }}</span>
+              <img :src="getImage(shop)" :alt="shop.name" class="map-shop-img" />
+              <div class="map-shop-info">
+                <div class="map-shop-name">{{ shop.name }}</div>
+                <div class="map-shop-meta">
+                  <el-tag size="small" type="warning">{{ shop.cuisine }}</el-tag>
+                  <span class="map-shop-rating">★ {{ shop.rating }}</span>
+                </div>
+                <div class="map-shop-addr">{{ shop.address }}</div>
+                <div class="map-shop-price">人均 ¥{{ shop.avgPrice }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- ===== 分页 + 图表 ===== -->
-    <div class="bottom-row">
-      <div class="pagination-wrap" v-if="!isAll">
-        <el-pagination
-          v-model:current-page="pageNum"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[6, 12, 18]"
-          layout="total, sizes, prev, pager, next"
-          @size-change="fetchRestaurants"
-          @current-change="fetchRestaurants"
-        />
-      </div>
-      <div class="chart-wrap">
-        <h3>📊 各菜系人均消费统计</h3>
-        <div id="chart"></div>
+    <!-- ===== 季节美食趋势 ===== -->
+    <div class="section-card season-section">
+      <div class="season-row">
+        <!-- 左侧：当前季节推荐 -->
+        <div class="season-explain">
+          <div class="season-badge">{{ currentSeason.name }}</div>
+          <h2>{{ currentSeason.emoji }} {{ currentSeason.title }}</h2>
+          <p class="season-desc">{{ currentSeason.desc }}</p>
+
+          <div class="season-reasons">
+            <div class="season-reason" v-for="(item, idx) in currentSeason.items" :key="idx">
+              <span class="season-reason-icon">{{ item.icon }}</span>
+              <div>
+                <div class="season-reason-title">{{ item.name }}</div>
+                <div class="season-reason-text">{{ item.reason }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：折线图 -->
+        <div id="seasonChart" ref="seasonChartRef" class="season-chart"></div>
       </div>
     </div>
+
+    <!-- 底部留白 -->
+    <div style="height: 20px"></div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
-import { ElPagination, ElCard, ElSkeleton, ElTag, ElRate, ElButton, ElCarousel, ElCarouselItem } from 'element-plus'
-import { Star, StarFilled } from '@element-plus/icons-vue'
-import 'element-plus/dist/index.css'
+import { InfoFilled } from '@element-plus/icons-vue'
 
 const router = useRouter()
 
-// ===== 轮播图数据 =====
-const banners = ref([
-  {
-    title: '🍜 发现本地美食',
-    subtitle: '探索你身边的宝藏餐厅',
-    image: 'https://picsum.photos/seed/food1/1200/400'
-  },
-  {
-    title: '🔥 人气推荐',
-    subtitle: '精选口碑餐厅等你来尝',
-    image: 'https://picsum.photos/seed/food2/1200/400'
-  },
-  {
-    title: '📍 城市美食地图',
-    subtitle: '一键找到你所在城市的美味',
-    image: 'https://picsum.photos/seed/food3/1200/400'
-  }
-])
+// ===== 基础统计 =====
+const totalRestaurants = ref(0)
+const totalCuisines = ref(0)
+const totalCities = ref(0)
 
-// ===== 数据 =====
-const restaurantList = ref([])
-const loading = ref(true)
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(6)
+// ===== 菜品上新 =====
+const newDishes = ref([])
 
-const cities = ref(['北京', '上海', '广州', '天津', '成都', '西安', '长沙', '杭州', '哈尔滨', '乌鲁木齐', '深圳'])
-const cuisines = ref(['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜'])
-const selectedCity = ref('')
-const selectedCuisine = ref('')
+// ===== 排行榜 =====
+const salesTop5 = ref([])
+const favoritesTop5 = ref([])
 
-const isAll = computed(() => selectedCity.value === '' && selectedCuisine.value === '')
-
-// ===== 获取收藏列表 =====
-const fetchFavorites = async () => {
-  try {
-    const res = await axios.get('/favorites/list')
-    if (res.data.code === 200) {
-      const records = res.data.data.records || []
-      const favIds = records.map(item => item.id)
-      restaurantList.value.forEach(item => {
-        item.favorited = favIds.includes(item.id)
-      })
-    }
-  } catch (error) {
-    console.error('获取收藏列表失败', error)
-  }
+// ===== 地图 =====
+const nearbyShops = ref([])
+const activeShopId = ref(null)
+const hoverShop = ref(null)
+const openShop = (shop) => {
+  activeShopId.value = shop.id
+  router.push(`/restaurant/${shop.id}`)
 }
 
-// ===== 获取餐厅列表 =====
-const fetchRestaurants = async () => {
-  loading.value = true
-  try {
-    const requestSize = isAll.value ? 1000 : pageSize.value
-    const requestPage = isAll.value ? 1 : pageNum.value
+// ===== 当前季节（依据系统月份判断） =====
+const currentMonth = new Date().getMonth() + 1
+const currentSeason = computed(() => getSeasonByMonth(currentMonth))
 
-    const params = {
-      pageNum: requestPage,
-      pageSize: requestSize
-    }
-    if (selectedCity.value) params.city = selectedCity.value
-    if (selectedCuisine.value) params.cuisine = selectedCuisine.value
-
-    const res = await axios.get('/restaurants/page', { params })
-    restaurantList.value = res.data.data.records || []
-    total.value = res.data.data.total || 0
-    restaurantList.value.forEach(item => item.favorited = false)
-    loading.value = false
-    await fetchFavorites()
-    nextTick(() => renderChart())
-  } catch (error) {
-    console.error('接口请求失败:', error)
-    loading.value = false
-  }
-}
-
-// ===== 切换收藏 =====
-const toggleFavorite = async (item) => {
-  try {
-    if (item.favorited) {
-      await axios.delete(`/favorites/${item.id}`)
-      item.favorited = false
-    } else {
-      await axios.post(`/favorites/${item.id}`)
-      item.favorited = true
-    }
-  } catch (error) {
-    console.error('收藏操作失败:', error)
-    alert('操作失败，请重试')
-  }
-}
-
-// ===== 跳转详情 =====
-const goToDetail = (id) => {
-  router.push(`/restaurant/${id}`)
-}
-
-// ===== 图表 =====
-const renderChart = async () => {
-  try {
-    const res = await axios.get('/restaurants/statistics/price-by-cuisine')
-    const data = res.data.data || []
-
-    const chartDom = document.getElementById('chart')
-    if (!chartDom) return
-
-    const existing = echarts.getInstanceByDom(chartDom)
-    if (existing) existing.dispose()
-
-    const myChart = echarts.init(chartDom)
-    const option = {
-      tooltip: { trigger: 'axis' },
-      grid: {
-        left: 70,
-        right: 30,
-        top: 30,
-        bottom: 30,
-        containLabel: true
-      },
-      xAxis: {
-        type: 'category',
-        data: data.map(item => item.cuisine),
-        axisLabel: {
-          fontSize: 11,
-          fontWeight: 500,
-          interval: 0,
-          margin: 8
-        }
-      },
-      yAxis: {
-        type: 'value',
-        name: '人均消费（元）',
-        nameTextStyle: { fontSize: 14 }
-      },
-      series: [
-        {
-          name: '均价',
-          type: 'bar',
-          data: data.map(item => item.avgPrice),
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#f39c12' },
-              { offset: 1, color: '#e67e22' }
-            ]),
-            borderRadius: [6, 6, 0, 0]
-          },
-          barWidth: '38%',
-          label: {
-            show: true,
-            position: 'top',
-            formatter: '¥{c}',
-            fontSize: 12,
-            fontWeight: 600,
-            color: '#e67e22'
-          }
-        }
+function getSeasonByMonth(m) {
+  // 春：3-5，夏：6-8，秋：9-11，冬：12-2
+  if (m >= 3 && m <= 5) {
+    return {
+      name: '春季 · 三月至五月',
+      emoji: '🌱',
+      title: '万物尝鲜 · 清淡开胃',
+      desc: '春回大地，食材鲜嫩上市，宜食清淡、养肝明目之味。',
+      items: [
+        { icon: '🥟', name: '东北饺子', reason: '初春野菜入馅，鲜香解腻' },
+        { icon: '🍲', name: '浙菜腌笃鲜', reason: '春笋 + 鲜肉，慢炖出汤中极品' },
+        { icon: '🥗', name: '日料刺身', reason: '鱼类正肥，生食营养更完整' },
+        { icon: '🍵', name: '粤菜靓汤', reason: '温补清润，适合春夏过渡' }
       ]
     }
-    myChart.setOption(option)
-    window.addEventListener('resize', () => myChart.resize())
-  } catch (error) {
-    console.error('图表数据加载失败:', error)
+  }
+  if (m >= 6 && m <= 8) {
+    return {
+      name: '夏季 · 六月至八月',
+      emoji: '☀️',
+      title: '清凉解暑 · 轻食低卡',
+      desc: '夏季炎热，宜食清淡爽口、低热量菜品，补水消暑两不误。',
+      items: [
+        { icon: '🥗', name: '轻食沙拉', reason: '低卡路里高纤维，减脂首选' },
+        { icon: '🍜', name: '西北凉面', reason: '清爽开胃，炎热天一口回魂' },
+        { icon: '🍣', name: '日料寿司', reason: '冷食 + 清爽，夏天最爱的日料' },
+        { icon: '🍧', name: '粤式糖水', reason: '清热润肺，饭后甜品不二之选' }
+      ]
+    }
+  }
+  if (m >= 9 && m <= 11) {
+    return {
+      name: '秋季 · 九月至十一月',
+      emoji: '🍂',
+      title: '贴秋膘 · 温补肥美',
+      desc: '秋高气爽，膏蟹肥美，正是进补好时节，粤菜、湘菜、川菜正当季。',
+      items: [
+        { icon: '🦀', name: '粤式大闸蟹', reason: '膏黄肥美，金秋第一美味' },
+        { icon: '🌶️', name: '湘味小炒', reason: '微凉秋夜，辣得刚刚好' },
+        { icon: '🥘', name: '川菜毛血旺', reason: '开胃暖身，秋冬人气菜品' },
+        { icon: '🍛', name: '北京烤鸭', reason: '皮酥肉嫩，最适合团聚时节' }
+      ]
+    }
+  }
+  // 12,1,2
+  return {
+    name: '冬季 · 十二月至二月',
+    emoji: '❄️',
+    title: '暖胃暖心 · 火锅最盛',
+    desc: '寒风凛冽，火锅正当时，热汤、焖煮、炖煲齐上阵，驱寒进补首选。',
+    items: [
+      { icon: '🍲', name: '海底捞火锅', reason: '热辣汤底，冬日聚餐人气王' },
+      { icon: '🥘', name: '老四川火锅', reason: '牛油麻辣，暖到胃里的正宗味' },
+      { icon: '🍜', name: '潮汕牛肉火锅', reason: '清汤鲜甜，冬日健康火锅首选' },
+      { icon: '🍚', name: '北京铜锅涮肉', reason: '传统炭锅，羊肉涮得刚刚好' }
+    ]
   }
 }
 
-onMounted(() => {
-  fetchRestaurants()
+// ===== 折线图 =====
+const seasonChartRef = ref(null)
+let seasonChartInstance = null
+
+// ===== 图片渲染 =====
+const getImage = (item) => {
+  if (!item) return ''
+  const url = (item.imageUrl || '').trim()
+  if (url) {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url
+    }
+    if (url.startsWith('/')) {
+      return url
+    }
+  }
+  return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
+}
+
+// ===== 路由 =====
+const goSearch = () => router.push('/search')
+const goDetail = (id) => router.push(`/restaurant/${id}`)
+
+// ===== 加载：基础统计 =====
+const loadStats = async () => {
+  try {
+    const [restRes, cityRes, cuisineRes] = await Promise.all([
+      axios.get('/restaurants/page', { params: { pageNum: 1, pageSize: 1 } }),
+      axios.get('/restaurants/cities'),
+      axios.get('/restaurants/cuisines')
+    ])
+    totalRestaurants.value = restRes.data.data.total || 0
+    totalCities.value = (cityRes.data.data || []).length
+    totalCuisines.value = (cuisineRes.data.data || []).length
+  } catch (e) {
+    console.error('加载统计失败', e)
+    totalRestaurants.value = 15
+    totalCities.value = 9
+    totalCuisines.value = 9
+  }
+}
+
+// ===== 加载：菜品上新 =====
+const loadNewDishes = async () => {
+  try {
+    const res = await axios.get('/restaurants/new-dishes')
+    if (res.data.code === 200) {
+      newDishes.value = res.data.data || []
+    }
+  } catch (e) {
+    console.error('加载新品失败', e)
+  }
+}
+
+// ===== 加载：销量榜 & 收藏榜 =====
+const loadRankings = async () => {
+  try {
+    const [salesRes, favRes] = await Promise.all([
+      axios.get('/restaurants/rankings/sales'),
+      axios.get('/restaurants/rankings/favorites')
+    ])
+    salesTop5.value = salesRes.data.data || []
+    favoritesTop5.value = favRes.data.data || []
+  } catch (e) {
+    console.error('加载排行榜失败', e)
+  }
+}
+
+// ===== 加载：附近店铺地图坐标 =====
+const loadNearbyMap = async () => {
+  try {
+    const res = await axios.get('/restaurants/nearby-map')
+    if (res.data.code === 200) {
+      nearbyShops.value = res.data.data || []
+    }
+  } catch (e) {
+    console.error('加载附近店铺失败', e)
+  }
+}
+
+// ===== 渲染：季节折线图 =====
+const renderSeasonChart = (data) => {
+  if (!seasonChartInstance) return
+  const months = data.months || []
+  const series = (data.series || []).map((s) => ({
+    name: s.name,
+    type: 'line',
+    data: s.data,
+    smooth: true,
+    symbolSize: 6,
+    lineStyle: { width: 2.5 },
+    emphasis: { focus: 'series' }
+  }))
+
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' }
+    },
+    legend: {
+      data: series.map((s) => s.name),
+      bottom: 0,
+      textStyle: { color: '#555' }
+    },
+    grid: { left: 40, right: 20, top: 20, bottom: 50 },
+    xAxis: {
+      type: 'category',
+      data: months,
+      boundaryGap: false,
+      axisLabel: { color: '#666' }
+    },
+    yAxis: {
+      type: 'value',
+      name: '热度',
+      axisLabel: { color: '#888' }
+    },
+    color: ['#e67e22', '#c0392b', '#d35400', '#f39c12', '#27ae60', '#3498db', '#8e44ad', '#16a085', '#2c3e50'],
+    series
+  }
+  seasonChartInstance.setOption(option, true)
+}
+
+const loadSeasonalTrend = async () => {
+  try {
+    const res = await axios.get('/restaurants/seasonal-trend')
+    if (res.data.code === 200 && seasonChartInstance) {
+      renderSeasonChart(res.data.data)
+    }
+  } catch (e) {
+    console.error('加载季节趋势失败', e)
+  }
+}
+
+// ===== 初始化图表 =====
+const initCharts = async () => {
+  await nextTick()
+  if (seasonChartRef.value) {
+    seasonChartInstance = echarts.init(seasonChartRef.value)
+  }
+  await loadSeasonalTrend()
+}
+
+const handleResize = () => {
+  seasonChartInstance?.resize()
+}
+
+onMounted(async () => {
+  await loadStats()
+  await loadNewDishes()
+  await loadRankings()
+  await loadNearbyMap()
+  await initCharts()
+  window.addEventListener('resize', handleResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  seasonChartInstance?.dispose()
 })
 </script>
 
 <style scoped>
 .home-page {
-  flex: 1;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
+  gap: 20px;
+  min-height: 100vh;
 }
 
-/* ===== 顶部横幅（放在最上方） ===== */
+/* ========== Hero ========== */
 .hero {
-  flex: 0 0 auto;
   background: linear-gradient(135deg, #e67e22, #f39c12);
-  border-radius: 18px;
-  padding: 20px 16px;
+  border-radius: 20px;
+  padding: 32px 36px;
   color: white;
-  text-align: center;
-  box-shadow: 0 6px 24px rgba(230, 126, 34, 0.25);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.25);
 }
-.hero h1 {
+.hero-left h1 {
+  font-size: 32px;
+  margin: 0 0 8px 0;
+  font-weight: 700;
+}
+.hero-sub {
+  font-size: 15px;
+  opacity: 0.95;
+  margin: 0 0 18px 0;
+}
+.hero-btn {
+  background: white;
+  color: #e67e22;
+  border: none;
+  font-weight: 600;
+  padding: 10px 24px;
+  border-radius: 25px;
+}
+.hero-btn:hover {
+  transform: translateY(-2px);
+  background: #fff8f0;
+}
+.hero-right {
+  display: flex;
+  gap: 14px;
+}
+.stat-card {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  padding: 16px 24px;
+  border-radius: 14px;
+  text-align: center;
+  min-width: 100px;
+}
+.stat-card .stat-num {
   font-size: 32px;
   font-weight: 700;
-  margin: 0;
 }
-.hero p {
-  font-size: 15px;
+.stat-card .stat-label {
+  font-size: 12px;
   opacity: 0.9;
   margin-top: 4px;
 }
 
-/* ===== 轮播图 ===== */
-.banner-carousel {
-  flex: 0 0 auto;
-  margin-bottom: 4px;
+/* ========== Section Card ========== */
+.section-card {
+  background: white;
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
-.banner-item {
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  border-radius: 12px;
+.section-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center;
-  color: white;
-  text-shadow: 0 2px 8px rgba(0,0,0,0.5);
-  position: relative;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
-.banner-item::after {
-  content: '';
+.section-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #2c3e50;
+}
+.section-tip {
+  color: #888;
+  font-size: 13px;
+}
+
+/* ========== 菜品上新 轮播图 ========== */
+.carousel-slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  overflow: hidden;
+}
+.carousel-image-wrap {
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0,0,0,0.3);
-  border-radius: 12px;
+  width: 100%;
+  height: 100%;
 }
-.banner-text {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-}
-.banner-text h2 {
-  font-size: 28px;
-  margin-bottom: 6px;
-}
-.banner-text p {
-  font-size: 16px;
-  opacity: 0.9;
-}
-
-/* ===== 统计卡片 ===== */
-.stats {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 14px;
-}
-.stat-item {
-  flex: 1;
-  background: white;
-  border-radius: 14px;
-  padding: 10px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-}
-.stat-num {
-  font-size: 28px;
-  font-weight: 700;
-  color: #e67e22;
-}
-.stat-label {
-  font-size: 13px;
-  color: #888;
-}
-
-/* ===== 筛选栏 ===== */
-.filter-card-row {
-  flex: 2;
-  display: flex;
-  gap: 14px;
-  overflow: hidden;
-  min-height: 0;
-}
-.filter-bar {
-  flex: 0 0 24%;
-  background: white;
-  border-radius: 14px;
-  padding: 16px;
-  overflow-y: auto;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-}
-.filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.filter-group + .filter-group {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #f0ebe6;
-}
-.filter-label {
-  font-weight: 600;
-  color: #555;
-  font-size: 14px;
-}
-.filter-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.filter-btn {
-  padding: 4px 12px;
-  border: 1.5px solid #e8ddd2;
-  border-radius: 20px;
-  background: white;
-  color: #555;
-  cursor: pointer;
-  font-size: 12px;
-  transition: 0.2s;
-  white-space: nowrap;
-}
-.filter-btn:hover {
-  background: #f5ede6;
-}
-.filter-btn.active {
-  background: #e67e22;
-  color: white;
-  border-color: #e67e22;
-}
-
-/* ===== 卡片区域 ===== */
-.card-wrap {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.card-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
-  overflow-y: auto;
-  align-content: start;
-}
-
-/* ===== 骨架屏 ===== */
-.skeleton-grid {
-  gap: 16px;
-}
-.skeleton-grid .el-skeleton {
-  background: white;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid #f0ebe6;
-}
-
-/* ===== 卡片样式 ===== */
-.card-item {
-  cursor: pointer;
-  transition: transform 0.25s ease;
-}
-.card-item:hover {
-  transform: translateY(-4px);
-}
-.card-item .el-card {
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid #f0ebe6;
-}
-.card-item .el-card:hover {
-  border-color: #e67e22;
-  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.12);
-}
-
-.card-image-wrapper {
-  position: relative;
-  height: 140px;
-  overflow: hidden;
-  background: linear-gradient(135deg, #fef3e8, #fce4d6);
-}
-.card-img {
+.carousel-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.6s;
 }
-
-.fav-btn {
+.carousel-slide:hover .carousel-image {
+  transform: scale(1.05);
+}
+.carousel-overlay {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  background: rgba(255, 255, 255, 0.85);
-  border: none;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.10);
-  transition: all 0.2s;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, rgba(44, 62, 80, 0.75) 0%, rgba(44, 62, 80, 0.4) 60%, rgba(44, 62, 80, 0.1) 100%);
 }
-.fav-btn:hover {
-  transform: scale(1.1);
+.carousel-info {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 30px 30px 26px;
+  color: white;
 }
-.fav-btn.favorited {
-  background: #fff0e8;
-  color: #e74c3c;
+.carousel-tag {
+  display: inline-block;
+  background: linear-gradient(135deg, #e67e22, #f39c12);
+  padding: 4px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 10px rgba(230, 126, 34, 0.4);
 }
-
-.card-body {
-  padding: 14px 16px 16px;
+.carousel-title {
+  margin: 0 0 6px 0;
+  font-size: 24px;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
-.card-header {
+.carousel-restaurant {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+.carousel-footer {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 6px;
+  align-items: center;
 }
-.card-name {
-  font-size: 16px;
+.carousel-price {
+  font-size: 28px;
+  font-weight: 700;
+  color: #f39c12;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.carousel-arrow {
+  font-size: 14px;
   font-weight: 600;
-  color: #2c3e50;
-}
-.card-name:hover {
-  color: #e67e22;
+  color: #f39c12;
 }
 
-.card-tags {
+/* ========== 排行榜 左右双栏 ========== */
+.rank-section {
   display: flex;
+  gap: 16px;
   flex-wrap: wrap;
-  gap: 6px;
+}
+.rank-card {
+  flex: 1;
+  min-width: 340px;
+  background: white;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+.rank-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+  border-bottom: 1px dashed #f1e6d3;
+  padding-bottom: 10px;
+}
+.rank-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #2c3e50;
+}
+.rank-sub {
+  font-size: 12px;
+  color: #999;
+}
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rank-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #faf7f1;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.rank-item:hover {
+  background: #fff2dc;
+  transform: translateX(3px);
+}
+.rank-index {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #bdc3c7;
+  color: white;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.rank-index.rank-1 { background: #e74c3c; }
+.rank-index.rank-2 { background: #f39c12; }
+.rank-index.rank-3 { background: #f1c40f; color: #333; }
+.rank-index.rank-4 { background: #95a5a6; }
+.rank-index.rank-5 { background: #95a5a6; }
+
+.rank-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f5f0eb;
+}
+.rank-info {
+  flex: 1;
+  min-width: 0;
+}
+.rank-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+.rank-rating {
+  color: #e67e22;
+  font-weight: 600;
+}
+.rank-value {
+  font-size: 12px;
+  color: #666;
+}
+.rank-value b {
+  color: #e67e22;
+  font-size: 13px;
+}
+
+/* ========== 地图区域 ========== */
+.map-section .map-wrap {
+  display: flex;
+  gap: 20px;
+}
+.map-box {
+  position: relative;
+  flex: 1;
+  height: 480px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 50%, #fff5e5 0%, #ffe9c7 55%, #fdd98e 100%);
+  overflow: hidden;
+  border: 1px solid #f1d59a;
+}
+.map-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(230, 126, 34, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(230, 126, 34, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+/* 用户点（中心） */
+.map-user {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.map-user-pulse {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(52, 152, 219, 0.25);
+  animation: pulse 2s infinite;
+}
+.map-user-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #3498db;
+  border: 3px solid white;
+  box-shadow: 0 0 12px rgba(52, 152, 219, 0.7);
+  margin-top: 18px;
+  position: relative;
+  z-index: 2;
+}
+.map-user-label {
+  margin-top: 6px;
+  font-size: 12px;
+  background: #3498db;
+  color: white;
+  padding: 2px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+  position: relative;
+  z-index: 2;
+}
+@keyframes pulse {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+/* 店铺坐标点 */
+.map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  z-index: 3;
+}
+.map-pin-index {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e67e22;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.5);
+  transition: 0.2s;
+}
+.map-pin:hover .map-pin-index {
+  background: #c0392b;
+  transform: scale(1.2);
+}
+/* 悬浮弹窗 */
+.map-tooltip {
+  position: absolute;
+  transform: translate(20px, -50%);
+  z-index: 20;
+  width: 240px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  pointer-events: none;
+}
+.tooltip-img {
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+}
+.tooltip-content {
+  padding: 10px 12px 12px;
+}
+.tooltip-header {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
 }
-.price {
-  font-weight: 700;
-  color: #e67e22;
+.tooltip-name {
   font-size: 14px;
-  margin-left: auto;
+  font-weight: 700;
+  color: #2c3e50;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.desc {
-  color: #888;
+.tooltip-rating {
   font-size: 13px;
-  line-height: 1.5;
+  color: #f39c12;
+  font-weight: 600;
+}
+.tooltip-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.tooltip-city {
+  font-size: 12px;
+  color: #888;
+}
+.tooltip-desc {
+  font-size: 12px;
+  color: #666;
+  line-height: 1.4;
+  margin-bottom: 6px;
+  overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin-top: 4px;
 }
-
-/* ===== 底部 ===== */
-.bottom-row {
-  flex: 1;
+.tooltip-footer {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 260px; /* 增加最小高度，防止图表被压扁 */
+  justify-content: flex-end;
 }
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-}
-.chart-wrap {
-  flex: 1;
-  background: white;
-  border-radius: 14px;
-  padding: 12px 16px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.chart-wrap h3 {
+.tooltip-price {
   font-size: 15px;
-  color: #2c3e50;
-  margin-bottom: 6px;
+  font-weight: 700;
+  color: #e67e22;
 }
-#chart {
-  flex: 1;
-  width: 100%;
-  min-height: 400px; /* 保证图表有基本高度 */
+/* 弹窗过渡动画 */
+.tooltip-fade-enter-active {
+  animation: tooltip-in 0.2s ease-out;
+}
+.tooltip-fade-leave-active {
+  animation: tooltip-out 0.15s ease-in;
+}
+@keyframes tooltip-in {
+  0% {
+    opacity: 0;
+    transform: translate(20px, -50%) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(20px, -50%) scale(1);
+  }
+}
+@keyframes tooltip-out {
+  0% {
+    opacity: 1;
+    transform: translate(20px, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20px, -50%) scale(0.9);
+  }
+}
+/* 图例 */
+.map-legend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 8px 14px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #555;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-item .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-item .dot.user { background: #3498db; }
+.legend-item .dot.shop { background: #e67e22; }
+.legend-hint {
+  color: #999;
+  font-size: 11px;
+  margin-top: 2px;
 }
 
-/* ===== 响应式 ===== */
-@media (max-width: 1300px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  }
+/* 右侧店铺列表 */
+.map-shops {
+  width: 340px;
+  border-left: 1px solid #f1e6d3;
+  padding-left: 16px;
+  flex-shrink: 0;
 }
-@media (max-width: 1100px) {
-  .filter-card-row {
-    flex-direction: column;
-  }
-  .filter-bar {
-    flex: 0 0 auto;
-    max-height: 140px;
-  }
-  .bottom-row {
-    flex: 0 0 auto;
-    min-height: 240px;
-  }
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  }
+.map-shops-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #f1e6d3;
 }
-@media (max-width: 768px) {
-  .card-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .banner-text h2 {
-    font-size: 20px;
-  }
-  .banner-text p {
-    font-size: 13px;
-  }
-  .hero h1 {
-    font-size: 24px;
-  }
+.map-shop-list {
+  max-height: 430px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
 }
-@media (max-width: 480px) {
-  .card-grid {
-    grid-template-columns: 1fr;
-  }
+.map-shop-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #faf7f1;
+  border-radius: 12px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: 0.2s;
+}
+.map-shop-card:hover,
+.map-shop-card.active {
+  background: #fff2dc;
+  border-color: #f6b93b;
+  transform: translateX(2px);
+}
+.map-shop-idx {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #e67e22;
+  color: white;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.map-shop-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #f5f0eb;
+  flex-shrink: 0;
+}
+.map-shop-info {
+  flex: 1;
+  min-width: 0;
+}
+.map-shop-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-shop-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+.map-shop-rating {
+  color: #e67e22;
+  font-weight: 600;
+}
+.map-shop-addr {
+  color: #888;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+.map-shop-price {
+  font-size: 12px;
+  color: #e67e22;
+  font-weight: 600;
+}
+
+/* ========== 季节趋势 ========== */
+.season-row {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+}
+.season-explain {
+  flex: 0 0 340px;
+  background: linear-gradient(135deg, #fff5e6, #fffbf0);
+  padding: 22px;
+  border-radius: 14px;
+  position: relative;
+}
+.season-badge {
+  display: inline-block;
+  background: #e67e22;
+  color: white;
+  padding: 4px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.season-explain h2 {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  color: #2c3e50;
+}
+.season-desc {
+  color: #666;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0 0 14px 0;
+}
+.season-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.season-reason {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: white;
+  border-radius: 10px;
+  align-items: flex-start;
+}
+.season-reason-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.season-reason-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 2px;
+}
+.season-reason-text {
+  font-size: 12px;
+  color: #777;
+  line-height: 1.5;
+}
+.season-chart {
+  flex: 1;
+  height: 360px;
+  min-width: 0;
+}
+
+/* ========== 响应式 ========== */
+@media (max-width: 1000px) {
+  .rank-section { flex-direction: column; }
+  .map-wrap { flex-direction: column; }
+  .map-shops { width: 100%; border-left: none; border-top: 1px solid #f1e6d3; padding-left: 0; padding-top: 16px; }
+  .season-row { flex-direction: column; }
+  .season-explain { flex: none; }
+}
+@media (max-width: 600px) {
+  .home-page { padding: 12px; }
+  .hero { flex-direction: column; text-align: center; padding: 24px; }
+  .hero-left h1 { font-size: 22px; }
+  .section-header h2 { font-size: 16px; }
+  .dish-card { flex: 0 0 260px; }
 }
 </style>

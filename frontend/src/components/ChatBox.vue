@@ -1,53 +1,26 @@
 <template>
   <div class="chat-box">
-    <!-- 顶部工具栏 -->
-    <div class="chat-toolbar">
-      <el-button-group>
-        <el-button
-          size="small"
-          :type="showHistory ? 'primary' : 'default'"
-          @click="showHistory = !showHistory"
-        >
-          📜 历史对话 ({{ historyList.length }})
-        </el-button>
-        <el-button size="small" type="success" @click="newConversation">
-          ➕ 新对话
-        </el-button>
-      </el-button-group>
-    </div>
-
-    <!-- 历史列表 -->
-    <el-collapse-transition>
-      <div v-show="showHistory" class="history-list">
-        <el-table :data="historyList" style="width: 100%" size="small" @row-click="loadHistory">
-          <el-table-column prop="title" label="标题" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="id" label="时间" width="150">
-            <template #default="{ row }">
-              {{ formatTime(row.id) }}
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="60" align="center">
-            <template #default="{ row }">
-              <el-button
-                type="danger"
-                size="small"
-                text
-                @click.stop="deleteHistory(row.id)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <div v-if="historyList.length === 0" class="empty-history">暂无历史对话</div>
-      </div>
-    </el-collapse-transition>
-
     <!-- 消息区域 -->
     <div class="messages" ref="messagesContainer" v-loading="isLoading" element-loading-text="AI 思考中...">
-      <div v-for="(msg, idx) in messages" :key="idx" class="message-wrapper">
-        <div :class="['message', msg.role]">
-          <div class="content" v-html="msg.content"></div>
+      <div v-if="messages.length === 0" class="welcome">
+        <button class="back-home-btn" @click="$emit('show-home')">🏠 返回首页</button>
+        <p>👋 你好！我是你的智能美食助手</p>
+        <p class="hint">试试下面的问题，或者直接输入你的疑问</p>
+        <div class="preset-questions">
+          <el-tag
+            v-for="q in presetQuestions"
+            :key="q"
+            class="preset-tag"
+            @click="askPresetQuestion(q)"
+          >{{ q }}</el-tag>
+        </div>
+      </div>
+      <div v-else>
+        <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
+          <div class="bubble" v-html="formatContent(msg.content)"></div>
+        </div>
+        <div v-if="isLoading && messages.length > 0 && !messages[messages.length-1].content" class="message ai">
+          <div class="bubble typing">正在思考...</div>
         </div>
       </div>
     </div>
@@ -80,110 +53,82 @@
 
 <script setup>
 import { ref, watch, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+
+const props = defineProps({
+  initialMessage: {
+    type: String,
+    default: ''
+  }
+})
+
+const emit = defineEmits(['sent', 'show-home'])
 
 const STORAGE_KEY = 'chatMessages'
-const HISTORY_KEY = 'chatHistoryList'
 
 const messages = ref([])
-const historyList = ref([])
-const showHistory = ref(false)
-const currentHistoryId = ref(null)
+const userInput = ref('')
+const selectedBot = ref('recommend')
+const isLoading = ref(false)
+const messagesContainer = ref(null)
 
-const loadHistoryList = () => {
-  const saved = localStorage.getItem(HISTORY_KEY)
-  if (saved) {
-    try { historyList.value = JSON.parse(saved) } catch { historyList.value = [] }
-  } else {
-    historyList.value = []
-  }
-}
-const saveHistoryList = () => {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value))
-}
+const presetQuestions = [
+  '推荐一家北京的特色餐厅',
+  '国内有哪些值得打卡的美食？',
+  '适合周末和朋友聚餐的餐厅类型？'
+]
 
-const saveCurrentConversation = () => {
-  if (messages.value.length === 0) return
-  if (currentHistoryId.value !== null) return
-  const title = messages.value[0]?.content?.slice(0, 30) || '新对话'
-  const id = Date.now()
-  historyList.value.unshift({ id, title, messages: JSON.parse(JSON.stringify(messages.value)) })
-  if (historyList.value.length > 20) historyList.value = historyList.value.slice(0, 20)
-  saveHistoryList()
+const formatContent = (content) => {
+  if (!content) return ''
+  return content.replace(/\n/g, '<br>')
 }
 
-const loadHistory = (row) => {
-  const entry = historyList.value.find(item => item.id === row.id)
-  if (entry) {
-    messages.value = JSON.parse(JSON.stringify(entry.messages))
-    currentHistoryId.value = row.id
-    showHistory.value = false
-    nextTick(scrollToBottom)
-  }
-}
-
-const deleteHistory = async (id) => {
-  try {
-    await ElMessageBox.confirm('确定删除这条历史对话吗？', '提示', { type: 'warning' })
-    historyList.value = historyList.value.filter(item => item.id !== id)
-    saveHistoryList()
-    if (currentHistoryId.value === id) {
-      messages.value = []
-      currentHistoryId.value = null
-      localStorage.removeItem(STORAGE_KEY)
+const scrollToBottom = () => {
+  nextTick(() => {
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
     }
-    ElMessage.success('已删除')
-  } catch { /* 取消 */ }
+  })
 }
 
-const newConversation = () => {
-  if (messages.value.length > 0 && currentHistoryId.value === null) {
-    saveCurrentConversation()
-  }
-  messages.value = []
-  currentHistoryId.value = null
-  showHistory.value = false
-  localStorage.removeItem(STORAGE_KEY)
-  ElMessage.success('已开启新对话')
-}
-
-const formatTime = (timestamp) => {
-  const date = new Date(timestamp)
-  return date.toLocaleString('zh-CN', { hour12: false })
-}
-
-const loadCurrentMessages = () => {
+const loadMessages = () => {
   const saved = localStorage.getItem(STORAGE_KEY)
   if (saved) {
     try { messages.value = JSON.parse(saved) } catch { messages.value = [] }
   }
 }
 
-watch(messages, (newMessages) => {
-  if (newMessages.length > 0) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newMessages))
-  }
-  nextTick(scrollToBottom)
-}, { deep: true })
-
-const userInput = ref('')
-const selectedBot = ref('recommend')
-const isLoading = ref(false)
-const messagesContainer = ref(null)
-
-const scrollToBottom = () => {
-  if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+const saveMessages = () => {
+  if (messages.value.length > 0) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.value))
   }
 }
 
-const sendMessage = async () => {
+watch(messages, () => {
+  saveMessages()
+  scrollToBottom()
+}, { deep: true })
+
+watch(() => props.initialMessage, (newVal) => {
+  if (newVal && newVal.trim()) {
+    userInput.value = newVal
+    sendMessage()
+  }
+}, { immediate: true })
+
+function askPresetQuestion(question) {
+  userInput.value = question
+  sendMessage()
+}
+
+async function sendMessage() {
   if (!userInput.value.trim() || isLoading.value) return
-  currentHistoryId.value = null
-  const userMsg = userInput.value
+
+  const userMsg = userInput.value.trim()
   messages.value.push({ role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
+
   const aiMsgIndex = messages.value.length
   messages.value.push({ role: 'ai', content: '' })
 
@@ -193,34 +138,38 @@ const sendMessage = async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userMsg)
     })
+
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
+
       for (const line of lines) {
         if (!line.trim()) continue
         let data = line.trim()
         while (data.startsWith('data:')) data = data.slice(5).trim()
         if (data === '[DONE]') continue
+
         try {
           const parsed = JSON.parse(data)
           if (parsed.type === 'answer' && parsed.content) {
-            const currentContent = messages.value[aiMsgIndex].content
-            if (parsed.content !== currentContent) {
-              messages.value[aiMsgIndex].content += parsed.content
-            }
+            messages.value[aiMsgIndex].content += parsed.content
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     }
+
+    emit('sent')
   } catch (error) {
-    console.error('流式请求失败:', error)
-    messages.value[aiMsgIndex].content += '（请求失败，请重试）'
+    console.error('请求失败:', error)
+    messages.value[aiMsgIndex].content = '（请求失败，请重试）'
     ElMessage.error('请求失败，请检查网络')
   } finally {
     isLoading.value = false
@@ -228,9 +177,8 @@ const sendMessage = async () => {
 }
 
 onMounted(() => {
-  loadHistoryList()
-  loadCurrentMessages()
-  nextTick(scrollToBottom)
+  loadMessages()
+  scrollToBottom()
 })
 </script>
 
@@ -238,41 +186,73 @@ onMounted(() => {
 .chat-box {
   display: flex;
   flex-direction: column;
-  height: 600px;
-  border: 1px solid #ebeef5;
-  border-radius: 12px;
+  flex: 1;
+  min-height: 0;
   background: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
   overflow: hidden;
 }
-.chat-toolbar {
-  padding: 10px 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #ebeef5;
-  flex-shrink: 0;
-}
-.history-list {
-  max-height: 200px;
-  overflow-y: auto;
-  border-bottom: 1px solid #ebeef5;
-  flex-shrink: 0;
-}
-.history-list .empty-history {
-  padding: 16px;
-  text-align: center;
-  color: #999;
-}
+
 .messages {
   flex: 1;
   overflow-y: auto;
   padding: 16px 20px;
   background: #f8f9fa;
 }
-.message-wrapper {
+
+.welcome {
+  text-align: center;
+  color: #666;
+  padding: 30px 0;
+}
+.back-home-btn {
+  background: rgba(230, 126, 34, 0.1);
+  color: #e67e22;
+  border: 1px solid #e67e22;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: all 0.2s;
+}
+.back-home-btn:hover {
+  background: #e67e22;
+  color: white;
+}
+.welcome p {
+  margin: 8px 0;
+}
+.hint {
+  font-size: 13px;
+  color: #999;
+}
+.preset-questions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.preset-tag {
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  border-color: #e67e22;
+  color: #e67e22;
+}
+.preset-tag:hover {
+  background: #e67e22;
+  color: #fff;
+}
+
+.message {
   display: flex;
   margin-bottom: 14px;
 }
-.message {
+.message.user {
+  justify-content: flex-end;
+}
+.bubble {
   max-width: 80%;
   padding: 10px 16px;
   border-radius: 16px;
@@ -280,21 +260,22 @@ onMounted(() => {
   word-break: break-word;
   box-shadow: 0 1px 2px rgba(0,0,0,0.04);
 }
-.message.user {
+.message.user .bubble {
   background: #e67e22;
   color: #fff;
-  margin-left: auto;
   border-bottom-right-radius: 4px;
 }
-.message.ai {
+.message.ai .bubble {
   background: #fff;
   border: 1px solid #e8ddd2;
   color: #333;
   border-bottom-left-radius: 4px;
 }
-.message.ai .content {
-  white-space: pre-wrap;
+.typing {
+  color: #999;
+  font-style: italic;
 }
+
 .input-area {
   display: flex;
   gap: 12px;

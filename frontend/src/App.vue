@@ -15,6 +15,7 @@
           class="nav-menu"
         >
           <el-menu-item index="/">首页</el-menu-item>
+          <el-menu-item index="/search">搜索</el-menu-item>
           <el-menu-item index="/chat">AI助手</el-menu-item>
           <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
         </el-menu>
@@ -22,7 +23,7 @@
           <template v-if="isLoggedIn">
             <el-avatar :size="32" :src="user?.avatar || ''" />
             <span class="username">{{ user?.username }}</span>
-            <el-button type="text" @click="logout">退出</el-button>
+            <el-button text @click="logout">退出</el-button>
           </template>
           <template v-else>
             <el-button type="primary" @click="goLogin">登录</el-button>
@@ -34,7 +35,7 @@
       </el-main>
     </el-container>
 
-    <!-- 👇 全局 AI 助手（悬浮按钮 + 对话框） -->
+    <!--  全局 AI 助手（悬浮按钮 + 对话框） -->
     <AIAssistant />
   </div>
 </template>
@@ -43,7 +44,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-// 导入 AI 助手组件
 import AIAssistant from './components/AIAssistant.vue'
 
 const router = useRouter()

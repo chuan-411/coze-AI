@@ -1,33 +1,1016 @@
 <template>
-  <div class="chat-page">
-    <div class="chat-header">
-      <h1>🤖 AI 智能美食助手</h1>
-      <p>选择智能体，开始你的美食探索之旅</p>
+  <!-- 豆包式布局 -->
+  <div class="ai-page chat-page">
+    <!-- 左侧菜单栏 -->
+    <div class="chat-sidebar">
+      <div class="sidebar-header">
+        <h3>美食助手</h3>
+      </div>
+
+      <div class="new-chat-btn" @click="newChat">
+        <span class="new-chat-icon">➕</span>
+        <span class="new-chat-text">开启新对话</span>
+      </div>
+      
+      <div class="sidebar-section">
+        <div class="section-title">历史对话</div>
+        <div class="history-list">
+          <div
+            v-for="(history, idx) in chatHistory"
+            :key="idx"
+            class="history-item"
+            :class="{ active: idx === activeHistory }"
+            @click="selectHistory(idx)"
+          >
+            <span class="history-icon">💬</span>
+            <span class="history-text">{{ history }}</span>
+          </div>
+          <div v-if="chatHistory.length === 0" class="empty-history">暂无历史记录</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">快捷功能</div>
+        <div class="function-list">
+          <div
+            v-for="func in functions"
+            :key="func.name"
+            class="function-item"
+            @click="useFunction(func)"
+          >
+            <span class="func-icon">{{ func.icon }}</span>
+            <span class="func-text">{{ func.name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="clear-btn" @click="clearHistory">🗑️ 清空记录</div>
+      </div>
     </div>
-    <ChatBox />
+
+    <!-- 右侧对话主体 -->
+    <div class="chat-main">
+      <div class="chat-header">
+        <div class="header-left">
+          <span class="chat-avatar">🤖</span>
+          <div class="chat-info">
+            <h2>美食助手</h2>
+            <span class="chat-status">在线</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <button class="back-home-btn" @click="showHome = true">🏠 返回首页</button>
+        </div>
+      </div>
+      
+      <!-- 聊天内容区域 -->
+      <div class="chat-content">
+        <!-- 小首页：词云 + 快速开始 + 推荐 -->
+        <div v-if="showHome" class="chat-home">
+          <!-- 美食词云区（碗状） -->
+          <div class="word-cloud-section">
+            <div class="section-header">
+              <h2>🎯 今日灵感 · 美食词云</h2>
+            </div>
+            <div class="word-cloud-bowl">
+              <div class="bowl-shape">
+                <span
+                  v-for="(word, idx) in wordCloud"
+                  :key="idx"
+                  class="word-item"
+                  :style="getWordStyle(idx)"
+                  @click="handleWordClick(word.text)"
+                >{{ word.text }}</span>
+              </div>
+              <div class="bowl-base"></div>
+            </div>
+          </div>
+
+          <!-- 快速开始 -->
+          <div class="quick-start-section">
+            <div class="quick-start-grid">
+              <button
+                v-for="(suggestion, idx) in quickStarts.slice(0, 3)"
+                :key="idx"
+                class="quick-start-btn"
+                @click="sendQuickStart(suggestion)"
+              >{{ suggestion }}</button>
+            </div>
+          </div>
+
+          <!-- 为您推荐（盲盒卡片） -->
+          <div class="recommend-section">
+            <div class="section-header">
+              <h2>❤️ 为您推荐</h2>
+              <span class="section-tip">点击卡片翻转查看惊喜推荐</span>
+            </div>
+            <div class="blind-box-grid">
+              <div
+                v-for="item in recommendations.slice(0, 4)"
+                :key="item.id"
+                class="blind-box"
+                :class="{ flipped: flippedCards.includes(item.id) }"
+                @click="toggleCard(item.id)"
+              >
+                <div class="card-inner">
+                  <div class="card-face card-back">
+                    <div class="back-icon">🎁</div>
+                    <div class="back-text">点击开启</div>
+                    <div class="match-tag" :class="item.matchType">
+                      {{ item.matchType === 'hot' ? '🔥 高度匹配' : '💧 新品尝试' }}
+                    </div>
+                  </div>
+                  <div class="card-face card-front">
+                    <div class="card-image-wrap">
+                      <img :src="getImage(item)" :alt="item.dishName" class="card-image" />
+                      <span class="match-bar" :class="item.matchType"></span>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-header">
+                        <span class="card-cuisine">{{ item.cuisine }}</span>
+                        <span class="card-rating">★ {{ item.rating }}</span>
+                      </div>
+                      <h3 class="card-title">{{ item.dishName }}</h3>
+                      <p class="card-restaurant">{{ item.restaurantName }}</p>
+                      <div class="card-price">¥{{ item.dishPrice }}/人</div>
+                      <button class="view-detail-btn" @click.stop="goDetail(item.id)">查看详情</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 聊天消息 -->
+        <ChatBox v-else :initial-message="initialMessage" :key="chatKey" @show-home="showHome = true" />
+      </div>
+    </div>
   </div>
+
+  <!-- 词云点击后的推荐弹窗 -->
+  <transition name="modal">
+    <div v-if="recommendModal" class="modal-overlay" @click="recommendModal = false">
+      <div class="modal-content" @click.stop>
+        <button class="modal-close" @click="recommendModal = false">✕</button>
+        <div v-if="recommendLoading" class="modal-loading">
+          <span class="loading-icon">⏳</span>
+          <span>AI 正在为您寻找美味...</span>
+        </div>
+        <div v-else-if="recommendData" class="recommend-detail">
+          <img :src="getImage(recommendData.restaurant)" :alt="recommendData.restaurant.name" class="recommend-img" />
+          <div class="recommend-info">
+            <div class="recommend-header">
+              <span class="recommend-tag">✨ AI 推荐</span>
+              <span class="recommend-rating">★ {{ recommendData.restaurant.rating }}</span>
+            </div>
+            <h3 class="recommend-restaurant">{{ recommendData.restaurant.name }}</h3>
+            <div class="recommend-tags">
+              <el-tag size="small" type="warning">{{ recommendData.restaurant.cuisine }}</el-tag>
+              <el-tag size="small" type="info">{{ recommendData.restaurant.city }}</el-tag>
+            </div>
+            <div class="recommend-dish">
+              <h4>🍽️ 推荐菜品</h4>
+              <div class="dish-name">{{ recommendData.dishName }}</div>
+              <div class="dish-price">¥{{ recommendData.dishPrice }}</div>
+            </div>
+            <p class="recommend-reason">{{ recommendData.reason }}</p>
+            <button class="go-detail-btn" @click="goDetail(recommendData.restaurant.id)">查看餐厅详情</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
 </template>
 
 <script setup>
+import { ref, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import axios from 'axios'
 import ChatBox from '../components/ChatBox.vue'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+const wordCloud = ref([])
+const recommendations = ref([])
+const quickStarts = ref([])
+const showHome = ref(true)
+const initialMessage = ref('')
+const chatKey = ref(0)
+const recommendModal = ref(false)
+const recommendLoading = ref(false)
+const recommendData = ref(null)
+const flippedCards = ref([])
+
+const chatHistory = ref(['北京美食推荐', '川菜排行榜', '周末聚餐推荐'])
+const activeHistory = ref(0)
+const functions = ref([
+  { icon: '🍽️', name: '美食推荐' },
+  { icon: '🗺️', name: '路线规划' },
+  { icon: '💰', name: '预算测算' },
+  { icon: '⚠️', name: '避雷测评' }
+])
+
+const getImage = (item) => {
+  if (!item || !item.imageUrl) {
+    return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`
+  }
+  const url = String(item.imageUrl)
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url
+  }
+  if (url.startsWith('/')) {
+    return url
+  }
+  return `https://picsum.photos/seed/${item.id || Math.floor(Math.random() * 1000)}/500/320`
+}
+
+const getWordStyle = (idx) => {
+  const words = wordCloud.value
+  if (!words.length) return {}
+  const word = words[idx]
+  const total = words.length
+  
+  const row = Math.floor(idx / 5)
+  const rows = Math.ceil(total / 5)
+  const progress = row / rows
+  
+  let widthFactor
+  if (progress < 0.3) {
+    widthFactor = 1 - progress * 0.25
+  } else if (progress < 0.7) {
+    widthFactor = 0.925 - (progress - 0.3) * 0.7
+  } else {
+    widthFactor = 0.645 - (progress - 0.7) * 1.3
+  }
+  widthFactor = Math.max(0.2, widthFactor)
+  
+  const posInRow = idx % 5
+  const itemsInRow = Math.min(5, total - row * 5)
+  const offset = (5 - itemsInRow) / 2
+  
+  const left = ((offset + posInRow + 0.5) / 5) * 100 * widthFactor + (1 - widthFactor) * 50
+  const top = progress * 75 + 8
+  
+  const colors = ['#e67e22', '#d35400', '#f39c12', '#f1c40f', '#e74c3c', '#27ae60', '#2980b9', '#8e44ad']
+  const color = colors[idx % colors.length]
+  const weight = 14 + (idx % 4) * 4
+  
+  return {
+    left: left + '%',
+    top: top + '%',
+    fontSize: weight + 'px',
+    color: color,
+    transform: `translateX(-50%) rotate(${(idx % 3 - 1) * 6}deg)`
+  }
+}
+
+const loadWordCloud = async () => {
+  try {
+    const res = await axios.get('/api/ai/word-cloud')
+    wordCloud.value = res.data.data
+  } catch (e) {
+    console.error('加载词云失败:', e)
+  }
+}
+
+const loadRecommendations = async () => {
+  try {
+    const res = await axios.get('/api/ai/recommendations')
+    recommendations.value = res.data.data
+  } catch (e) {
+    console.error('加载推荐失败:', e)
+  }
+}
+
+const loadQuickStarts = async () => {
+  try {
+    const res = await axios.get('/api/ai/quick-starts')
+    quickStarts.value = res.data.data
+  } catch (e) {
+    console.error('加载快速开始失败:', e)
+  }
+}
+
+const handleWordClick = async (keyword) => {
+  recommendLoading.value = true
+  recommendModal.value = true
+  recommendData.value = null
+  try {
+    const res = await axios.post('/api/ai/recommend-by-keyword', keyword)
+    const data = res.data.data
+    if (data) {
+      if (data.dishName) data.dishName = decodeURIComponent(data.dishName)
+      if (data.reason) data.reason = decodeURIComponent(data.reason)
+      if (data.restaurant) {
+        if (data.restaurant.name) data.restaurant.name = decodeURIComponent(data.restaurant.name)
+        if (data.restaurant.cuisine) data.restaurant.cuisine = decodeURIComponent(data.restaurant.cuisine)
+        if (data.restaurant.city) data.restaurant.city = decodeURIComponent(data.restaurant.city)
+      }
+    }
+    recommendData.value = data
+  } catch (e) {
+    console.error('AI 推荐失败:', e)
+    ElMessage.error('推荐失败，请重试')
+    recommendModal.value = false
+  } finally {
+    recommendLoading.value = false
+  }
+}
+
+const toggleCard = (id) => {
+  const idx = flippedCards.value.indexOf(id)
+  if (idx > -1) {
+    flippedCards.value.splice(idx, 1)
+  } else {
+    flippedCards.value.push(id)
+  }
+}
+
+const goDetail = (id) => {
+  router.push(`/restaurant/${id}`)
+}
+
+const sendQuickStart = (suggestion) => {
+  initialMessage.value = suggestion
+  chatKey.value++
+  showHome.value = false
+}
+
+const selectHistory = (idx) => {
+  activeHistory.value = idx
+  initialMessage.value = chatHistory.value[idx]
+  chatKey.value++
+  showHome.value = false
+}
+
+const useFunction = (func) => {
+  initialMessage.value = `帮我${func.name}`
+  chatKey.value++
+  showHome.value = false
+}
+
+const clearHistory = () => {
+  chatHistory.value = []
+  activeHistory.value = -1
+  localStorage.removeItem('chatMessages')
+  localStorage.removeItem('chatHistory')
+  ElMessage.success('历史记录已清空')
+}
+
+const newChat = () => {
+  showHome.value = false
+  activeHistory.value = -1
+  initialMessage.value = ''
+  chatKey.value++
+}
+
+onMounted(() => {
+  loadWordCloud()
+  loadRecommendations()
+  loadQuickStarts()
+})
 </script>
 
 <style scoped>
+.ai-page {
+  height: 100%;
+  display: flex;
+}
+
+/* 对话模式布局 */
 .chat-page {
-  padding: 24px 32px;
-  background: #f8f4ef;
-  min-height: 100vh;
+  display: flex;
+  background: #f5f5f5;
+}
+
+/* 左侧菜单栏 */
+.chat-sidebar {
+  width: 280px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #f0f0f0;
+  flex-shrink: 0;
+}
+.sidebar-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #2c3e50;
+}
+.new-chat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 16px;
+  padding: 12px;
+  background: linear-gradient(135deg, #f39c12, #e67e22);
+  color: white;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+.new-chat-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(230, 126, 34, 0.4);
+}
+.new-chat-icon {
+  font-size: 18px;
+}
+.new-chat-text {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sidebar-section {
+  padding: 12px 16px;
+}
+.section-title {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 10px;
+  padding-left: 6px;
+}
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.history-item:hover {
+  background: rgba(230, 126, 34, 0.08);
+}
+.history-item.active {
+  background: rgba(230, 126, 34, 0.15);
+}
+.history-icon {
+  font-size: 16px;
+}
+.history-text {
+  font-size: 14px;
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.empty-history {
+  padding: 20px;
+  text-align: center;
+  font-size: 13px;
+  color: #bbb;
+}
+.function-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.function-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px;
+  background: #fff8f0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.function-item:hover {
+  background: rgba(230, 126, 34, 0.2);
+  transform: translateY(-2px);
+}
+.func-icon {
+  font-size: 24px;
+}
+.func-text {
+  font-size: 13px;
+  color: #666;
+}
+.sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid #f0f0f0;
+  margin-top: auto;
+}
+.clear-btn {
+  display: block;
+  text-align: center;
+  padding: 10px;
+  font-size: 13px;
+  color: #999;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+.clear-btn:hover {
+  background: #f5f5f5;
+  color: #e74c3c;
+}
+
+/* 右侧对话主体 */
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  min-width: 0;
 }
 .chat-header {
-  text-align: center;
-  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff8f0;
+  flex-shrink: 0;
 }
-.chat-header h1 {
-  font-size: 32px;
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.chat-avatar {
+  font-size: 36px;
+}
+.chat-info h2 {
+  margin: 0 0 4px 0;
+  font-size: 17px;
+  color: #2c3e50;
+}
+.chat-status {
+  font-size: 13px;
+  color: #27ae60;
+}
+.header-right {
+  display: flex;
+  gap: 8px;
+}
+.back-home-btn {
+  background: rgba(230, 126, 34, 0.1);
+  color: #e67e22;
+  border: 1px solid #e67e22;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.back-home-btn:hover {
+  background: #e67e22;
+  color: white;
+}
+
+/* 聊天内容区域 */
+.chat-content {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 聊天小首页 */
+.chat-home {
+  height: 100%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #fff8f0 0%, #fff5e6 100%);
+  padding: 20px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.section-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #d35400;
+}
+.section-tip {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 词云区域 */
+.word-cloud-section {
+  padding: 10px 0 15px;
+}
+.word-cloud-bowl {
+  position: relative;
+  max-width: 500px;
+  margin: 0 auto;
+  height: 220px;
+}
+.bowl-shape {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  background: radial-gradient(ellipse at 50% 85%, rgba(243, 156, 18, 0.15) 0%, transparent 70%);
+  border-radius: 50% 50% 40% 40% / 45% 45% 55% 55%;
+  overflow: hidden;
+  box-shadow: inset 0 0 40px rgba(243, 156, 18, 0.1);
+}
+.word-item {
+  position: absolute;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 8px;
+  transition: all 0.25s ease;
+  user-select: none;
+  white-space: nowrap;
+  z-index: 1;
+}
+.word-item:hover {
+  transform: translateX(-50%) scale(1.2) !important;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(243, 156, 18, 0.25);
+  z-index: 10;
+}
+.bowl-base {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 12px;
+  background: linear-gradient(135deg, rgba(243, 156, 18, 0.25), rgba(211, 84, 0, 0.25));
+  border-radius: 0 0 20px 20px;
+}
+
+/* 快速开始区域 */
+.quick-start-section {
+  padding: 10px 0;
+}
+.quick-start-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  max-width: 700px;
+  margin: 0 auto;
+}
+.quick-start-btn {
+  background: white;
+  border: 1px solid #f0d8b8;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #5d4037;
+  cursor: pointer;
+  transition: all 0.25s;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(243, 156, 18, 0.08);
+}
+.quick-start-btn:hover {
+  border-color: #e67e22;
+  color: #e67e22;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(243, 156, 18, 0.2);
+}
+
+/* 为您推荐区域 */
+.recommend-section {
+  padding: 10px 0 20px;
+}
+.blind-box-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.blind-box {
+  perspective: 1000px;
+  cursor: pointer;
+  height: 260px;
+}
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+.blind-box.flipped .card-inner {
+  transform: rotateY(180deg);
+}
+.card-face {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+.card-back {
+  background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: white;
+}
+.back-icon {
+  font-size: 44px;
+  margin-bottom: 8px;
+}
+.back-text {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.match-tag {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.2);
+}
+.match-tag.hot {
+  background: rgba(231, 76, 60, 0.9);
+}
+.match-tag.new {
+  background: rgba(52, 152, 219, 0.9);
+}
+.card-front {
+  background: white;
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+}
+.card-image-wrap {
+  position: relative;
+  height: 100px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.card-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.match-bar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 5px;
+  height: 30px;
+  border-radius: 3px;
+}
+.match-bar.hot {
+  background: linear-gradient(180deg, #e74c3c, #c0392b);
+}
+.match-bar.new {
+  background: linear-gradient(180deg, #3498db, #2980b9);
+}
+.card-content {
+  flex: 1;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.card-cuisine {
+  font-size: 11px;
+  color: #e67e22;
+  font-weight: 600;
+}
+.card-rating {
+  font-size: 12px;
+  color: #f39c12;
+  font-weight: 600;
+}
+.card-title {
+  margin: 0 0 3px 0;
+  font-size: 13px;
+  color: #2c3e50;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-restaurant {
+  margin: 0 0 5px 0;
+  font-size: 11px;
+  color: #888;
+}
+.card-price {
+  font-size: 15px;
+  font-weight: 700;
+  color: #e67e22;
+  margin-bottom: 6px;
+}
+.view-detail-btn {
+  width: 100%;
+  background: rgba(230, 126, 34, 0.1);
+  color: #e67e22;
+  border: 1px solid #e67e22;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+  margin-top: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.view-detail-btn:hover {
+  background: #e67e22;
+  color: white;
+}
+
+/* 推荐弹窗 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+.modal-content {
+  background: white;
+  border-radius: 16px;
+  width: 90%;
+  max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+  position: relative;
+  box-shadow: 0 10px 40px rgba(243, 156, 18, 0.2);
+}
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 10;
+}
+.modal-loading {
+  padding: 40px;
+  text-align: center;
   color: #e67e22;
 }
-.chat-header p {
-  color: #888;
-  font-size: 16px;
+.loading-icon {
+  display: inline-block;
+  font-size: 32px;
+  margin-bottom: 12px;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.recommend-detail {
+  display: flex;
+}
+.recommend-img {
+  width: 200px;
+  height: 200px;
+  object-fit: cover;
+  border-radius: 16px 0 0 16px;
+}
+.recommend-info {
+  flex: 1;
+  padding: 20px;
+}
+.recommend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-right: 40px;
+}
+.recommend-tag {
+  background: linear-gradient(135deg, #f39c12, #e67e22);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.recommend-rating {
+  color: #f39c12;
+  font-weight: 600;
+}
+.recommend-restaurant {
+  margin: 0 0 8px 0;
+  font-size: 22px;
+  color: #2c3e50;
+}
+.recommend-tags {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.recommend-dish {
+  background: #fff8f0;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.recommend-dish h4 {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  color: #666;
+}
+.dish-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #2c3e50;
+}
+.dish-price {
+  font-size: 22px;
+  font-weight: 700;
+  color: #e67e22;
+}
+.recommend-reason {
+  margin: 0 0 16px 0;
+  color: #666;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.go-detail-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #f39c12, #e67e22);
+  color: white;
+  border: none;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.go-detail-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(230, 126, 34, 0.3);
+}
+
+/* 过渡动画 */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.3s;
+}
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .blind-box-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .chat-sidebar {
+    width: 200px;
+  }
+}
+@media (max-width: 600px) {
+  .chat-sidebar {
+    width: 160px;
+  }
+  .quick-start-grid {
+    grid-template-columns: 1fr;
+  }
+  .blind-box-grid {
+    grid-template-columns: 1fr;
+  }
+  .recommend-detail {
+    flex-direction: column;
+  }
+  .recommend-img {
+    width: 100%;
+    height: 160px;
+    border-radius: 16px 16px 0 0;
+  }
 }
 </style>
