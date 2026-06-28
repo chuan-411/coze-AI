@@ -5,15 +5,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.service.RestaurantService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 @RestController
 @RequestMapping("/api/restaurants")
 public class RestaurantController {
@@ -22,7 +26,6 @@ public class RestaurantController {
     private RestaurantMapper restaurantMapper;
 
     // ============ 原有接口 ============
-
     @GetMapping("/list")
     public ApiResult<List<Restaurant>> listAll() {
         return ApiResult.success(restaurantMapper.selectList(null));
@@ -302,5 +305,28 @@ public class RestaurantController {
             result.add(item);
         }
         return ApiResult.success(result);
+    }
+
+    // RestaurantController.java
+    @GetMapping("/filters")
+    public ApiResult<Map<String, List<String>>> getFilterOptions() {
+        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        List<Restaurant> all = restaurantMapper.selectList(null);
+        List<String> cities = all.stream()
+                .map(Restaurant::getCity)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+        List<String> cuisines = all.stream()
+                .map(Restaurant::getCuisine)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+        Map<String, List<String>> data = new HashMap<>();
+        data.put("cities", cities);
+        data.put("cuisines", cuisines);
+        return ApiResult.success(data);
     }
 }

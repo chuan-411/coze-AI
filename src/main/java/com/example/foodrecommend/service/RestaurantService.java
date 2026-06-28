@@ -12,4 +12,6 @@ public interface RestaurantService {
     void delete(Long id);
     List<Restaurant> listAll();
     long count();  // 统计餐厅总数
+    List<String> getAllCities();
+    List<String> getAllCuisines();
 }
