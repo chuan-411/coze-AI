@@ -1,9 +1,16 @@
 <template>
   <div>
     <!-- 悬浮触发按钮 -->
-    <el-button class="ai-toggle-btn" type="primary" circle @click="toggleChat">
-      <el-icon><ChatDotRound /></el-icon>
-    </el-button>
+    <!-- ✅ 只有登录后才显示悬浮按钮 -->
+        <el-button
+          v-if="isLoggedIn"
+          class="ai-toggle-btn"
+          type="primary"
+          circle
+          @click="toggleChat"
+        >
+          <el-icon><ChatDotRound /></el-icon>
+        </el-button>
 
     <!-- 对话窗口 -->
     <el-drawer
@@ -66,7 +73,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick ,computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ChatDotRound } from '@element-plus/icons-vue'
 
@@ -75,6 +82,8 @@ const messages = ref([])
 const userInput = ref('')
 const isLoading = ref(false)
 const messageContainer = ref(null)
+// ===== 判断是否登录 =====
+const isLoggedIn = computed(() => !!localStorage.getItem('token'))
 
 // ===== 预设问题（开场白） =====
 const presetQuestions = [
@@ -111,44 +120,78 @@ const scrollToBottom = () => {
 
 // ===== 提取预设问题 =====
 const extractPresets = (reply) => {
-  // 匹配 "你可以继续问我：" 后面的内容
   const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
   if (match) {
-    // 取匹配到的内容，按行分割
-    const lines = match[1].split('\n').filter(line => line.trim())
-    const questions = []
-    for (const line of lines) {
-      const trimmed = line.trim()
-      // 只提取以数字开头（如 "1." "2."）或 "-" 开头的问题行
-      if (/^(\d+[.、]\s*|-\s*)/.test(trimmed)) {
-        const q = trimmed.replace(/^\s*\d+[.、]\s*/, '').replace(/^-\s*/, '').trim()
-        if (q.length > 3) {
-          questions.push(q)
-        }
-      } else {
-        // 如果某行不符合问题格式，停止提取（防止把推荐内容也加进去）
-        break
-      }
+    let questionsText = match[1].trim()
+
+    // 按换行或序号拆分
+    let rawQuestions = []
+    // 先按序号拆分（如 "1." "2."）
+    const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
+    if (numbered && numbered.length > 0) {
+      rawQuestions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').trim())
+    } else {
+      // 按换行拆分
+      rawQuestions = questionsText.split('\n').filter(s => s.trim().length > 0)
     }
+
+    // 过滤：只保留以疑问词结尾的问题（通用规则）
+    const questionWords = ['吗', '呢', '怎么', '什么', '多少', '几', '哪', '何', '谁', '？', '?']
+    const questions = rawQuestions
+      .map(q => q.replace(/[，。！!、\s]+$/, '').trim()) // 去掉末尾标点
+      .filter(q => {
+        if (q.length < 3) return false
+        // 检查是否以疑问词结尾
+        return questionWords.some(word => q.endsWith(word) || q.includes('？') || q.includes('?'))
+      })
+
     if (questions.length > 0) {
-      dynamicPresets.value = questions.slice(0, 3)
+      presetQuestions.value = questions.slice(0, 3)
       return true
     }
   }
   return false
 }
 
-// ===== 清理回复内容 =====
-// ===== 清理回复内容 =====
+// ===== 清理回复内容（只保留推荐部分） =====
 const cleanReply = (reply) => {
   // 直接查找 "你可以继续问我" 的位置，截取之前的所有内容
   const index = reply.search(/你可以继续问我[：:]/)
   if (index !== -1) {
-    // 截取到 "你可以继续问我" 之前的内容，并去除首尾空白
     return reply.substring(0, index).trim()
   }
-  // 如果没有找到，返回原文本（但尝试去除残留 JSON）
-  return reply.replace(/\{"msg_type":.*?\}$/g, '').trim()
+  // 如果没有找到，尝试去除末尾的 JSON 对象
+  return reply.replace(/\s*\{[^{}]*\}$/, '').trim()
+}
+
+// ===== 过滤掉所有开头的 JSON（包括插件调用日志、错误信息等） =====
+const filterJsonPrefix = (text) => {
+  let cleaned = text
+  let maxIterations = 30
+  while (maxIterations-- > 0) {
+    const trimmed = cleaned.trimStart()
+    // 如果不是以 { 开头，退出循环
+    if (!trimmed.startsWith('{')) break
+
+    // 找到匹配的 }
+    let depth = 0
+    let endIndex = -1
+    for (let i = 0; i < trimmed.length; i++) {
+      if (trimmed[i] === '{') depth++
+      else if (trimmed[i] === '}') {
+        depth--
+        if (depth === 0) {
+          endIndex = i
+          break
+        }
+      }
+    }
+    if (endIndex === -1) break
+
+    // 直接去掉这一段（不检查内容，全部过滤）
+    cleaned = trimmed.substring(endIndex + 1).trimStart()
+  }
+  return cleaned.trimStart()
 }
 
 // ===== 获取用户地理位置 =====
@@ -170,15 +213,15 @@ const getUserPosition = () => {
         resolve(null)
       },
       {
-        timeout: 5000,
-        enableHighAccuracy: true,
-        maximumAge: 60000
+        timeout: 15000,
+        enableHighAccuracy: false,
+        maximumAge: 120000
       }
     )
   })
 }
 
-// ===== 逆地理编码 =====
+// ===== 逆地理编码（经纬度 → 可读地址） =====
 const getAddressFromCoords = async (latitude, longitude) => {
   try {
     const url = `https://restapi.amap.com/v3/geocode/regeo?location=${longitude},${latitude}&key=${AMAP_JS_API_KEY}&output=json`
@@ -206,6 +249,29 @@ const getAddressFromCoords = async (latitude, longitude) => {
   }
 }
 
+// ===== 获取稳定的用户ID（基于登录用户） =====
+const getStableUserId = () => {
+  try {
+    const userStr = localStorage.getItem('user')
+    if (userStr) {
+      const user = JSON.parse(userStr)
+      if (user && user.id) {
+        return `user_${user.id}`
+      }
+    }
+    // 如果没有登录用户，使用一个随机但固定的ID（存储在 localStorage 中）
+    let anonymousId = localStorage.getItem('anonymousUserId')
+    if (!anonymousId) {
+      anonymousId = 'anon_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)
+      localStorage.setItem('anonymousUserId', anonymousId)
+    }
+    return anonymousId
+  } catch (e) {
+    // 出错时使用时间戳作为后备
+    return 'user_' + Date.now()
+  }
+}
+
 // ===== 发送消息 =====
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
@@ -222,10 +288,10 @@ const sendMessage = async () => {
   scrollToBottom()
 
   try {
+    // 1. 获取位置
     const position = await getUserPosition()
-
-    // 构建用户消息
     let userMessage = question
+
     if (position) {
       const addressInfo = await getAddressFromCoords(position.latitude, position.longitude)
       if (addressInfo) {
@@ -236,6 +302,7 @@ const sendMessage = async () => {
       }
     }
 
+    // 2. 构建消息
     const messagesToSend = [
       {
         role: 'user',
@@ -246,6 +313,11 @@ const sendMessage = async () => {
 
     console.log('📤 发送请求到 Coze:', userMessage.substring(0, 120) + '...')
 
+    // 3. 获取稳定的用户ID
+    const userId = getStableUserId()
+    console.log('👤 用户ID:', userId)
+
+    // 4. 发送请求
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
@@ -254,12 +326,13 @@ const sendMessage = async () => {
       },
       body: JSON.stringify({
         bot_id: BOT_ID,
-        user_id: Date.now().toString(),
+        user_id: userId,  // ✅ 使用稳定ID，而不是 Date.now()
         stream: true,
         additional_messages: messagesToSend
       })
     })
 
+    // 5. 处理流式响应
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
@@ -291,6 +364,7 @@ const sendMessage = async () => {
           const parsed = JSON.parse(dataStr)
           let contentChunk = ''
 
+          // 尝试多种可能的字段
           if (parsed.message?.content) {
             contentChunk = typeof parsed.message.content === 'string'
               ? parsed.message.content
@@ -315,43 +389,20 @@ const sendMessage = async () => {
       }
     }
 
-    // ===== 过滤掉开头的所有 JSON 代码 =====
-    const filterJsonPrefix = (text) => {
-      let cleaned = text
-      let maxIterations = 30
-      while (maxIterations-- > 0) {
-        const trimmed = cleaned.trimStart()
-        if (!trimmed.startsWith('{')) break
+    // 6. 清理过滤
+    // 提取预设问题（从原始的 fullReply 提取）
+    extractPresets(fullReply)
 
-        // 找到匹配的 }
-        let depth = 0
-        let endIndex = -1
-        for (let i = 0; i < trimmed.length; i++) {
-          if (trimmed[i] === '{') depth++
-          else if (trimmed[i] === '}') {
-            depth--
-            if (depth === 0) {
-              endIndex = i
-              break
-            }
-          }
-        }
-        if (endIndex === -1) break
+    // 从原始 fullReply 截取内容
+    const cleanContent = cleanReply(fullReply)
 
-        // 不管 JSON 内容是什么，直接去掉这一段（不检查内容）
-        cleaned = trimmed.substring(endIndex + 1).trimStart()
-      }
-      return cleaned.trimStart()
-    }
-
-    const filteredReply = filterJsonPrefix(fullReply)
-
-    if (!filteredReply || filteredReply.length < 5) {
-      messages.value[aiMsgIndex].content = '抱歉，我暂时无法回答这个问题。'
+    if (cleanContent && cleanContent.length > 5) {
+      messages.value[aiMsgIndex].content = cleanContent
     } else {
-      extractPresets(filteredReply)
-      const cleanContent = cleanReply(filteredReply)
-      messages.value[aiMsgIndex].content = cleanContent || filteredReply
+      // 如果截取失败，尝试过滤开头 JSON 后再截取
+      const filteredReply = filterJsonPrefix(fullReply)
+      const fallbackClean = cleanReply(filteredReply)
+      messages.value[aiMsgIndex].content = (fallbackClean && fallbackClean.length > 5) ? fallbackClean : '抱歉，我暂时无法回答这个问题。'
     }
 
   } catch (error) {

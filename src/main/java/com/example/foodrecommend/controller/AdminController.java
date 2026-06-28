@@ -1,0 +1,156 @@
+package com.example.foodrecommend.controller;
+
+import com.example.foodrecommend.annotation.RequireRole;
+import com.example.foodrecommend.entity.Order;
+import com.example.foodrecommend.entity.Restaurant;
+import com.example.foodrecommend.entity.Review;
+import com.example.foodrecommend.entity.User;
+import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.model.dto.ReviewDTO;
+import com.example.foodrecommend.service.OrderService;
+import com.example.foodrecommend.service.RestaurantService;
+import com.example.foodrecommend.service.ReviewService;
+import com.example.foodrecommend.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+import com.example.foodrecommend.entity.Notice;
+import com.example.foodrecommend.service.NoticeService;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/admin")
+@RequireRole({"manager"})
+public class AdminController {
+
+    @Autowired
+    private UserService userService;
+    @Autowired
+    private NoticeService noticeService;
+    @Autowired
+    private RestaurantService restaurantService;
+
+    @Autowired
+    private ReviewService reviewService;
+
+    @Autowired
+    private OrderService orderService;
+
+    // ===== 用户管理 =====
+    @GetMapping("/users")
+    public ApiResult<List<User>> listUsers() {
+        List<User> users = userService.listAll();
+        users.forEach(user -> user.setPassword(null));
+        return ApiResult.success(users);
+    }
+
+    @PutMapping("/users/{id}/role")
+    public ApiResult<String> updateUserRole(@PathVariable Long id, @RequestParam String role) {
+        User user = userService.findById(id);
+        if (user == null) return ApiResult.error("用户不存在");
+        userService.updateUserRole(id, role);
+        return ApiResult.success("角色更新成功");
+    }
+
+    @DeleteMapping("/users/{id}")
+    public ApiResult<String> deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
+        return ApiResult.success("删除成功");
+    }
+
+    // ===== 餐厅管理 =====
+    @GetMapping("/restaurants")
+    public ApiResult<List<Restaurant>> listRestaurants() {
+        return ApiResult.success(restaurantService.listAll());
+    }
+
+    @PostMapping("/restaurants")
+    public ApiResult<String> createRestaurant(@RequestBody Restaurant restaurant) {
+        restaurantService.create(restaurant);
+        return ApiResult.success("餐厅添加成功");
+    }
+
+    @PutMapping("/restaurants/{id}")
+    public ApiResult<String> updateRestaurant(@PathVariable Long id, @RequestBody Restaurant restaurant) {
+        Restaurant exist = restaurantService.findById(id);
+        if (exist == null) return ApiResult.error("餐厅不存在");
+        restaurant.setId(id);
+        restaurantService.update(restaurant);
+        return ApiResult.success("更新成功");
+    }
+
+    @DeleteMapping("/restaurants/{id}")
+    public ApiResult<String> deleteRestaurant(@PathVariable Long id) {
+        Restaurant exist = restaurantService.findById(id);
+        if (exist == null) return ApiResult.error("餐厅不存在");
+        restaurantService.delete(id);
+        return ApiResult.success("删除成功");
+    }
+
+    // ===== 评论管理 =====
+    @GetMapping("/reviews")
+    public ApiResult<List<ReviewDTO>> listReviews() {
+        return ApiResult.success(reviewService.listAllWithDetails());
+    }
+
+    @DeleteMapping("/reviews/{id}")
+    public ApiResult<String> deleteReview(@PathVariable Long id) {
+        reviewService.delete(id);
+        return ApiResult.success("评论已删除");
+    }
+
+    // ===== 订单管理 =====
+    @GetMapping("/orders")
+    public ApiResult<List<Order>> listOrders() {
+        return ApiResult.success(orderService.listAll());
+    }
+
+    @PutMapping("/orders/{id}/status")
+    public ApiResult<String> updateOrderStatus(@PathVariable Long id, @RequestParam Integer status) {
+        orderService.updateStatus(id, status);
+        return ApiResult.success("状态更新成功");
+    }
+
+    @DeleteMapping("/orders/{id}")
+    public ApiResult<String> deleteOrder(@PathVariable Long id) {
+        orderService.delete(id);
+        return ApiResult.success("订单已删除");
+    }
+
+    // ===== 公告管理 =====
+    @GetMapping("/notices")
+    public ApiResult<List<Notice>> listNotices() {
+        return ApiResult.success(noticeService.listAll());
+    }
+
+    @PostMapping("/notices")
+    public ApiResult<String> createNotice(@RequestBody Notice notice) {
+        noticeService.create(notice);
+        return ApiResult.success("公告发布成功");
+    }
+
+    @PutMapping("/notices/{id}")
+    public ApiResult<String> updateNotice(@PathVariable Long id, @RequestBody Notice notice) {
+        notice.setId(id);
+        noticeService.update(notice);
+        return ApiResult.success("公告更新成功");
+    }
+
+    @DeleteMapping("/notices/{id}")
+    public ApiResult<String> deleteNotice(@PathVariable Long id) {
+        noticeService.delete(id);
+        return ApiResult.success("公告已删除");
+    }
+
+    // ===== 统计 =====
+    @GetMapping("/stats")
+    public ApiResult<Map<String, Long>> getStats() {
+        Map<String, Long> stats = new HashMap<>();
+        stats.put("users", userService.count());
+        stats.put("restaurants", restaurantService.count());
+        stats.put("orders", orderService.count());
+        stats.put("reviews", reviewService.count());
+        return ApiResult.success(stats);
+    }
+}

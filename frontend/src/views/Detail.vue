@@ -58,7 +58,7 @@
         <el-col :xs="24" :sm="12">
           <div class="info-item">
             <span class="label">🍽️ 菜系</span>
-            <el-tag size="default" type="success">{{ restaurant.cuisine || '特色美食' }}</el-tag>
+            <el-tag size="default" type="success">{{ restaurant.category || '特色美食' }}</el-tag>
           </div>
         </el-col>
         <el-col :xs="24" :sm="12">
@@ -168,115 +168,25 @@ const newRating = ref(0)
 const newComment = ref('')
 const submitting = ref(false)
 
-// ===== 餐厅图片（使用占位图） =====
+// ===== 餐厅图片（从 image_url 解析多张图片） =====
 const restaurantImages = computed(() => {
   if (!restaurant.value) return []
-  // 如果当前餐厅是潮汕牛肉火锅（id=15），显示三张图片
-  if (restaurant.value.id === 15) {
-    return [
-      '/images/chaoshan_beef.jpg',
-      '/images/chaoshan_beef_1.jpg',
-      '/images/chaoshan_beef_2.jpg'
-    ]
+
+  // ✅ 如果 image_url 存在，解析多张图片（逗号分隔）
+  if (restaurant.value.imageUrl) {
+    const urls = restaurant.value.imageUrl.split(',').filter(url => url.trim())
+    if (urls.length > 0) {
+      return urls.map(url => {
+        // 如果是相对路径，加上 baseURL
+        if (url.startsWith('/')) {
+          return `http://localhost:8081${url}`
+        }
+        return url
+      })
+    }
   }
-  if (restaurant.value.id === 1) {
-      return [
-        '/images/quanjude_duck.jpg',
-        '/images/quanjude_duck_1.jpg',
-        '/images/quanjude_duck_2.jpg'
-      ]
-  }
-  if (restaurant.value.id === 2) {
-      return [
-        '/images/haidilao.jpg',
-        '/images/haidilao_1.jpg',
-        '/images/haidilao_2.jpg'
-      ]
-    }
-  if (restaurant.value.id === 3) {
-        return [
-          '/images/chuanwei.jpg',
-          '/images/chuanwei_1.jpg',
-          '/images/chuanwei_2.jpg'
-        ]
-    }
-  if (restaurant.value.id === 4) {
-          return [
-            '/images/yuezhen.jpg',
-            '/images/yuezhen_1.jpg',
-            '/images/yuezhen_2.jpg'
-          ]
-    }
-  if (restaurant.value.id === 5) {
-        return [
-          '/images/lanzhou_noodles.jpg',
-          '/images/lanzhou_noodles_1.jpg',
-          '/images/lanzhou_noodles_2.jpg'
-        ]
-  }
-  if (restaurant.value.id === 6) {
-        return [
-          '/images/sichuan_hotpot.jpg',
-          '/images/sichuan_hotpot_1.jpg',
-          '/images/sichuan_hotpot_2.jpg'
-        ]
-  }
-  if (restaurant.value.id === 7) {
-            return [
-              '/images/yuewei.jpg',
-              '/images/yuewei_1.jpg',
-              '/images/yuewei_2.jpg'
-            ]
-  }
-  if (restaurant.value.id === 8) {
-          return [
-            '/images/Japan_food.jpg',
-            '/images/Japan_food_1.jpg',
-            '/images/Japan_food_2.jpg'
-          ]
-    }
-  if (restaurant.value.id === 9) {
-          return [
-            '/images/xibei_noodles.jpg',
-            '/images/xibei_noodles_1.jpg',
-            '/images/xibei_noodles_2.jpg'
-          ]
-  }
-  if (restaurant.value.id === 10) {
-              return [
-                '/images/beijing_duck.jpg',
-                '/images/beijing_duck_1.jpg',
-                '/images/beijing_duck_2.jpg'
-              ]
-    }
-  if (restaurant.value.id === 11) {
-          return [
-            '/images/xiangwei_people.jpg',
-            '/images/xiangwei_people_1.jpg',
-            '/images/xiangwei_people_2.jpg'
-          ]
-    }
-  if (restaurant.value.id === 12) {
-            return [
-              '/images/hangzhou_food.jpg',
-              '/images/hangzhou_food_1.jpg',
-              '/images/hangzhou_food_2.jpg'
-            ]
-  }
-  if (restaurant.value.id === 13) {
-          return [
-            '/images/dumpling.jpg',
-            '/images/dumpling_1.jpg',
-            '/images/dumpling_2.jpg'
-          ]
-    }
-  if (restaurant.value.id === 14) {
-        return [
-          '/images/xinjiang_chicken.jpg',
-          '/images/xinjiang_chicken_1.jpg',
-          '/images/xinjiang_chicken_2.jpg'
-        ]
-    }
+
+  // ✅ 降级方案：使用占位图
   const id = restaurant.value.id
   return [
     `https://picsum.photos/seed/${id}/800/400`,
@@ -345,9 +255,11 @@ const toggleFavorite = async () => {
     if (isFavorited.value) {
       await axios.delete(`/favorites/${restaurantId.value}`)
       isFavorited.value = false
+      ElMessage.success('已取消收藏')
     } else {
       await axios.post(`/favorites/${restaurantId.value}`)
       isFavorited.value = true
+      ElMessage.success('收藏成功')
     }
   } catch (error) {
     ElMessage.error('操作失败，请重试')
@@ -374,6 +286,8 @@ const submitReview = async () => {
       newRating.value = 0
       newComment.value = ''
       loadReviews()
+    } else {
+      ElMessage.error(res.data.message || '评论失败')
     }
   } catch (error) {
     ElMessage.error('评论失败，请重试')
@@ -431,8 +345,8 @@ onMounted(() => {
 .detail-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;   /* 改为 contain，图片完整显示 */
-  background-color: #f5f0eb; /* 留白区域填充浅色背景 */
+  object-fit: contain;
+  background-color: #f5f0eb;
 }
 
 /* ===== 餐厅标题 ===== */

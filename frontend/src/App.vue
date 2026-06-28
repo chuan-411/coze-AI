@@ -18,6 +18,10 @@
           <el-menu-item index="/search">搜索</el-menu-item>
           <el-menu-item index="/chat">AI助手</el-menu-item>
           <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
+          <!-- ✅ 管理员入口 -->
+          <el-menu-item index="/admin" v-if="userRole === 'manager'">后台管理</el-menu-item>
+          <!-- ✅ 企业用户入口 -->
+          <el-menu-item index="/owner" v-if="userRole === 'boss'">商家管理</el-menu-item>
         </el-menu>
         <div class="user-section">
           <template v-if="isLoggedIn">
@@ -35,7 +39,7 @@
       </el-main>
     </el-container>
 
-    <!--  全局 AI 助手（悬浮按钮 + 对话框） -->
+    <!-- 全局 AI 助手 -->
     <AIAssistant />
   </div>
 </template>
@@ -49,8 +53,19 @@ import AIAssistant from './components/AIAssistant.vue'
 const router = useRouter()
 const route = useRoute()
 const user = ref(null)
-const isLoggedIn = computed(() => !!localStorage.getItem('token'))
 
+// ✅ 从 localStorage 获取当前用户角色
+const userRole = computed(() => {
+  const userStr = localStorage.getItem('user')
+  if (userStr) {
+    try {
+      return JSON.parse(userStr).role
+    } catch {}
+  }
+  return null
+})
+
+const isLoggedIn = computed(() => !!localStorage.getItem('token'))
 const activeMenu = computed(() => route.path)
 
 const goHome = () => router.push('/')
@@ -63,6 +78,9 @@ const logout = () => {
   user.value = null
   ElMessage.success('已退出')
   router.push('/login')
+  setTimeout(() => {
+    window.location.reload()
+  }, 300)
 }
 
 onMounted(() => {

@@ -233,6 +233,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
 import { InfoFilled } from '@element-plus/icons-vue'
