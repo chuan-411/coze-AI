@@ -11,7 +11,7 @@
         <span class="new-chat-icon">➕</span>
         <span class="new-chat-text">开启新对话</span>
       </div>
-      
+
       <div class="sidebar-section">
         <div class="section-title">历史对话</div>
         <div class="history-list">
@@ -23,7 +23,7 @@
             @click="selectHistory(idx)"
           >
             <span class="history-icon">💬</span>
-            <span class="history-text">{{ history }}</span>
+            <span class="history-text">{{ history.title || '历史对话' }}</span>
           </div>
           <div v-if="chatHistory.length === 0" class="empty-history">暂无历史记录</div>
         </div>
@@ -34,12 +34,14 @@
         <div class="function-list">
           <div
             v-for="func in functions"
-            :key="func.name"
+            :key="func.value"
             class="function-item"
-            @click="useFunction(func)"
+            :class="{ active: selectedBot === func.value }"
+            @click="selectBot(func.value)"
           >
             <span class="func-icon">{{ func.icon }}</span>
-            <span class="func-text">{{ func.name }}</span>
+            <span class="func-text">{{ func.label }}</span>
+            <span v-if="selectedBot === func.value" class="func-check">✅</span>
           </div>
         </div>
       </div>
@@ -55,7 +57,7 @@
         <div class="header-left">
           <span class="chat-avatar">🤖</span>
           <div class="chat-info">
-            <h2>美食助手</h2>
+            <h2>{{ currentBotLabel }}</h2>
             <span class="chat-status">在线</span>
           </div>
         </div>
@@ -63,12 +65,12 @@
           <button class="back-home-btn" @click="showHome = true">🏠 返回</button>
         </div>
       </div>
-      
+
       <!-- 聊天内容区域 -->
       <div class="chat-content">
-        <!-- 小首页：词云 + 快速开始 + 推荐 -->
+        <!-- 小首页 -->
         <div v-if="showHome" class="chat-home">
-          <!-- 美食词云区（碗状） -->
+          <!-- 美食词云区 -->
           <div class="word-cloud-section">
             <div class="section-header">
               <h2>🎯 今日灵感 · 美食词云</h2>
@@ -144,7 +146,12 @@
         </div>
 
         <!-- 聊天消息 -->
-        <ChatBox v-else :initial-message="initialMessage" :key="chatKey" @show-home="showHome = true" />
+        <ChatBox
+          v-else
+          ref="chatBoxRef"
+          :bot-type="selectedBot"
+          :initial-message="initialMessage"
+        />
       </div>
     </div>
   </div>
@@ -185,39 +192,85 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
 import ChatBox from '../components/ChatBox.vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
+const chatBoxRef = ref(null)
+
+// ===== 智能体选项 =====
+const functions = ref([
+  { icon: '🍽️', label: '美食推荐', value: 'recommend' },
+  { icon: '🗺️', label: '路线规划', value: 'route' },
+  { icon: '💰', label: '预算测算', value: 'budget' },
+  { icon: '⚠️', label: '避雷测评', value: 'avoidPit' }
+])
+
+// ===== 当前选中的智能体 =====
+const selectedBot = ref('recommend')
+const currentBotLabel = computed(() => {
+  const map = {
+    recommend: '美食推荐',
+    route: '路线规划',
+    budget: '预算测算',
+    avoidPit: '避雷测评'
+  }
+  return map[selectedBot.value] || '美食助手'
+})
+
+// ===== 切换智能体并进入聊天界面 =====
+const selectBot = (value) => {
+  if (selectedBot.value === value && !showHome.value) return
+  selectedBot.value = value
+
+  const botNames = {
+    recommend: '美食推荐',
+    route: '路线规划',
+    budget: '预算测算',
+    avoidPit: '避雷测评'
+  }
+  ElMessage.success(`已切换到「${botNames[value]}」模式`)
+
+  showHome.value = false
+  initialMessage.value = ''
+}
+
+// ===== 词云、推荐、快捷开始数据 =====
 const wordCloud = ref([])
 const recommendations = ref([])
 const quickStarts = ref([])
 const showHome = ref(true)
 const initialMessage = ref('')
-const chatKey = ref(0)
 const recommendModal = ref(false)
 const recommendLoading = ref(false)
 const recommendData = ref(null)
 const flippedCards = ref([])
 
-const chatHistory = ref(['北京美食推荐', '川菜排行榜', '周末聚餐推荐'])
-const activeHistory = ref(0)
-const functions = ref([
-  { icon: '🍽️', name: '美食推荐' },
-  { icon: '🗺️', name: '路线规划' },
-  { icon: '💰', name: '预算测算' },
-  { icon: '⚠️', name: '避雷测评' }
-])
+// ===== 历史对话 =====
+const chatHistory = ref([])
+const activeHistory = ref(-1)
+
+const saveChatHistory = () => {
+  localStorage.setItem('chatHistoryList', JSON.stringify(chatHistory.value))
+}
+
+const loadChatHistory = () => {
+  const saved = localStorage.getItem('chatHistoryList')
+  if (saved) {
+    try {
+      chatHistory.value = JSON.parse(saved)
+    } catch { chatHistory.value = [] }
+  }
+}
 
 const getImage = (item) => {
   if (!item || !item.imageUrl) {
     return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`
   }
   let url = String(item.imageUrl).trim()
-  // 如果有多个图片URL（逗号分隔），只取第一个
   if (url.includes(',')) {
     url = url.split(',')[0].trim()
   }
@@ -235,11 +288,11 @@ const getWordStyle = (idx) => {
   if (!words.length) return {}
   const word = words[idx]
   const total = words.length
-  
+
   const row = Math.floor(idx / 5)
   const rows = Math.ceil(total / 5)
   const progress = row / rows
-  
+
   let widthFactor
   if (progress < 0.3) {
     widthFactor = 1 - progress * 0.25
@@ -249,18 +302,18 @@ const getWordStyle = (idx) => {
     widthFactor = 0.645 - (progress - 0.7) * 1.3
   }
   widthFactor = Math.max(0.2, widthFactor)
-  
+
   const posInRow = idx % 5
   const itemsInRow = Math.min(5, total - row * 5)
   const offset = (5 - itemsInRow) / 2
-  
+
   const left = ((offset + posInRow + 0.5) / 5) * 100 * widthFactor + (1 - widthFactor) * 50
   const top = progress * 75 + 8
-  
+
   const colors = ['#e67e22', '#d35400', '#f39c12', '#f1c40f', '#e74c3c', '#27ae60', '#2980b9', '#8e44ad']
   const color = colors[idx % colors.length]
   const weight = 14 + (idx % 4) * 4
-  
+
   return {
     left: left + '%',
     top: top + '%',
@@ -336,41 +389,67 @@ const goDetail = (id) => {
   router.push(`/restaurant/${id}`)
 }
 
+// ===== 快速开始 =====
 const sendQuickStart = (suggestion) => {
+  // ✅ 先切换到美食推荐模式
+  selectedBot.value = 'recommend'
   initialMessage.value = suggestion
-  chatKey.value++
   showHome.value = false
 }
 
+// ===== 加载历史对话 =====
 const selectHistory = (idx) => {
-  activeHistory.value = idx
-  initialMessage.value = chatHistory.value[idx]
-  chatKey.value++
-  showHome.value = false
-}
+  const history = chatHistory.value[idx]
+  if (!history || !history.messages || history.messages.length === 0) {
+    ElMessage.warning('该历史记录为空')
+    return
+  }
 
-const useFunction = (func) => {
-  initialMessage.value = `帮我${func.name}`
-  chatKey.value++
+  activeHistory.value = idx
+
+  if (chatBoxRef.value && chatBoxRef.value.loadHistoryMessages) {
+    chatBoxRef.value.loadHistoryMessages(history.messages)
+  }
+
   showHome.value = false
+  initialMessage.value = ''
 }
 
 const clearHistory = () => {
   chatHistory.value = []
   activeHistory.value = -1
-  localStorage.removeItem('chatMessages')
-  localStorage.removeItem('chatHistory')
+  localStorage.removeItem('chatHistoryList')
   ElMessage.success('历史记录已清空')
 }
 
+// ===== 开启新对话 =====
 const newChat = () => {
+  // 保存当前对话
+  if (chatBoxRef.value && chatBoxRef.value.messages && chatBoxRef.value.messages.length > 0) {
+    const messages = chatBoxRef.value.messages
+    const title = messages[0]?.content?.slice(0, 30) || '新对话'
+    const id = Date.now()
+    chatHistory.value.unshift({ id, title, messages: JSON.parse(JSON.stringify(messages)) })
+    if (chatHistory.value.length > 20) chatHistory.value = chatHistory.value.slice(0, 20)
+    saveChatHistory()
+  }
+
+  // 切换到美食推荐
+  selectedBot.value = 'recommend'
+
+  // 清空聊天框
+  if (chatBoxRef.value && chatBoxRef.value.clearMessages) {
+    chatBoxRef.value.clearMessages()
+  }
+
   showHome.value = false
   activeHistory.value = -1
   initialMessage.value = ''
-  chatKey.value++
+  ElMessage.success('已开启新对话，当前模式：美食推荐')
 }
 
 onMounted(() => {
+  loadChatHistory()
   loadWordCloud()
   loadRecommendations()
   loadQuickStarts()
@@ -378,18 +457,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 所有样式保持不变 */
 .ai-page {
   height: 100%;
   display: flex;
 }
-
-/* 对话模式布局 */
 .chat-page {
   display: flex;
   background: #f5f5f5;
 }
-
-/* 左侧菜单栏 */
 .chat-sidebar {
   width: 280px;
   background: white;
@@ -485,23 +561,33 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 16px 12px;
+  gap: 4px;
+  padding: 14px 8px;
   background: #fff8f0;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s;
+  position: relative;
 }
 .function-item:hover {
   background: rgba(230, 126, 34, 0.2);
   transform: translateY(-2px);
 }
+.function-item.active {
+  background: rgba(230, 126, 34, 0.2);
+  border: 2px solid #e67e22;
+}
+.func-check {
+  font-size: 12px;
+  color: #27ae60;
+}
 .func-icon {
-  font-size: 24px;
+  font-size: 22px;
 }
 .func-text {
-  font-size: 13px;
+  font-size: 12px;
   color: #666;
+  font-weight: 500;
 }
 .sidebar-footer {
   padding: 16px;
@@ -522,8 +608,6 @@ onMounted(() => {
   background: #f5f5f5;
   color: #e74c3c;
 }
-
-/* 右侧对话主体 */
 .chat-main {
   flex: 1;
   display: flex;
@@ -575,8 +659,6 @@ onMounted(() => {
   background: #e67e22;
   color: white;
 }
-
-/* 聊天内容区域 */
 .chat-content {
   flex: 1;
   overflow: hidden;
@@ -584,15 +666,12 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-
-/* 聊天小首页 */
 .chat-home {
   height: 100%;
   overflow-y: auto;
   background: linear-gradient(180deg, #fff8f0 0%, #fff5e6 100%);
   padding: 20px;
 }
-
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -608,8 +687,6 @@ onMounted(() => {
   font-size: 12px;
   color: #999;
 }
-
-/* 词云区域 */
 .word-cloud-section {
   padding: 10px 0 15px;
 }
@@ -655,8 +732,6 @@ onMounted(() => {
   background: linear-gradient(135deg, rgba(243, 156, 18, 0.25), rgba(211, 84, 0, 0.25));
   border-radius: 0 0 20px 20px;
 }
-
-/* 快速开始区域 */
 .quick-start-section {
   padding: 10px 0;
 }
@@ -685,8 +760,6 @@ onMounted(() => {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(243, 156, 18, 0.2);
 }
-
-/* 为您推荐区域 */
 .recommend-section {
   padding: 10px 0 20px;
 }
@@ -842,8 +915,6 @@ onMounted(() => {
   background: #e67e22;
   color: white;
 }
-
-/* 推荐弹窗 */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -978,8 +1049,6 @@ onMounted(() => {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(230, 126, 34, 0.3);
 }
-
-/* 过渡动画 */
 .modal-enter-active,
 .modal-leave-active {
   transition: opacity 0.3s;
@@ -988,8 +1057,6 @@ onMounted(() => {
 .modal-leave-to {
   opacity: 0;
 }
-
-/* 响应式 */
 @media (max-width: 900px) {
   .blind-box-grid {
     grid-template-columns: repeat(2, 1fr);
