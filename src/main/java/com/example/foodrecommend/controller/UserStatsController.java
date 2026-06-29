@@ -56,8 +56,11 @@ public class UserStatsController {
     }
 
     private Long getUserId(HttpServletRequest request) {
-        // TODO: 从 Authorization header 解析 JWT token 获取 userId
-        return 1L; // 测试用
+        Object userId = request.getAttribute("userId");
+        if (userId == null) {
+            return 1L;
+        }
+        return (Long) userId;
     }
 
     @GetMapping("/flavor-cuisine-map")
