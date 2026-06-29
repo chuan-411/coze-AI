@@ -57,6 +57,7 @@ public class AuthController {
             userInfo.setEmail(user.getEmail());
             userInfo.setAvatar(user.getAvatar());
             userInfo.setRole(user.getRole());
+            userInfo.setPreferCity(user.getPreferCity());
             response.setUserInfo(userInfo);
 
             return ApiResult.success("登录成功", response);

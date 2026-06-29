@@ -22,7 +22,7 @@
 
         <!-- 偏好设置 -->
         <el-form :model="form" label-width="80px" class="info-form">
-          <el-form-item label="偏好城市">
+          <el-form-item label="所在城市">
             <el-select v-model="form.preferCity" placeholder="请选择城市">
               <el-option v-for="city in cities" :key="city" :label="city" :value="city" />
             </el-select>

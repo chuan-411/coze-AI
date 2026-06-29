@@ -278,8 +278,12 @@ public class RestaurantController {
     // --- 周围店铺地图坐标 ---
     // 返回一组相对坐标（百分比），前端以 0%-100% 的方式画在二维地图上
     @GetMapping("/nearby-map")
-    public ApiResult<List<Map<String, Object>>> getNearbyMap() {
-        List<Restaurant> all = restaurantMapper.selectList(null);
+    public ApiResult<List<Map<String, Object>>> getNearbyMap(@RequestParam(required = false) String city) {
+        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        if (city != null && !city.trim().isEmpty()) {
+            wrapper.eq("city", city);
+        }
+        List<Restaurant> all = restaurantMapper.selectList(wrapper);
         List<Map<String, Object>> result = new ArrayList<>();
         int idx = 0;
         for (Restaurant r : all) {
@@ -292,13 +296,11 @@ public class RestaurantController {
             item.put("avgPrice", r.getAvgPrice());
             item.put("imageUrl", r.getImageUrl());
             item.put("address", r.getAddress());
-            // 以 id 派生一个稳定的坐标（0~100 百分比，避开 0 和 100 附近）
             int seed = r.getId().intValue();
-            double x = 10 + ((seed * 37) % 80) + ((seed * 13) % 10) * 0.5; // 10~90
-            double y = 12 + ((seed * 53) % 76) + ((seed * 7) % 10) * 0.5;  // 12~88
+            double x = 10 + ((seed * 37) % 80) + ((seed * 13) % 10) * 0.5;
+            double y = 12 + ((seed * 53) % 76) + ((seed * 7) % 10) * 0.5;
             item.put("x", Math.round(x * 100) / 100.0);
             item.put("y", Math.round(y * 100) / 100.0);
-            // 热度：评分越高越热
             BigDecimal rating = r.getRating() == null ? BigDecimal.valueOf(4.0) : r.getRating();
             item.put("heat", rating.doubleValue());
             item.put("index", ++idx);
