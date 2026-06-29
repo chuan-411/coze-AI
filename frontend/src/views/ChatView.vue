@@ -60,7 +60,7 @@
           </div>
         </div>
         <div class="header-right">
-          <button class="back-home-btn" @click="showHome = true">🏠 返回首页</button>
+          <button class="back-home-btn" @click="showHome = true">🏠 返回</button>
         </div>
       </div>
       
