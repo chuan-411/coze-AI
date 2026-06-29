@@ -29,90 +29,62 @@ public class UserStatsServiceImpl implements UserStatsService {
     @Autowired
     private RestaurantMapper restaurantMapper;
 
-    // 口味偏好映射（菜系 → 口味）
+    // 口味映射（菜系 → 口味）
     private static final Map<String, String> CUISINE_TO_FLAVOR = new HashMap<>();
-
     static {
-        // 辣
         CUISINE_TO_FLAVOR.put("川菜", "辣");
         CUISINE_TO_FLAVOR.put("湘菜", "辣");
-        CUISINE_TO_FLAVOR.put("湘味", "辣");
-        // 麻辣
         CUISINE_TO_FLAVOR.put("火锅", "麻辣");
         CUISINE_TO_FLAVOR.put("麻辣烫", "麻辣");
         CUISINE_TO_FLAVOR.put("麻辣香锅", "麻辣");
-        // 甜
         CUISINE_TO_FLAVOR.put("浙菜", "甜");
         CUISINE_TO_FLAVOR.put("本帮菜", "甜");
         CUISINE_TO_FLAVOR.put("甜品", "甜");
-        CUISINE_TO_FLAVOR.put("甜点", "甜");
-        // 清淡
         CUISINE_TO_FLAVOR.put("粤菜", "清淡");
         CUISINE_TO_FLAVOR.put("闽菜", "清淡");
-        CUISINE_TO_FLAVOR.put("粤味", "清淡");
-        // 酸
         CUISINE_TO_FLAVOR.put("云贵菜", "酸");
         CUISINE_TO_FLAVOR.put("东南亚菜", "酸");
-        // 咸鲜
         CUISINE_TO_FLAVOR.put("鲁菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("徽菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("京菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("北京菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("天津菜", "咸鲜");
-        // 西餐
+        CUISINE_TO_FLAVOR.put("东北菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("西餐", "西餐");
         CUISINE_TO_FLAVOR.put("披萨", "西餐");
         CUISINE_TO_FLAVOR.put("牛排", "西餐");
-        // 其他
         CUISINE_TO_FLAVOR.put("日料", "日料");
         CUISINE_TO_FLAVOR.put("新疆菜", "西北");
         CUISINE_TO_FLAVOR.put("西北菜", "西北");
-        CUISINE_TO_FLAVOR.put("东北菜", "咸鲜");
         CUISINE_TO_FLAVOR.put("小吃", "小吃");
         CUISINE_TO_FLAVOR.put("茶餐厅", "茶餐厅");
     }
 
+    // ========== 1. 口味偏好（环形图） ==========
     @Override
     public List<Map<String, Object>> getTastePreferences(Long userId) {
-        // 获取用户收藏的餐厅
-        LambdaQueryWrapper<Favorite> favWrapper = new LambdaQueryWrapper<>();
-        favWrapper.eq(Favorite::getUserId, userId);
-        List<Favorite> favorites = favoriteMapper.selectList(favWrapper);
-
+        List<Favorite> favorites = getFavoritesByUser(userId);
         if (favorites.isEmpty()) {
-            // 没有收藏时返回默认数据
             return getDefaultTasteData();
         }
 
         List<Long> restaurantIds = favorites.stream()
                 .map(Favorite::getRestaurantId)
                 .collect(Collectors.toList());
-
-        // 获取餐厅信息
         List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
 
-        // 统计口味
         Map<String, Integer> flavorCount = new LinkedHashMap<>();
         for (Restaurant r : restaurants) {
             String cuisine = r.getCuisine();
-            if (cuisine == null || cuisine.trim().isEmpty()) {
-                continue;
-            }
-            // 查找对应的口味
-            String flavor = CUISINE_TO_FLAVOR.get(cuisine);
-            if (flavor == null) {
-                // 如果找不到映射，使用菜系本身作为口味
-                flavor = cuisine;
-            }
+            if (cuisine == null || cuisine.trim().isEmpty()) continue;
+            String flavor = CUISINE_TO_FLAVOR.getOrDefault(cuisine, cuisine);
             flavorCount.put(flavor, flavorCount.getOrDefault(flavor, 0) + 1);
         }
 
-        // 如果统计结果为空，返回默认数据
         if (flavorCount.isEmpty()) {
             return getDefaultTasteData();
         }
 
-        // 转换为前端需要的格式，并计算百分比
         List<Map<String, Object>> result = new ArrayList<>();
         int total = flavorCount.values().stream().mapToInt(Integer::intValue).sum();
         for (Map.Entry<String, Integer> entry : flavorCount.entrySet()) {
@@ -122,23 +94,14 @@ public class UserStatsServiceImpl implements UserStatsService {
             item.put("percent", Math.round(entry.getValue() * 100.0 / total));
             result.add(item);
         }
-
-        // 按值降序排列
         result.sort((a, b) -> Integer.compare((int) b.get("value"), (int) a.get("value")));
         return result;
     }
 
     private List<Map<String, Object>> getDefaultTasteData() {
         List<Map<String, Object>> defaultData = new ArrayList<>();
-        String[][] defaultItems = {
-                {"辣", "35"},
-                {"甜", "20"},
-                {"清淡", "15"},
-                {"酸", "10"},
-                {"咸鲜", "12"},
-                {"麻辣", "8"}
-        };
-        for (String[] item : defaultItems) {
+        String[][] items = {{"辣", "35"}, {"甜", "20"}, {"清淡", "15"}, {"酸", "10"}, {"咸鲜", "12"}, {"麻辣", "8"}};
+        for (String[] item : items) {
             Map<String, Object> map = new HashMap<>();
             map.put("name", item[0]);
             map.put("value", Integer.parseInt(item[1]));
@@ -148,65 +111,76 @@ public class UserStatsServiceImpl implements UserStatsService {
         return defaultData;
     }
 
+    // ========== 2. 菜系偏好（雷达图）—— 支持时间范围 ==========
+    /**
+     * 兼容旧接口：默认查询近30天
+     */
     @Override
     public Map<String, Object> getCuisinePreferences(Long userId) {
-        // 获取用户收藏的餐厅
+        return getCuisinePreferences(userId, 30);
+    }
+
+    /**
+     * 根据天数查询用户收藏餐厅的菜系分布（雷达图数据）
+     */
+    @Override
+    public Map<String, Object> getCuisinePreferences(Long userId, Integer days) {
+        // 获取指定天数内的收藏记录
+        LocalDateTime startTime = LocalDateTime.now().minus(days, ChronoUnit.DAYS);
         LambdaQueryWrapper<Favorite> favWrapper = new LambdaQueryWrapper<>();
-        favWrapper.eq(Favorite::getUserId, userId);
+        favWrapper.eq(Favorite::getUserId, userId)
+                .ge(Favorite::getCreateTime, startTime);
         List<Favorite> favorites = favoriteMapper.selectList(favWrapper);
 
         if (favorites.isEmpty()) {
-            // 没有收藏时返回默认雷达数据
-            Map<String, Object> defaultResult = new HashMap<>();
-            defaultResult.put("indicators", Arrays.asList("川菜", "粤菜", "日料", "火锅", "烘焙", "小吃", "西餐"));
-            defaultResult.put("values", Arrays.asList(10, 10, 10, 10, 10, 10, 10));
-            return defaultResult;
+            return getDefaultRadarData();
         }
 
         List<Long> restaurantIds = favorites.stream()
                 .map(Favorite::getRestaurantId)
                 .collect(Collectors.toList());
-
         List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
 
-        // 统计菜系
-        Map<String, Integer> cuisineCount = new LinkedHashMap<>();
+        // 固定雷达图指标（便于不同时间范围对比）
+        List<String> fixedIndicators = Arrays.asList("川菜", "粤菜", "日料", "火锅", "烘焙", "小吃", "西餐");
+        Map<String, Integer> indicatorCount = new LinkedHashMap<>();
+        for (String ind : fixedIndicators) {
+            indicatorCount.put(ind, 0);
+        }
+
         for (Restaurant r : restaurants) {
             String cuisine = r.getCuisine();
-            if (cuisine == null || cuisine.trim().isEmpty()) {
-                continue;
+            if (cuisine == null || cuisine.trim().isEmpty()) continue;
+            if (indicatorCount.containsKey(cuisine)) {
+                indicatorCount.put(cuisine, indicatorCount.get(cuisine) + 1);
             }
-            cuisineCount.put(cuisine, cuisineCount.getOrDefault(cuisine, 0) + 1);
+            // 忽略其他菜系，保持指标固定
         }
 
-        if (cuisineCount.isEmpty()) {
-            Map<String, Object> defaultResult = new HashMap<>();
-            defaultResult.put("indicators", Arrays.asList("川菜", "粤菜", "日料", "火锅", "烘焙", "小吃", "西餐"));
-            defaultResult.put("values", Arrays.asList(10, 10, 10, 10, 10, 10, 10));
-            return defaultResult;
-        }
-
-        // 获取所有不同的菜系作为指标
-        List<String> indicators = new ArrayList<>(cuisineCount.keySet());
+        int max = indicatorCount.values().stream().max(Integer::compare).orElse(1);
         List<Integer> values = new ArrayList<>();
-
-        // 归一化到 0-100
-        int max = cuisineCount.values().stream().mapToInt(Integer::intValue).max().orElse(1);
-        for (String cuisine : indicators) {
-            int val = cuisineCount.get(cuisine);
-            // 至少给10分，最大值100
-            values.add(max == 1 ? 50 : Math.max(10, val * 100 / max));
+        for (String ind : fixedIndicators) {
+            int count = indicatorCount.get(ind);
+            int normalized = (max == 0) ? 10 : Math.max(10, count * 100 / max);
+            values.add(normalized);
         }
 
         Map<String, Object> result = new HashMap<>();
-        result.put("indicators", indicators);
+        result.put("indicators", fixedIndicators);
         result.put("values", values);
         return result;
     }
 
+    private Map<String, Object> getDefaultRadarData() {
+        Map<String, Object> defaultResult = new HashMap<>();
+        defaultResult.put("indicators", Arrays.asList("川菜", "粤菜", "日料", "火锅", "烘焙", "小吃", "西餐"));
+        defaultResult.put("values", Arrays.asList(10, 10, 10, 10, 10, 10, 10));
+        return defaultResult;
+    }
+
+    // ========== 3. 消费频次趋势（折线图） ==========
     @Override
     public Map<String, Object> getConsumeTrend(Long userId) {
-        // 获取用户30天内的评论记录（作为消费记录）
         LocalDateTime thirtyDaysAgo = LocalDateTime.now().minus(30, ChronoUnit.DAYS);
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Review::getUserId, userId)
@@ -214,22 +188,17 @@ public class UserStatsServiceImpl implements UserStatsService {
                 .orderByAsc(Review::getCreateTime);
         List<Review> reviews = reviewMapper.selectList(wrapper);
 
-        // 按天分组
         Map<String, Integer> dayCount = new LinkedHashMap<>();
-        // 先初始化30天
         for (int i = 29; i >= 0; i--) {
             LocalDateTime date = LocalDateTime.now().minus(i, ChronoUnit.DAYS);
             String key = date.getMonthValue() + "/" + date.getDayOfMonth();
             dayCount.put(key, 0);
         }
-
-        // 填充数据
         for (Review r : reviews) {
             String key = r.getCreateTime().getMonthValue() + "/" + r.getCreateTime().getDayOfMonth();
             dayCount.put(key, dayCount.getOrDefault(key, 0) + 1);
         }
 
-        // 准备返回数据
         List<String> dates = new ArrayList<>(dayCount.keySet());
         List<Integer> values = new ArrayList<>(dayCount.values());
         int maxVal = values.stream().mapToInt(Integer::intValue).max().orElse(0);
@@ -241,21 +210,18 @@ public class UserStatsServiceImpl implements UserStatsService {
         result.put("peakDate", maxVal > 0 ? dates.get(maxIdx) : null);
         result.put("peakLabel", maxVal >= 3 ? "聚餐" : (maxVal > 0 ? "一人食" : ""));
         result.put("lowTip", values.stream().filter(v -> v <= 1).count() > 5 ? "好久没吃火锅啦，要不要来一顿？" : "");
-
         return result;
     }
 
+    // ========== 4. 开销分布（环形图） ==========
     @Override
     public List<Map<String, Object>> getExpenseDistribution(Long userId) {
-        // 获取用户的评论记录，估算消费分布
+        // 获取评论和收藏，估算开销
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Review::getUserId, userId);
         List<Review> reviews = reviewMapper.selectList(wrapper);
 
-        // 获取用户收藏的餐厅价格信息
-        LambdaQueryWrapper<Favorite> favWrapper = new LambdaQueryWrapper<>();
-        favWrapper.eq(Favorite::getUserId, userId);
-        List<Favorite> favorites = favoriteMapper.selectList(favWrapper);
+        List<Favorite> favorites = getFavoritesByUser(userId);
         List<Long> restaurantIds = favorites.stream()
                 .map(Favorite::getRestaurantId)
                 .collect(Collectors.toList());
@@ -270,29 +236,24 @@ public class UserStatsServiceImpl implements UserStatsService {
             }
         }
 
-        // 分类统计
         String[] categories = {"正餐", "奶茶甜品", "夜宵", "小吃", "外卖", "堂食"};
         int[] defaultValues = {1200, 350, 200, 150, 400, 300};
         Map<String, Integer> categoryCount = new LinkedHashMap<>();
 
-        // 根据评论的餐厅价格估算消费类型
         int totalReviews = reviews.size();
         for (Review r : reviews) {
             BigDecimal price = priceMap.getOrDefault(r.getRestaurantId(), new BigDecimal(50));
             double p = price.doubleValue();
-            // 根据价格分配消费类型
             String category;
             if (p > 150) category = "正餐";
             else if (p > 80) category = "正餐";
             else if (p > 50) category = "小吃";
             else if (r.getRating() >= 4) category = "奶茶甜品";
             else category = "夜宵";
-            // 随机分配外卖/堂食（模拟）
             if (Math.random() < 0.4) category = "外卖";
             categoryCount.put(category, categoryCount.getOrDefault(category, 0) + 1);
         }
 
-        // 如果没有评论，使用默认值
         List<Map<String, Object>> result = new ArrayList<>();
         if (totalReviews == 0) {
             for (int i = 0; i < categories.length; i++) {
@@ -304,25 +265,22 @@ public class UserStatsServiceImpl implements UserStatsService {
             return result;
         }
 
-        // 基于评论数量调整默认值
         for (int i = 0; i < categories.length; i++) {
             Map<String, Object> item = new HashMap<>();
             item.put("name", categories[i]);
             int count = categoryCount.getOrDefault(categories[i], 0);
-            // 根据评论数量调整金额
             int value = defaultValues[i] + count * 50;
-            // 至少给一个基础值
             value = Math.max(value, 50);
             item.put("value", value);
             result.add(item);
         }
-
         return result;
     }
 
+    // ========== 5. 汇总数据 ==========
     @Override
     public Map<String, Object> getSummary(Long userId) {
-        // 获取用户最近的评论（用于判断新尝试）
+        // 最近3条评论，提取新尝试菜系
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Review::getUserId, userId)
                 .orderByDesc(Review::getCreateTime)
@@ -340,11 +298,9 @@ public class UserStatsServiceImpl implements UserStatsService {
             }
         }
 
-        // 统计收藏和评论总数
         long favoritesCount = favoriteMapper.selectCount(new LambdaQueryWrapper<Favorite>().eq(Favorite::getUserId, userId));
         long reviewsCount = reviewMapper.selectCount(new LambdaQueryWrapper<Review>().eq(Review::getUserId, userId));
 
-        // 计算总支出和最爱消费
         int totalExpense = 0;
         String topCategory = "正餐";
         List<Map<String, Object>> expenseList = getExpenseDistribution(userId);
@@ -366,7 +322,13 @@ public class UserStatsServiceImpl implements UserStatsService {
         result.put("topCategory", topCategory);
         result.put("favoritesCount", favoritesCount);
         result.put("reviewsCount", reviewsCount);
-
         return result;
+    }
+
+    // ========== 辅助方法 ==========
+    private List<Favorite> getFavoritesByUser(Long userId) {
+        LambdaQueryWrapper<Favorite> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Favorite::getUserId, userId);
+        return favoriteMapper.selectList(wrapper);
     }
 }
