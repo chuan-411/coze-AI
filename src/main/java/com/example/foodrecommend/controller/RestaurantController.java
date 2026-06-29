@@ -43,11 +43,11 @@ public class RestaurantController {
         if (StringUtils.hasText(city)) wrapper.eq("city", city);
         if (StringUtils.hasText(cuisine)) wrapper.eq("category", cuisine);
         if (StringUtils.hasText(keyword)) {
-            wrapper.like("name", keyword)
+            wrapper.and(w -> w.like("name", keyword)
                     .or()
                     .like("address", keyword)
                     .or()
-                    .like("description", keyword);
+                    .like("description", keyword));
         }
         wrapper.orderByDesc("rating");
         Page<Restaurant> page = new Page<>(pageNum, pageSize);

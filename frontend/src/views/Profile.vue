@@ -90,7 +90,7 @@
         <div class="chart-header">
           <h3>📊 菜系偏好雷达图</h3>
           <div class="time-switch">
-            <el-radio-group v-model="radarTimeRange" size="small" @change="updateRadarChart">
+            <el-radio-group v-model="radarTimeRange" size="small" @change="onRangeChange">
               <el-radio-button value="7">近7天</el-radio-button>
               <el-radio-button value="30">近30天</el-radio-button>
             </el-radio-group>
@@ -176,7 +176,7 @@ const tasteChartRef = ref(null)
 const radarChartRef = ref(null)
 const consumeChartRef = ref(null)
 const expenseChartRef = ref(null)
-const radarTimeRange = ref('30')
+const radarTimeRange = ref('30')  // 默认30天
 
 let tasteChart = null
 let radarChart = null
@@ -317,23 +317,38 @@ const loadTasteData = async () => {
   }
 }
 
-const loadRadarData = async () => {
+// ----- 修改：loadRadarData 增加 days 参数 -----
+const loadRadarData = async (days = 30) => {
   loadingRadar.value = true
   try {
-    const res = await axios.get('/user/stats/cuisine')
+    const res = await axios.get('/user/stats/cuisine', { params: { days } })
     if (res.data.code === 200) {
       radarData.value = res.data.data || { indicators: [], values: [] }
     }
   } catch (e) {
     console.error('加载雷达数据失败', e)
+    // fallback 模拟数据（仅用于开发调试，实际应使用真实数据）
     radarData.value = {
       indicators: ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐'],
-      values: [80, 60, 70, 90, 40, 55, 30]
+      values: days === 7 ? [85, 50, 65, 95, 30, 45, 25] : [80, 60, 70, 90, 40, 55, 30]
     }
   } finally {
     loadingRadar.value = false
-    nextTick(initRadarChart)
+    // 等待 DOM 更新后重新渲染雷达图
+    nextTick(() => {
+      if (radarChart) {
+        updateRadarChart()
+      } else {
+        initRadarChart()
+      }
+    })
   }
+}
+
+// ----- 新增：切换时间范围时调用 -----
+const onRangeChange = (val) => {
+  // val 是字符串 '7' 或 '30'
+  loadRadarData(parseInt(val))
 }
 
 const loadConsumeData = async () => {
@@ -458,7 +473,6 @@ const initTasteChart = () => {
   tasteChart.setOption(option)
 
   tasteChart.on('click', (params) => {
-    // 跳转到搜索页面，传递口味参数
     router.push(`/search?flavor=${encodeURIComponent(params.name)}`)
   })
 }
@@ -477,15 +491,12 @@ const initRadarChart = () => {
   updateRadarChart()
 }
 
+// ----- 修改：移除随机缩放逻辑，直接使用 radarData.values -----
 const updateRadarChart = () => {
   if (!radarChart) return
 
   const indicators = radarData.value.indicators || ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐']
-  let values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30]
-
-  if (radarTimeRange.value === '7') {
-    values = values.map(v => Math.round(v * (0.7 + Math.random() * 0.3)))
-  }
+  const values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30]
 
   const option = {
     tooltip: { trigger: 'item' },
@@ -687,17 +698,17 @@ const initAllCharts = () => {
   }, 300)
 }
 
-watch(radarTimeRange, () => {
-  updateRadarChart()
-})
+// ----- 删除原有的 watch(radarTimeRange) 和随机处理，改用 onRangeChange -----
+// 不再需要 watch，因为 onRangeChange 会主动加载数据
 
 onMounted(async () => {
   await loadProfile()
   loadFavorites()
 
+  // 先加载所有数据（默认30天）
   await Promise.all([
     loadTasteData(),
-    loadRadarData(),
+    loadRadarData(30),    // 显式传入30
     loadConsumeData(),
     loadExpenseData(),
     loadSummary()
