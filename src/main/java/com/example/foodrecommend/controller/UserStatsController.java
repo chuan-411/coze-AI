@@ -5,6 +5,7 @@ import com.example.foodrecommend.service.UserStatsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,48 +22,44 @@ public class UserStatsController {
     @Autowired
     private UserStatsService userStatsService;
 
-    // 口味偏好数据（环形图）
     @GetMapping("/taste")
     public ApiResult<List<Map<String, Object>>> getTastePreferences(HttpServletRequest request) {
         Long userId = getUserId(request);
         return ApiResult.success(userStatsService.getTastePreferences(userId));
     }
 
-    // 菜系偏好（雷达图）
+    // 修改：增加 days 参数
     @GetMapping("/cuisine")
-    public ApiResult<Map<String, Object>> getCuisinePreferences(HttpServletRequest request) {
+    public ApiResult<Map<String, Object>> getCuisinePreferences(
+            HttpServletRequest request,
+            @RequestParam(value = "days", defaultValue = "30") Integer days) {
         Long userId = getUserId(request);
-        return ApiResult.success(userStatsService.getCuisinePreferences(userId));
+        return ApiResult.success(userStatsService.getCuisinePreferences(userId, days));
     }
 
-    // 消费频次趋势（折线图）
     @GetMapping("/consume")
     public ApiResult<Map<String, Object>> getConsumeTrend(HttpServletRequest request) {
         Long userId = getUserId(request);
         return ApiResult.success(userStatsService.getConsumeTrend(userId));
     }
 
-    // 开销分布（环形图）
     @GetMapping("/expense")
     public ApiResult<List<Map<String, Object>>> getExpenseDistribution(HttpServletRequest request) {
         Long userId = getUserId(request);
         return ApiResult.success(userStatsService.getExpenseDistribution(userId));
     }
 
-    // 汇总数据
     @GetMapping("/summary")
     public ApiResult<Map<String, Object>> getSummary(HttpServletRequest request) {
         Long userId = getUserId(request);
         return ApiResult.success(userStatsService.getSummary(userId));
     }
 
-    // 从 Token 中获取用户 ID
     private Long getUserId(HttpServletRequest request) {
         // TODO: 从 Authorization header 解析 JWT token 获取 userId
-        // 示例：暂时返回 1 用于测试
-        return 1L;
+        return 1L; // 测试用
     }
-    // ===== 获取口味-菜系映射表 =====
+
     @GetMapping("/flavor-cuisine-map")
     public ApiResult<Map<String, List<String>>> getFlavorCuisineMap() {
         Map<String, List<String>> map = new LinkedHashMap<>();
