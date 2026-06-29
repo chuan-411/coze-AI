@@ -3,7 +3,9 @@
     <!-- ===== 搜索标题 + 搜索框 ===== -->
     <div class="search-hero">
       <h1>🔍 发现美味餐厅</h1>
-      <p class="search-sub">搜索餐厅名称、菜系、地址或关键词，结合筛选条件找到你想要的美味</p>
+      <p class="search-sub">
+        搜索餐厅名称、菜系、地址或关键词，结合筛选条件找到你想要的美味
+      </p>
       <div class="search-input-box">
         <div class="search-field">
           <span class="search-field-icon">🔎</span>
@@ -13,7 +15,11 @@
             placeholder="试试 火锅、粤菜、北京、烤鸭 …"
             @keyup.enter="loadRestaurants"
           />
-          <button class="search-btn" :class="{ loading: loading }" @click="loadRestaurants">
+          <button
+            class="search-btn"
+            :class="{ loading: loading }"
+            @click="loadRestaurants"
+          >
             <span v-if="loading" class="spinner"></span>
             <span v-else>搜索</span>
           </button>
@@ -21,7 +27,9 @@
       </div>
       <div class="result-summary" v-if="total >= 0">
         共找到 <span class="highlight">{{ total }}</span> 家餐厅
-        <template v-if="activeCities.length || activeCuisines.length || filterHealthy || priceRange">
+        <template
+          v-if="activeCities.length || activeCuisines.length || priceRange"
+        >
           · 已应用筛选
           <button class="reset-btn" @click="resetFilters">重置筛选</button>
         </template>
@@ -40,7 +48,9 @@
             class="filter-chip"
             :class="{ active: activeCities.includes(city) }"
             @click="toggleCity(city)"
-          >{{ city }}</button>
+          >
+            {{ city }}
+          </button>
         </div>
       </div>
 
@@ -54,7 +64,9 @@
             class="filter-chip"
             :class="{ active: activeCuisines.includes(cuisine) }"
             @click="toggleCuisine(cuisine)"
-          >{{ cuisine }}</button>
+          >
+            {{ cuisine }}
+          </button>
         </div>
       </div>
 
@@ -65,20 +77,22 @@
           <button
             class="filter-chip"
             :class="{ active: !priceRange }"
-            @click="priceRange = null; loadRestaurants()"
-          >全部</button>
+            @click="
+              priceRange = null;
+              loadRestaurants();
+            "
+          >
+            全部
+          </button>
           <button
             v-for="range in priceRanges"
             :key="range.label"
             class="filter-chip"
             :class="{ active: priceRange && priceRange.label === range.label }"
             @click="selectPrice(range)"
-          >{{ range.label }}</button>
-          <button
-            class="filter-chip healthy-chip"
-            :class="{ active: filterHealthy }"
-            @click="toggleHealthy"
-          >🥗 减脂低脂（¥100以下）</button>
+          >
+            {{ range.label }}
+          </button>
         </div>
       </div>
 
@@ -92,7 +106,9 @@
             class="filter-chip"
             :class="{ active: sortBy === opt.key }"
             @click="selectSort(opt.key)"
-          >{{ opt.label }}</button>
+          >
+            {{ opt.label }}
+          </button>
         </div>
       </div>
     </div>
@@ -118,13 +134,9 @@
             <span class="mini-tag city">{{ r.city }}</span>
             <span class="mini-tag cuisine">{{ r.cuisine }}</span>
           </div>
-          <div class="card-address">
-            📍 {{ r.address }}
-          </div>
+          <div class="card-address">📍 {{ r.address }}</div>
           <p class="card-desc">{{ r.description }}</p>
-          <div class="card-action">
-            查看餐厅详情 →
-          </div>
+          <div class="card-action">查看餐厅详情 →</div>
         </div>
       </div>
     </div>
@@ -154,192 +166,190 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import axios from '../utils/request'
-import { ElMessage } from 'element-plus'    
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import axios from "../utils/request";
+import { ElMessage } from "element-plus";
 
-const router = useRouter()
+const router = useRouter();
 
 // ===== 搜索状态 =====
-const keyword = ref('')
-const loading = ref(false)
-const restaurants = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(6)
+const keyword = ref("");
+const loading = ref(false);
+const restaurants = ref([]);
+const total = ref(0);
+const pageNum = ref(1);
+const pageSize = ref(6);
 
 // ===== 筛选数据 =====
-const cities = ref([])
-const cuisines = ref([])
-const activeCities = ref([])
-const activeCuisines = ref([])
-const filterHealthy = ref(false)
-const priceRange = ref(null)
+const cities = ref([]);
+const cuisines = ref([]);
+const activeCities = ref([]);
+const activeCuisines = ref([]);
+const priceRange = ref(null);
 
 const priceRanges = [
-  { label: '实惠（¥50以下）', max: 50 },
-  { label: '中等（¥50-150）', min: 50, max: 150 },
-  { label: '高档（¥150以上）', min: 150 }
-]
+  { label: "实惠（¥50以下）", max: 50 },
+  { label: "中等（¥50-150）", min: 50, max: 150 },
+  { label: "高档（¥150以上）", min: 150 },
+];
 
 // ===== 排序 =====
-const sortBy = ref('rating')
+const sortBy = ref("rating");
 const sortOptions = [
-  { key: 'rating', label: '评分最高' },
-  { key: 'price_asc', label: '价格由低到高' },
-  { key: 'price_desc', label: '价格由高到低' },
-  { key: 'newest', label: '最新上架' }
-]
+  { key: "rating", label: "评分最高" },
+  { key: "price_asc", label: "价格由低到高" },
+  { key: "price_desc", label: "价格由高到低" },
+  { key: "newest", label: "最新上架" },
+];
 
 // ===== 图片渲染 =====
 const getImage = (item) => {
-  if (!item) return ''
-  let url = (item.imageUrl || '').trim()
+  if (!item) return "";
+  let url = (item.imageUrl || "").trim();
   if (url) {
     // 如果有多个图片URL（逗号分隔），只取第一个
-    if (url.includes(',')) {
-      url = url.split(',')[0].trim()
+    if (url.includes(",")) {
+      url = url.split(",")[0].trim();
     }
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return url;
     }
-    if (url.startsWith('/')) {
-      return url
+    if (url.startsWith("/")) {
+      return url;
     }
   }
-  return `https://picsum.photos/seed/${item.id || 'food'}/400/280`
-}
+  return `https://picsum.photos/seed/${item.id || "food"}/400/280`;
+};
 
 // ===== 路由跳转 =====
-const goDetail = (id) => router.push(`/restaurant/${id}`)
+const goDetail = (id) => router.push(`/restaurant/${id}`);
 
 // ===== 加载城市/菜系 =====
 const loadFilters = async () => {
   try {
     const [cityRes, cuisineRes] = await Promise.all([
-      axios.get('/restaurants/cities'),
-      axios.get('/restaurants/cuisines')
-    ])
-    cities.value = cityRes.data.data || []
-    cuisines.value = cuisineRes.data.data || []
+      axios.get("/restaurants/cities"),
+      axios.get("/restaurants/cuisines"),
+    ]);
+    cities.value = cityRes.data.data || [];
+    cuisines.value = cuisineRes.data.data || [];
   } catch (e) {
-    console.error('加载筛选选项失败', e)
+    console.error("加载筛选选项失败", e);
   }
-}
+};
 
 // ===== 筛选交互 =====
 const toggleCity = (city) => {
-  const idx = activeCities.value.indexOf(city)
-  if (idx >= 0) activeCities.value.splice(idx, 1)
-  else activeCities.value.push(city)
-  pageNum.value = 1
-  loadRestaurants()
-}
+  const idx = activeCities.value.indexOf(city);
+  if (idx >= 0) activeCities.value.splice(idx, 1);
+  else activeCities.value.push(city);
+  pageNum.value = 1;
+  loadRestaurants();
+};
 
 const toggleCuisine = (cuisine) => {
-  const idx = activeCuisines.value.indexOf(cuisine)
-  if (idx >= 0) activeCuisines.value.splice(idx, 1)
-  else activeCuisines.value.push(cuisine)
-  pageNum.value = 1
-  loadRestaurants()
-}
+  const idx = activeCuisines.value.indexOf(cuisine);
+  if (idx >= 0) activeCuisines.value.splice(idx, 1);
+  else activeCuisines.value.push(cuisine);
+  pageNum.value = 1;
+  loadRestaurants();
+};
 
 const selectPrice = (range) => {
-  priceRange.value = range
-  pageNum.value = 1
-  loadRestaurants()
-}
-
-const toggleHealthy = () => {
-  filterHealthy.value = !filterHealthy.value
-  pageNum.value = 1
-  loadRestaurants()
-}
+  priceRange.value = range;
+  pageNum.value = 1;
+  loadRestaurants();
+};
 
 const selectSort = (key) => {
-  sortBy.value = key
-  loadRestaurants()
-}
+  sortBy.value = key;
+  loadRestaurants();
+};
 
 const resetFilters = () => {
-  keyword.value = ''
-  activeCities.value = []
-  activeCuisines.value = []
-  filterHealthy.value = false
-  priceRange.value = null
-  sortBy.value = 'rating'
-  pageNum.value = 1
-  loadRestaurants()
-}
+  keyword.value = "";
+  activeCities.value = [];
+  activeCuisines.value = [];
+  priceRange.value = null;
+  sortBy.value = "rating";
+  pageNum.value = 1;
+  loadRestaurants();
+};
 
 // ===== 加载餐厅列表（本地排序 + 价格筛选） =====
 const loadRestaurants = async () => {
-  loading.value = true
+  loading.value = true;
   try {
     const params = {
       pageNum: 1,
       pageSize: 100,
       keyword: keyword.value.trim() || undefined,
       city: activeCities.value.length === 1 ? activeCities.value[0] : undefined,
-      cuisine: activeCuisines.value.length === 1 ? activeCuisines.value[0] : undefined,
-      filterHealthy: filterHealthy.value || undefined
-    }
-    const res = await axios.get('/restaurants/page', { params })
+      cuisine:
+        activeCuisines.value.length === 1 ? activeCuisines.value[0] : undefined,
+    };
+    const res = await axios.get("/restaurants/page", { params });
     if (res.data.code === 200) {
-      let list = res.data.data.records || []
+      let list = res.data.data.records || [];
 
       // 多城市多选过滤
       if (activeCities.value.length > 1) {
-        list = list.filter(r => activeCities.value.includes(r.city))
+        list = list.filter((r) => activeCities.value.includes(r.city));
       }
       // 多菜系多选过滤
       if (activeCuisines.value.length > 1) {
-        list = list.filter(r => activeCuisines.value.includes(r.cuisine))
+        list = list.filter((r) => activeCuisines.value.includes(r.cuisine));
       }
       // 价格区间过滤
       if (priceRange.value) {
-        list = list.filter(r => {
-          const price = Number(r.avgPrice) || 0
-          if (priceRange.value.min && price < priceRange.value.min) return false
-          if (priceRange.value.max && price >= priceRange.value.max) return false
-          return true
-        })
+        list = list.filter((r) => {
+          const price = Number(r.avgPrice) || 0;
+          if (priceRange.value.min && price < priceRange.value.min)
+            return false;
+          if (priceRange.value.max && price >= priceRange.value.max)
+            return false;
+          return true;
+        });
       }
 
       // 排序
-      if (sortBy.value === 'rating') {
-        list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
-      } else if (sortBy.value === 'price_asc') {
-        list.sort((a, b) => (Number(a.avgPrice) || 0) - (Number(b.avgPrice) || 0))
-      } else if (sortBy.value === 'price_desc') {
-        list.sort((a, b) => (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0))
-      } else if (sortBy.value === 'newest') {
-        list.sort((a, b) => (b.id || 0) - (a.id || 0))
+      if (sortBy.value === "rating") {
+        list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+      } else if (sortBy.value === "price_asc") {
+        list.sort(
+          (a, b) => (Number(a.avgPrice) || 0) - (Number(b.avgPrice) || 0),
+        );
+      } else if (sortBy.value === "price_desc") {
+        list.sort(
+          (a, b) => (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0),
+        );
+      } else if (sortBy.value === "newest") {
+        list.sort((a, b) => (b.id || 0) - (a.id || 0));
       }
 
-      total.value = list.length
-      const start = (pageNum.value - 1) * pageSize.value
-      restaurants.value = list.slice(start, start + pageSize.value)
+      total.value = list.length;
+      const start = (pageNum.value - 1) * pageSize.value;
+      restaurants.value = list.slice(start, start + pageSize.value);
     }
   } catch (e) {
-    console.error('加载餐厅失败', e)
-    ElMessage.error('加载失败，请重试')
+    console.error("加载餐厅失败", e);
+    ElMessage.error("加载失败，请重试");
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 const handlePageChange = (page) => {
-  pageNum.value = page
-  loadRestaurants()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
+  pageNum.value = page;
+  loadRestaurants();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
 
 onMounted(() => {
-  loadFilters()
-  loadRestaurants()
-})
+  loadFilters();
+  loadRestaurants();
+});
 </script>
 
 <style scoped>
@@ -380,7 +390,7 @@ onMounted(() => {
   padding: 6px 6px 6px 22px;
   box-shadow:
     0 4px 14px rgba(230, 126, 34, 0.2),
-    inset 0 0 0 2px rgba(255,255,255,0.6);
+    inset 0 0 0 2px rgba(255, 255, 255, 0.6);
   transition: 0.2s;
 }
 .search-field:focus-within {
@@ -442,19 +452,21 @@ onMounted(() => {
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255,255,255,0.45);
+  border: 2px solid rgba(255, 255, 255, 0.45);
   border-top-color: #fff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .result-summary {
   margin-top: 16px;
   font-size: 14px;
-  color: rgba(255,255,255,0.95);
+  color: rgba(255, 255, 255, 0.95);
 }
 .result-summary .highlight {
   font-size: 20px;
@@ -463,9 +475,9 @@ onMounted(() => {
   color: #fff;
 }
 .reset-btn {
-  background: rgba(255,255,255,0.22);
+  background: rgba(255, 255, 255, 0.22);
   color: #fff;
-  border: 1px solid rgba(255,255,255,0.45);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 16px;
   padding: 2px 14px;
   font-size: 12px;
@@ -529,20 +541,6 @@ onMounted(() => {
   color: white;
   border-color: #e67e22;
 }
-.healthy-chip {
-  border-color: #d5e8d4;
-  color: #27ae60;
-}
-.healthy-chip:hover {
-  border-color: #27ae60;
-  color: #27ae60;
-}
-.healthy-chip.active {
-  background: #27ae60;
-  color: white;
-  border-color: #27ae60;
-}
-
 /* ===== 餐厅卡片列表 ===== */
 .restaurant-list {
   display: grid;
@@ -671,7 +669,8 @@ onMounted(() => {
 }
 
 /* ===== 空 / 加载状态 ===== */
-.empty-state, .loading-state {
+.empty-state,
+.loading-state {
   background: white;
   border-radius: 14px;
   padding: 40px;
