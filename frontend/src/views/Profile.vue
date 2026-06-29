@@ -208,6 +208,14 @@ const loadProfile = async () => {
       user.value = res.data.data
       form.preferCity = user.value.preferCity || ''
       form.preferCuisine = user.value.preferCuisine || ''
+      
+      const userStr = localStorage.getItem('user')
+      if (userStr) {
+        const existingUser = JSON.parse(userStr)
+        existingUser.preferCity = user.value.preferCity
+        existingUser.preferCuisine = user.value.preferCuisine
+        localStorage.setItem('user', JSON.stringify(existingUser))
+      }
     }
   } catch {
     ElMessage.error('加载用户信息失败')
@@ -217,9 +225,21 @@ const loadProfile = async () => {
 // ===== 保存偏好 =====
 const saveProfile = async () => {
   try {
-    await axios.put('/user/profile', form)
-    ElMessage.success('保存成功')
-    loadProfile()
+    const res = await axios.put('/user/profile', form)
+    if (res.data.code === 200) {
+      ElMessage.success('保存成功')
+      loadProfile()
+      
+      const userStr = localStorage.getItem('user')
+      if (userStr) {
+        const existingUser = JSON.parse(userStr)
+        existingUser.preferCity = form.preferCity
+        existingUser.preferCuisine = form.preferCuisine
+        localStorage.setItem('user', JSON.stringify(existingUser))
+      }
+    } else {
+      ElMessage.error(res.data.message || '保存失败')
+    }
   } catch {
     ElMessage.error('保存失败')
   }

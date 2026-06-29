@@ -136,6 +136,64 @@
           </div>
         </div>
       </div>
+
+      <!-- ===== 反馈区域 ===== -->
+      <div class="feedback-section">
+        <h3>📮 向商家反馈 <span class="feedback-count-badge">{{ feedbacks.length }}</span></h3>
+
+        <!-- 提交反馈 -->
+        <el-card class="feedback-form-card" shadow="never">
+          <div class="feedback-rating">
+            <span class="label">评分：</span>
+            <el-rate v-model="feedbackRating" :colors="['#f39c12', '#f39c12', '#f39c12']" />
+            <span class="rating-hint" v-if="feedbackRating">{{ feedbackRating }} 星</span>
+          </div>
+          <el-input
+            v-model="feedbackContent"
+            type="textarea"
+            :rows="3"
+            placeholder="有任何意见或建议，请告诉我们..."
+            maxlength="500"
+            show-word-limit
+          />
+          <el-input
+            v-model="feedbackUserName"
+            placeholder="您的昵称（选填）"
+            class="feedback-name-input"
+          />
+          <el-button
+            class="submit-feedback-btn"
+            type="primary"
+            @click="submitFeedback"
+            :loading="feedbackSubmitting"
+            :disabled="!feedbackContent.trim()"
+          >
+            {{ feedbackSubmitting ? '提交中...' : '提交反馈' }}
+          </el-button>
+        </el-card>
+
+        <!-- 反馈列表 -->
+        <div class="feedbacks-list">
+          <div v-if="feedbacks.length === 0" class="empty">
+            <el-empty description="暂无反馈，快来提交第一条吧！" />
+          </div>
+          <div v-for="item in feedbacks" :key="item.id" class="feedback-item">
+            <div class="feedback-header">
+              <div class="feedback-user-info">
+                <span class="feedback-user">{{ item.userName || '匿名用户' }}</span>
+                <el-rate v-if="item.rating" :model-value="item.rating" disabled :colors="['#f39c12', '#f39c12', '#f39c12']" />
+              </div>
+              <span class="feedback-time">{{ formatTime(item.createTime) }}</span>
+            </div>
+            <p class="feedback-content">{{ item.content }}</p>
+            <div v-if="item.reply" class="feedback-reply">
+              <span class="reply-label">商家回复：</span>
+              <span class="reply-content">{{ item.reply }}</span>
+              <span class="reply-time">{{ formatTime(item.replyTime) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ===== 加载状态 ===== -->
@@ -167,6 +225,12 @@ const isFavorited = ref(false)
 const newRating = ref(0)
 const newComment = ref('')
 const submitting = ref(false)
+
+const feedbacks = ref([])
+const feedbackRating = ref(0)
+const feedbackContent = ref('')
+const feedbackUserName = ref('')
+const feedbackSubmitting = ref(false)
 
 // ===== 餐厅图片（从 image_url 解析多张图片） =====
 const restaurantImages = computed(() => {
@@ -224,6 +288,7 @@ const loadRestaurant = async () => {
     if (res.data.code === 200) {
       restaurant.value = res.data.data
       loadReviews()
+      loadFeedbacks()
       checkFavorite()
     }
   } catch (error) {
@@ -240,6 +305,18 @@ const loadReviews = async () => {
     }
   } catch (error) {
     console.error('加载评论失败', error)
+  }
+}
+
+// ===== 加载反馈 =====
+const loadFeedbacks = async () => {
+  try {
+    const res = await axios.get(`/feedback/restaurant/${restaurantId.value}`)
+    if (res.data.code === 200) {
+      feedbacks.value = res.data.data || []
+    }
+  } catch (error) {
+    console.error('加载反馈失败', error)
   }
 }
 
@@ -299,6 +376,38 @@ const submitReview = async () => {
     ElMessage.error('评论失败，请重试')
   } finally {
     submitting.value = false
+  }
+}
+
+// ===== 提交反馈 =====
+const submitFeedback = async () => {
+  if (!feedbackContent.value.trim()) {
+    ElMessage.warning('请输入反馈内容')
+    return
+  }
+  feedbackSubmitting.value = true
+  try {
+    const res = await axios.post('/feedback/submit', null, {
+      params: {
+        restaurantId: restaurantId.value,
+        content: feedbackContent.value.trim(),
+        rating: feedbackRating.value,
+        userName: feedbackUserName.value
+      }
+    })
+    if (res.data.code === 200) {
+      ElMessage.success('反馈提交成功，商家会尽快回复您')
+      feedbackRating.value = 0
+      feedbackContent.value = ''
+      feedbackUserName.value = ''
+      loadFeedbacks()
+    } else {
+      ElMessage.error(res.data.message || '提交失败')
+    }
+  } catch (error) {
+    ElMessage.error('提交失败，请重试')
+  } finally {
+    feedbackSubmitting.value = false
   }
 }
 
@@ -531,6 +640,115 @@ onMounted(() => {
   margin: 6px 0 0 0;
   color: #555;
   line-height: 1.6;
+}
+
+/* ===== 反馈区域 ===== */
+.feedback-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0ebe6;
+}
+.feedback-section h3 {
+  margin: 0 0 16px 0;
+  color: #2c3e50;
+}
+.feedback-count-badge {
+  background: #3498db;
+  color: white;
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  margin-left: 8px;
+}
+
+.feedback-form-card {
+  background: #f0f7ff;
+  border: none;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  padding: 4px 0;
+}
+.feedback-rating {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.feedback-rating .label {
+  font-size: 14px;
+  color: #555;
+}
+.feedback-name-input {
+  margin-top: 12px;
+}
+.submit-feedback-btn {
+  margin-top: 12px;
+  background: #3498db;
+  border-color: #3498db;
+  width: 100%;
+}
+.submit-feedback-btn:hover {
+  background: #2980b9;
+  border-color: #2980b9;
+}
+
+/* ===== 反馈列表 ===== */
+.feedbacks-list {
+  max-height: 500px;
+  overflow-y: auto;
+}
+.feedback-item {
+  padding: 14px 0;
+  border-bottom: 1px solid #f5f0eb;
+}
+.feedback-item:last-child {
+  border-bottom: none;
+}
+.feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.feedback-user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feedback-user {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+.feedback-time {
+  font-size: 13px;
+  color: #aaa;
+}
+.feedback-content {
+  margin: 6px 0 0 0;
+  color: #555;
+  line-height: 1.6;
+}
+.feedback-reply {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #f0f7ff;
+  border-radius: 8px;
+  border-left: 3px solid #3498db;
+}
+.reply-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3498db;
+}
+.reply-content {
+  font-size: 14px;
+  color: #555;
+  margin-left: 6px;
+}
+.reply-time {
+  font-size: 12px;
+  color: #aaa;
+  margin-left: 8px;
 }
 
 /* ===== 加载状态 ===== */

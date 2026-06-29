@@ -355,17 +355,8 @@ const handleWordClick = async (keyword) => {
   recommendModal.value = true
   recommendData.value = null
   try {
-    const res = await axios.post('/api/ai/recommend-by-keyword?keyword=' + encodeURIComponent(keyword))
+    const res = await axios.post('/api/ai/recommend-by-keyword', { keyword })
     const data = res.data.data
-    if (data) {
-      if (data.dishName) data.dishName = decodeURIComponent(data.dishName)
-      if (data.reason) data.reason = decodeURIComponent(data.reason)
-      if (data.restaurant) {
-        if (data.restaurant.name) data.restaurant.name = decodeURIComponent(data.restaurant.name)
-        if (data.restaurant.cuisine) data.restaurant.cuisine = decodeURIComponent(data.restaurant.cuisine)
-        if (data.restaurant.city) data.restaurant.city = decodeURIComponent(data.restaurant.city)
-      }
-    }
     recommendData.value = data
   } catch (e) {
     console.error('AI 推荐失败:', e)

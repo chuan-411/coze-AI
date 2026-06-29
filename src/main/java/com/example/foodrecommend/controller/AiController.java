@@ -218,7 +218,11 @@ public class AiController {
 
     // ===== AI 对话（词云点击后调用） =====
     @PostMapping("/recommend-by-keyword")
-    public ApiResult<Map<String, Object>> recommendByKeyword(@RequestParam String keyword) {
+    public ApiResult<Map<String, Object>> recommendByKeyword(@RequestBody Map<String, String> request) {
+        String keyword = request.get("keyword");
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return ApiResult.error("关键词不能为空");
+        }
         System.out.println("===== 收到关键词: [" + keyword + "] =====");
         
         List<Restaurant> all = restaurantMapper.selectList(null);
