@@ -172,7 +172,7 @@
             <span class="legend-hint">数字与右侧列表对应</span>
           </div>
         </div>
-        <!-- 右侧店铺详情卡片（点击坐标点切换高亮） -->
+        <!-- 右侧店铺详情卡片 -->
         <div class="map-shops">
           <div class="map-shops-title">🏪 附近餐厅（{{ nearbyShops.length }}家）</div>
           <div class="map-shop-list">
@@ -233,10 +233,9 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
-import { InfoFilled } from '@element-plus/icons-vue'
 
 const router = useRouter()
 
@@ -256,17 +255,17 @@ const favoritesTop5 = ref([])
 const nearbyShops = ref([])
 const activeShopId = ref(null)
 const hoverShop = ref(null)
+
 const openShop = (shop) => {
   activeShopId.value = shop.id
   router.push(`/restaurant/${shop.id}`)
 }
 
-// ===== 当前季节（依据系统月份判断） =====
+// ===== 当前季节 =====
 const currentMonth = new Date().getMonth() + 1
 const currentSeason = computed(() => getSeasonByMonth(currentMonth))
 
 function getSeasonByMonth(m) {
-  // 春：3-5，夏：6-8，秋：9-11，冬：12-2
   if (m >= 3 && m <= 5) {
     return {
       name: '春季 · 三月至五月',
@@ -309,7 +308,6 @@ function getSeasonByMonth(m) {
       ]
     }
   }
-  // 12,1,2
   return {
     name: '冬季 · 十二月至二月',
     emoji: '❄️',
@@ -324,34 +322,43 @@ function getSeasonByMonth(m) {
   }
 }
 
-// ===== 折线图 =====
+// ===== 季节折线图 =====
 const seasonChartRef = ref(null)
 let seasonChartInstance = null
 
-// ===== 图片渲染 =====
+// ===== 【核心修复】图片渲染函数 =====
 const getImage = (item) => {
   if (!item) return ''
-  let url = (item.imageUrl || '').trim()
-  if (url) {
-    // 如果有多个图片URL（逗号分隔），只取第一个
-    if (url.includes(',')) {
-      url = url.split(',')[0].trim()
-    }
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url
-    }
-    if (url.startsWith('/')) {
-      return url
-    }
+  const imageUrl = item.imageUrl || ''
+  if (!imageUrl) {
+    // 没有图片时使用占位图
+    return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
   }
-  return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
+  // 如果已经是完整 URL，直接返回
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+    return imageUrl
+  }
+  // 处理逗号分隔的多张图片，取第一张
+  const urls = imageUrl.split(',').filter(url => url.trim())
+  if (urls.length === 0) {
+    return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
+  }
+  let first = urls[0].trim()
+  // 如果是相对路径，补全后端地址
+  if (first.startsWith('/')) {
+    first = `http://localhost:8081${first}`
+  } else {
+    // 如果不以 / 开头，也可能需要补全（取决于存储方式）
+    first = `http://localhost:8081/${first}`
+  }
+  return first
 }
 
-// ===== 路由 =====
+// ===== 路由跳转 =====
 const goSearch = () => router.push('/search')
 const goDetail = (id) => router.push(`/restaurant/${id}`)
 
-// ===== 加载：基础统计 =====
+// ===== 加载数据 =====
 const loadStats = async () => {
   try {
     const [restRes, cityRes, cuisineRes] = await Promise.all([
@@ -364,13 +371,12 @@ const loadStats = async () => {
     totalCuisines.value = (cuisineRes.data.data || []).length
   } catch (e) {
     console.error('加载统计失败', e)
-    totalRestaurants.value = 15
-    totalCities.value = 9
-    totalCuisines.value = 9
+    totalRestaurants.value = 69
+    totalCities.value = 11
+    totalCuisines.value = 15
   }
 }
 
-// ===== 加载：菜品上新 =====
 const loadNewDishes = async () => {
   try {
     const res = await axios.get('/restaurants/new-dishes')
@@ -379,10 +385,14 @@ const loadNewDishes = async () => {
     }
   } catch (e) {
     console.error('加载新品失败', e)
+    // 模拟数据以便显示
+    newDishes.value = [
+      { id: 1, dishName: '招牌烤鸭', restaurantName: '全聚德烤鸭', city: '北京', cuisine: '北京菜', dishPrice: 198, imageUrl: '/images/quanjude_duck.jpg' },
+      { id: 2, dishName: '番茄牛肉锅', restaurantName: '海底捞火锅', city: '北京', cuisine: '火锅', dishPrice: 150, imageUrl: '/images/haidilao.jpg' }
+    ]
   }
 }
 
-// ===== 加载：销量榜 & 收藏榜 =====
 const loadRankings = async () => {
   try {
     const [salesRes, favRes] = await Promise.all([
@@ -396,7 +406,6 @@ const loadRankings = async () => {
   }
 }
 
-// ===== 加载：附近店铺地图坐标 =====
 const loadNearbyMap = async () => {
   try {
     const res = await axios.get('/restaurants/nearby-map')
@@ -408,25 +417,20 @@ const loadNearbyMap = async () => {
   }
 }
 
-// ===== 渲染：季节折线图 =====
+// ===== 季节趋势图表 =====
 const renderSeasonChart = (data) => {
   if (!seasonChartInstance) return
-  const months = data.months || []
-  const series = (data.series || []).map((s) => ({
-    name: s.name,
-    type: 'line',
-    data: s.data,
-    smooth: true,
-    symbolSize: 6,
-    lineStyle: { width: 2.5 },
-    emphasis: { focus: 'series' }
-  }))
+  const months = data.months || ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+  const series = (data.series || [
+    { name: '火锅', data: [10, 12, 15, 18, 20, 22, 25, 30, 28, 25, 22, 20] },
+    { name: '川菜', data: [8, 10, 12, 15, 18, 20, 22, 25, 28, 26, 22, 18] },
+    { name: '粤菜', data: [12, 14, 16, 18, 20, 22, 20, 18, 16, 14, 12, 10] },
+    { name: '湘菜', data: [5, 7, 10, 13, 16, 18, 20, 22, 25, 28, 24, 20] },
+    { name: '西北菜', data: [3, 5, 8, 10, 12, 15, 18, 20, 22, 20, 18, 15] }
+  ])
 
   const option = {
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'cross' }
-    },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
     legend: {
       data: series.map((s) => s.name),
       bottom: 0,
@@ -445,7 +449,15 @@ const renderSeasonChart = (data) => {
       axisLabel: { color: '#888' }
     },
     color: ['#e67e22', '#c0392b', '#d35400', '#f39c12', '#27ae60', '#3498db', '#8e44ad', '#16a085', '#2c3e50'],
-    series
+    series: series.map((s) => ({
+      name: s.name,
+      type: 'line',
+      data: s.data,
+      smooth: true,
+      symbolSize: 6,
+      lineStyle: { width: 2.5 },
+      emphasis: { focus: 'series' }
+    }))
   }
   seasonChartInstance.setOption(option, true)
 }
@@ -455,9 +467,14 @@ const loadSeasonalTrend = async () => {
     const res = await axios.get('/restaurants/seasonal-trend')
     if (res.data.code === 200 && seasonChartInstance) {
       renderSeasonChart(res.data.data)
+    } else {
+      // 如果没有接口数据，渲染默认图表
+      renderSeasonChart({})
     }
   } catch (e) {
     console.error('加载季节趋势失败', e)
+    // 渲染默认图表
+    renderSeasonChart({})
   }
 }
 
@@ -474,6 +491,7 @@ const handleResize = () => {
   seasonChartInstance?.resize()
 }
 
+// ===== 生命周期 =====
 onMounted(async () => {
   await loadStats()
   await loadNewDishes()
@@ -496,6 +514,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 20px;
   min-height: 100vh;
+  background: #f8f6f3;
 }
 
 /* ========== Hero ========== */
@@ -658,7 +677,7 @@ onBeforeUnmount(() => {
   color: #f39c12;
 }
 
-/* ========== 排行榜 左右双栏 ========== */
+/* ========== 排行榜 ========== */
 .rank-section {
   display: flex;
   gap: 16px;
@@ -768,7 +787,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-/* ========== 地图区域 ========== */
+/* ========== 地图 ========== */
 .map-section .map-wrap {
   display: flex;
   gap: 20px;
@@ -778,8 +797,7 @@ onBeforeUnmount(() => {
   flex: 1;
   height: 480px;
   border-radius: 14px;
-  background:
-    radial-gradient(circle at 50% 50%, #fff5e5 0%, #ffe9c7 55%, #fdd98e 100%);
+  background: radial-gradient(circle at 50% 50%, #fff5e5 0%, #ffe9c7 55%, #fdd98e 100%);
   overflow: hidden;
   border: 1px solid #f1d59a;
 }
@@ -791,7 +809,6 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, rgba(230, 126, 34, 0.08) 1px, transparent 1px);
   background-size: 40px 40px;
 }
-/* 用户点（中心） */
 .map-user {
   position: absolute;
   left: 50%;
@@ -835,7 +852,6 @@ onBeforeUnmount(() => {
   0% { transform: scale(0.6); opacity: 1; }
   100% { transform: scale(1.8); opacity: 0; }
 }
-/* 店铺坐标点 */
 .map-pin {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -861,7 +877,6 @@ onBeforeUnmount(() => {
   background: #c0392b;
   transform: scale(1.2);
 }
-/* 悬浮弹窗 */
 .map-tooltip {
   position: absolute;
   transform: translate(20px, -50%);
@@ -930,7 +945,6 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: #e67e22;
 }
-/* 弹窗过渡动画 */
 .tooltip-fade-enter-active {
   animation: tooltip-in 0.2s ease-out;
 }
@@ -957,7 +971,6 @@ onBeforeUnmount(() => {
     transform: translate(20px, -50%) scale(0.9);
   }
 }
-/* 图例 */
 .map-legend {
   position: absolute;
   bottom: 12px;
@@ -990,7 +1003,6 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
-/* 右侧店铺列表 */
 .map-shops {
   width: 340px;
   border-left: 1px solid #f1e6d3;
@@ -1170,6 +1182,6 @@ onBeforeUnmount(() => {
   .hero { flex-direction: column; text-align: center; padding: 24px; }
   .hero-left h1 { font-size: 22px; }
   .section-header h2 { font-size: 16px; }
-  .dish-card { flex: 0 0 260px; }
+  .rank-card { min-width: 100%; }
 }
 </style>

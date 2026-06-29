@@ -39,8 +39,7 @@
       </el-main>
     </el-container>
 
-    <!-- 全局 AI 助手 -->
-    <AIAssistant />
+    <!-- ❌ 全局 AI 助手已删除 -->
   </div>
 </template>
 
@@ -48,7 +47,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import AIAssistant from './components/AIAssistant.vue'
+
+// ❌ 已删除 AIAssistant 导入
 
 const router = useRouter()
 const route = useRoute()
