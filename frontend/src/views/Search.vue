@@ -195,8 +195,12 @@ const sortOptions = [
 // ===== 图片渲染 =====
 const getImage = (item) => {
   if (!item) return ''
-  const url = (item.imageUrl || '').trim()
+  let url = (item.imageUrl || '').trim()
   if (url) {
+    // 如果有多个图片URL（逗号分隔），只取第一个
+    if (url.includes(',')) {
+      url = url.split(',')[0].trim()
+    }
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return url
     }

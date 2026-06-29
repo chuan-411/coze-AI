@@ -181,29 +181,14 @@ const restaurantImages = computed(() => {
       const baseUrl = urls[0]
       const imageUrls = [baseUrl]
       // 自动生成第二张和第三张图片路径
-      if (baseUrl.startsWith('/')) {
-        imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
-        imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
-      } else {
-        imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
-        imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
-      }
+      imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
+      imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
 
-      return imageUrls.map(url => {
-        if (url.startsWith('/')) {
-          return `http://localhost:8081${url}`
-        }
-        return url
-      })
+      return imageUrls
     }
     
     if (urls.length > 0) {
-      return urls.map(url => {
-        if (url.startsWith('/')) {
-          return `http://localhost:8081${url}`
-        }
-        return url
-      })
+      return urls
     }
   }
 

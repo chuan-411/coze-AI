@@ -216,7 +216,11 @@ const getImage = (item) => {
   if (!item || !item.imageUrl) {
     return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`
   }
-  const url = String(item.imageUrl)
+  let url = String(item.imageUrl).trim()
+  // 如果有多个图片URL（逗号分隔），只取第一个
+  if (url.includes(',')) {
+    url = url.split(',')[0].trim()
+  }
   if (url.startsWith('http://') || url.startsWith('https://')) {
     return url
   }
