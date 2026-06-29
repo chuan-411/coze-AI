@@ -175,9 +175,30 @@ const restaurantImages = computed(() => {
   // ✅ 如果 image_url 存在，解析多张图片（逗号分隔）
   if (restaurant.value.imageUrl) {
     const urls = restaurant.value.imageUrl.split(',').filter(url => url.trim())
+
+    // 如果只有一张图片，自动补充 _1.jpg 和 _2.jpg
+    if (urls.length === 1 && urls[0].endsWith('.jpg')) {
+      const baseUrl = urls[0]
+      const imageUrls = [baseUrl]
+      // 自动生成第二张和第三张图片路径
+      if (baseUrl.startsWith('/')) {
+        imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
+        imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
+      } else {
+        imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
+        imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
+      }
+
+      return imageUrls.map(url => {
+        if (url.startsWith('/')) {
+          return `http://localhost:8081${url}`
+        }
+        return url
+      })
+    }
+    
     if (urls.length > 0) {
       return urls.map(url => {
-        // 如果是相对路径，加上 baseURL
         if (url.startsWith('/')) {
           return `http://localhost:8081${url}`
         }
