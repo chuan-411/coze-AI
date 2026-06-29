@@ -37,21 +37,17 @@ public class RestaurantController {
             @RequestParam(defaultValue = "5") Integer pageSize,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String cuisine,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false, defaultValue = "false") Boolean filterHealthy) {
+            @RequestParam(required = false) String keyword) {
 
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
         if (StringUtils.hasText(city)) wrapper.eq("city", city);
         if (StringUtils.hasText(cuisine)) wrapper.eq("category", cuisine);
         if (StringUtils.hasText(keyword)) {
-            wrapper.like("name", keyword)
+            wrapper.and(w -> w.like("name", keyword)
                     .or()
                     .like("address", keyword)
                     .or()
-                    .like("description", keyword);
-        }
-        if (Boolean.TRUE.equals(filterHealthy)) {
-            wrapper.lt("avg_price", 100);
+                    .like("description", keyword));
         }
         wrapper.orderByDesc("rating");
         Page<Restaurant> page = new Page<>(pageNum, pageSize);
@@ -100,7 +96,7 @@ public class RestaurantController {
         return ApiResult.success(result);
     }
 
-    // --- 排行榜：销量榜 / 好评榜 / 减脂低脂榜 ---
+    // --- 排行榜：销量榜 / 好评榜 ---
     @GetMapping("/rankings")
     public ApiResult<List<Map<String, Object>>> getRankings(@RequestParam(defaultValue = "sales") String type) {
         List<Restaurant> all = restaurantMapper.selectList(null);
@@ -114,9 +110,7 @@ public class RestaurantController {
             item.put("avgPrice", r.getAvgPrice());
             item.put("imageUrl", r.getImageUrl());
 
-            // 根据类型计算不同的 score
             BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-            BigDecimal price = r.getAvgPrice() == null ? BigDecimal.ZERO : r.getAvgPrice();
 
             // 销量榜：评分*500 + 基础随机数
             if ("sales".equalsIgnoreCase(type)) {
@@ -127,16 +121,9 @@ public class RestaurantController {
             }
             // 好评榜：评分作为分值
             else if ("rating".equalsIgnoreCase(type)) {
-                double ratingScore = rating.doubleValue() * 20; // 转换为 0-100 分
+                double ratingScore = rating.doubleValue() * 20;
                 item.put("score", (int) ratingScore);
                 item.put("scoreLabel", "评分 " + rating + " 星");
-            }
-            // 减脂低脂榜：价格越低、评分越高分
-            else if ("healthy".equalsIgnoreCase(type)) {
-                double priceFactor = Math.max(0, 100 - price.doubleValue() * 0.5);
-                double healthyScore = priceFactor * 0.6 + rating.doubleValue() * 10 * 0.4;
-                item.put("score", (int) healthyScore);
-                item.put("scoreLabel", "健康指数 " + (int) healthyScore);
             } else {
                 item.put("score", rating.multiply(BigDecimal.valueOf(50)).intValue());
                 item.put("scoreLabel", "综合评分");
