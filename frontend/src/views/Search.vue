@@ -154,12 +154,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, nextTick } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import axios from '../utils/request'
-import { ElMessage } from 'element-plus'    
+import { ElMessage } from 'element-plus'
 
 const router = useRouter()
+const route = useRoute()
 
 // ===== 搜索状态 =====
 const keyword = ref('')
@@ -192,12 +193,14 @@ const sortOptions = [
   { key: 'newest', label: '最新上架' }
 ]
 
+// ===== 口味-菜系映射 =====
+const flavorCuisineMap = ref({})
+
 // ===== 图片渲染 =====
 const getImage = (item) => {
   if (!item) return ''
   let url = (item.imageUrl || '').trim()
   if (url) {
-    // 如果有多个图片URL（逗号分隔），只取第一个
     if (url.includes(',')) {
       url = url.split(',')[0].trim()
     }
@@ -225,6 +228,45 @@ const loadFilters = async () => {
     cuisines.value = cuisineRes.data.data || []
   } catch (e) {
     console.error('加载筛选选项失败', e)
+  }
+}
+
+// ===== 加载口味-菜系映射 =====
+const loadFlavorMap = async () => {
+  try {
+    const res = await axios.get('/user/stats/flavor-cuisine-map')
+    if (res.data.code === 200) {
+      flavorCuisineMap.value = res.data.data || {}
+      console.log('✅ 口味-菜系映射加载成功:', flavorCuisineMap.value)
+    } else {
+      console.warn('加载口味映射失败，使用硬编码降级')
+      // 降级方案：使用硬编码映射
+      flavorCuisineMap.value = {
+        '辣': ['川菜', '湘菜'],
+        '麻辣': ['火锅', '麻辣烫'],
+        '甜': ['浙菜', '本帮菜', '甜品'],
+        '清淡': ['粤菜'],
+        '咸鲜': ['北京菜', '鲁菜', '天津菜', '东北菜'],
+        '酸': ['东南亚菜'],
+        '西餐': ['西餐'],
+        '日料': ['日料'],
+        '西北': ['西北菜', '新疆菜']
+      }
+    }
+  } catch (e) {
+    console.error('加载口味映射失败:', e)
+    // 降级方案
+    flavorCuisineMap.value = {
+      '辣': ['川菜', '湘菜'],
+      '麻辣': ['火锅', '麻辣烫'],
+      '甜': ['浙菜', '本帮菜', '甜品'],
+      '清淡': ['粤菜'],
+      '咸鲜': ['北京菜', '鲁菜', '天津菜', '东北菜'],
+      '酸': ['东南亚菜'],
+      '西餐': ['西餐'],
+      '日料': ['日料'],
+      '西北': ['西北菜', '新疆菜']
+    }
   }
 }
 
@@ -273,31 +315,43 @@ const resetFilters = () => {
   loadRestaurants()
 }
 
-// ===== 加载餐厅列表（本地排序 + 价格筛选） =====
+// ===== 加载餐厅列表 =====
 const loadRestaurants = async () => {
   loading.value = true
   try {
+    // 构建请求参数
     const params = {
       pageNum: 1,
-      pageSize: 100,
+      pageSize: 1000,
       keyword: keyword.value.trim() || undefined,
-      city: activeCities.value.length === 1 ? activeCities.value[0] : undefined,
-      cuisine: activeCuisines.value.length === 1 ? activeCuisines.value[0] : undefined,
       filterHealthy: filterHealthy.value || undefined
     }
+
+    // 如果只选了一个城市，传给后端
+    if (activeCities.value.length === 1) {
+      params.city = activeCities.value[0]
+    }
+    // 如果只选了一个菜系，传给后端
+    if (activeCuisines.value.length === 1) {
+      params.cuisine = activeCuisines.value[0]
+    }
+
+    console.log('📤 请求参数:', params)
+    console.log('📌 激活的菜系:', activeCuisines.value)
+
     const res = await axios.get('/restaurants/page', { params })
     if (res.data.code === 200) {
       let list = res.data.data.records || []
 
-      // 多城市多选过滤
+      // 多城市多选过滤（前端处理）
       if (activeCities.value.length > 1) {
         list = list.filter(r => activeCities.value.includes(r.city))
       }
-      // 多菜系多选过滤
+      // 多菜系多选过滤（前端处理）
       if (activeCuisines.value.length > 1) {
         list = list.filter(r => activeCuisines.value.includes(r.cuisine))
       }
-      // 价格区间过滤
+      // 价格区间过滤（前端处理）
       if (priceRange.value) {
         list = list.filter(r => {
           const price = Number(r.avgPrice) || 0
@@ -321,9 +375,11 @@ const loadRestaurants = async () => {
       total.value = list.length
       const start = (pageNum.value - 1) * pageSize.value
       restaurants.value = list.slice(start, start + pageSize.value)
+
+      console.log(`✅ 找到 ${total.value} 家餐厅，当前显示 ${restaurants.value.length} 家`)
     }
   } catch (e) {
-    console.error('加载餐厅失败', e)
+    console.error('加载餐厅失败:', e)
     ElMessage.error('加载失败，请重试')
   } finally {
     loading.value = false
@@ -336,20 +392,80 @@ const handlePageChange = (page) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-onMounted(() => {
-  loadFilters()
-  loadRestaurants()
+// ===== 从 URL 解析口味参数 =====
+const parseUrlParams = () => {
+  const flavor = route.query.flavor
+  if (!flavor) {
+    console.log('ℹ️ 无口味参数')
+    return false
+  }
+
+  console.log(`🍽️ 解析口味参数: ${flavor}`)
+
+  // 1. 从映射表中查找对应的菜系
+  const matchedCuisines = flavorCuisineMap.value[flavor]
+  console.log(`📋 映射到的菜系:`, matchedCuisines)
+
+  if (matchedCuisines && matchedCuisines.length > 0) {
+    // 只选择数据库中存在的菜系
+    const availableCuisines = cuisines.value || []
+    const validCuisines = matchedCuisines.filter(c => availableCuisines.includes(c))
+
+    console.log(`✅ 数据库中存在的菜系:`, validCuisines)
+
+    if (validCuisines.length > 0) {
+      // 激活菜系筛选
+      activeCuisines.value = validCuisines
+      keyword.value = ''
+      ElMessage.info(`🍽️ 正在为您加载「${flavor}」口味推荐菜品`)
+      console.log(`✅ 已激活菜系:`, activeCuisines.value)
+
+      // 延迟执行搜索
+      setTimeout(() => {
+        loadRestaurants()
+      }, 300)
+      return true
+    }
+  }
+
+  // 2. 如果映射不存在或没有匹配的菜系，回退到关键词搜索
+  console.log(`⚠️ 口味「${flavor}」无匹配菜系，使用关键词搜索`)
+  keyword.value = flavor
+  ElMessage.info(`🔍 正在搜索与「${flavor}」相关的餐厅`)
+  setTimeout(() => {
+    loadRestaurants()
+  }, 300)
+  return true
+}
+
+// ===== 生命周期 =====
+onMounted(async () => {
+  // 1. 先加载筛选选项和映射表
+  await loadFilters()
+  await loadFlavorMap()
+
+  console.log('📌 当前菜系列表:', cuisines.value)
+  console.log('📌 口味-菜系映射:', flavorCuisineMap.value)
+
+  // 2. 检查是否有口味参数
+  const hasFlavor = route.query.flavor
+  if (hasFlavor) {
+    parseUrlParams()
+  } else {
+    // 没有口味参数，加载默认列表
+    loadRestaurants()
+  }
 })
 </script>
 
 <style scoped>
+/* 样式保持不变，与之前相同 */
 .search-page {
   padding: 20px;
   max-width: 1100px;
   margin: 0 auto;
 }
 
-/* ===== 搜索标题区 ===== */
 .search-hero {
   background: linear-gradient(135deg, #e67e22, #f39c12);
   border-radius: 20px;
@@ -368,7 +484,6 @@ onMounted(() => {
   font-size: 14px;
   opacity: 0.95;
 }
-/* ===== 自定义搜索栏 ===== */
 .search-input-box {
   margin-top: 4px;
 }
@@ -378,15 +493,11 @@ onMounted(() => {
   background: #ffffff;
   border-radius: 36px;
   padding: 6px 6px 6px 22px;
-  box-shadow:
-    0 4px 14px rgba(230, 126, 34, 0.2),
-    inset 0 0 0 2px rgba(255,255,255,0.6);
+  box-shadow: 0 4px 14px rgba(230, 126, 34, 0.2), inset 0 0 0 2px rgba(255,255,255,0.6);
   transition: 0.2s;
 }
 .search-field:focus-within {
-  box-shadow:
-    0 6px 20px rgba(230, 126, 34, 0.35),
-    inset 0 0 0 2px #fff8f0;
+  box-shadow: 0 6px 20px rgba(230, 126, 34, 0.35), inset 0 0 0 2px #fff8f0;
   transform: translateY(-1px);
 }
 .search-field-icon {
@@ -408,7 +519,6 @@ onMounted(() => {
 .search-input::placeholder {
   color: #b2a48f;
 }
-/* ===== 漂亮的渐变搜索按钮 ===== */
 .search-btn {
   background: linear-gradient(135deg, #e67e22 0%, #f39c12 100%);
   color: white;
@@ -450,7 +560,6 @@ onMounted(() => {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
-
 .result-summary {
   margin-top: 16px;
   font-size: 14px;
@@ -478,7 +587,6 @@ onMounted(() => {
   color: #e67e22;
 }
 
-/* ===== 筛选区 ===== */
 .filter-section {
   background: white;
   border-radius: 16px;
@@ -543,7 +651,6 @@ onMounted(() => {
   border-color: #27ae60;
 }
 
-/* ===== 餐厅卡片列表 ===== */
 .restaurant-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -670,7 +777,6 @@ onMounted(() => {
   text-align: right;
 }
 
-/* ===== 空 / 加载状态 ===== */
 .empty-state, .loading-state {
   background: white;
   border-radius: 14px;
@@ -678,7 +784,6 @@ onMounted(() => {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
-/* ===== 分页 ===== */
 .pagination-wrap {
   display: flex;
   justify-content: center;
@@ -686,7 +791,6 @@ onMounted(() => {
   padding: 16px;
 }
 
-/* ===== 响应式 ===== */
 @media (max-width: 768px) {
   .search-page {
     padding: 12px;
