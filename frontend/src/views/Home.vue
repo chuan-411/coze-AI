@@ -146,6 +146,7 @@
             <div
               v-if="hoverShop"
               class="map-tooltip"
+              :class="{ 'tooltip-left': hoverShop.x > 65 }"
               :style="{ left: hoverShop.x + '%', top: hoverShop.y + '%' }"
             >
               <img :src="getImage(hoverShop)" :alt="hoverShop.name" class="tooltip-img" />
@@ -255,6 +256,7 @@ const favoritesTop5 = ref([])
 const nearbyShops = ref([])
 const activeShopId = ref(null)
 const hoverShop = ref(null)
+const userCity = ref('')
 
 const openShop = (shop) => {
   activeShopId.value = shop.id
@@ -408,7 +410,27 @@ const loadRankings = async () => {
 
 const loadNearbyMap = async () => {
   try {
-    const res = await axios.get('/restaurants/nearby-map')
+    let city = ''
+    const userStr = localStorage.getItem('user')
+    if (userStr) {
+      const userInfo = JSON.parse(userStr)
+      if (userInfo.preferCity) {
+        city = userInfo.preferCity
+      }
+    }
+    if (!city) {
+      try {
+        const profileRes = await axios.get('/user/profile')
+        if (profileRes.data.code === 200 && profileRes.data.data) {
+          city = profileRes.data.data.preferCity || ''
+        }
+      } catch (e) {
+        console.log('未登录，不获取城市信息')
+      }
+    }
+    userCity.value = city
+    const params = city ? { city } : {}
+    const res = await axios.get('/restaurants/nearby-map', { params })
     if (res.data.code === 200) {
       nearbyShops.value = res.data.data || []
     }
@@ -887,6 +909,9 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   overflow: hidden;
   pointer-events: none;
+}
+.map-tooltip.tooltip-left {
+  transform: translate(-calc(100% + 20px), -50%);
 }
 .tooltip-img {
   width: 100%;
