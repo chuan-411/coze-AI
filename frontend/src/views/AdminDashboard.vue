@@ -152,6 +152,53 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <!-- 反馈管理 -->
+      <el-tab-pane label="反馈管理" name="suggestions">
+        <div class="tab-header">
+          <el-select v-model="suggestionStatusFilter" placeholder="全部状态" size="small" style="width:150px">
+            <el-option label="全部" value="" />
+            <el-option label="待处理" value="pending" />
+            <el-option label="处理中" value="processing" />
+            <el-option label="已解决" value="resolved" />
+            <el-option label="已拒绝" value="rejected" />
+          </el-select>
+        </div>
+        <el-table :data="filteredSuggestions" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="type" label="类型" width="100">
+            <template #default="{row}">
+              <el-tag :type="getSuggestionType(row.type)">{{ row.type }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="title" label="标题" min-width="150" />
+          <el-table-column prop="userName" label="用户" width="100" />
+          <el-table-column prop="userEmail" label="邮箱" width="150" />
+          <el-table-column prop="content" label="内容" min-width="200" />
+          <el-table-column label="状态" width="100">
+            <template #default="{row}">
+              <el-select v-model="row.status" size="small" @change="updateSuggestionStatus(row)" style="width:100%">
+                <el-option label="待处理" value="pending" />
+                <el-option label="处理中" value="processing" />
+                <el-option label="已解决" value="resolved" />
+                <el-option label="已拒绝" value="rejected" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reply" label="回复" min-width="150">
+            <template #default="{row}">
+              <span v-if="row.reply" class="reply-text">{{ row.reply }}</span>
+              <span v-else class="no-reply">暂无回复</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="提交时间" width="180" />
+          <el-table-column label="操作" width="120">
+            <template #default="{row}">
+              <el-button size="small" @click="openReplySuggestion(row)">回复</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <!-- 通用弹窗 -->
@@ -171,11 +218,27 @@
         <el-button type="primary" @click="submitDialog" :loading="dialogLoading">确认</el-button>
       </template>
     </el-dialog>
+
+    <!-- 回复反馈弹窗 -->
+    <el-dialog title="回复反馈" v-model="replyVisible" width="500px">
+      <el-form :model="replyForm" label-width="80px">
+        <el-form-item label="建议内容">
+          <el-input type="textarea" :model-value="currentSuggestion?.content" :rows="3" disabled />
+        </el-form-item>
+        <el-form-item label="回复内容" required>
+          <el-input type="textarea" v-model="replyForm.reply" :rows="4" placeholder="请输入回复内容" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="replyVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitReply" :loading="replyLoading">发送回复</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, reactive, computed } from 'vue'
 import axios from '@/utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -185,6 +248,8 @@ const restaurants = ref([])
 const orders = ref([])
 const reviews = ref([])
 const notices = ref([])
+const suggestions = ref([])
+const suggestionStatusFilter = ref('')
 
 const stats = reactive({ users: 0, restaurants: 0, orders: 0, reviews: 0 })
 
@@ -197,6 +262,12 @@ const dialogFields = ref({})
 const dialogFormRef = ref()
 const dialogMode = ref('create')
 const dialogApi = ref('')
+
+// ===== 回复弹窗相关 =====
+const replyVisible = ref(false)
+const replyLoading = ref(false)
+const replyForm = ref({ reply: '' })
+const currentSuggestion = ref(null)
 
 // ===== 加载数据 =====
 const loadUsers = async () => {
@@ -228,6 +299,12 @@ const loadNotices = async () => {
     const res = await axios.get('/admin/notices')
     if (res.data.code === 200) notices.value = res.data.data || []
   } catch (e) { console.error('加载公告失败', e) }
+}
+const loadSuggestions = async () => {
+  try {
+    const res = await axios.get('/suggestion/list')
+    if (res.data.code === 200) suggestions.value = res.data.data || []
+  } catch (e) { console.error('加载反馈失败', e) }
 }
 const loadStats = async () => {
   try {
@@ -389,12 +466,56 @@ const getOrderStatusType = (status) => {
   return map[status] || 'info'
 }
 
+// ===== 反馈管理相关 =====
+const filteredSuggestions = computed(() => {
+  if (!suggestionStatusFilter.value) return suggestions.value
+  return suggestions.value.filter(s => s.status === suggestionStatusFilter.value)
+})
+
+const getSuggestionType = (type) => {
+  const map = { '功能建议': 'success', 'Bug反馈': 'danger', '服务建议': 'warning', '其他': 'info' }
+  return map[type] || 'info'
+}
+
+const updateSuggestionStatus = async (row) => {
+  try {
+    await axios.put(`/suggestion/${row.id}/status`, null, { params: { status: row.status } })
+    ElMessage.success('状态已更新')
+    loadSuggestions()
+  } catch (e) { ElMessage.error('更新失败') }
+}
+
+const openReplySuggestion = (row) => {
+  currentSuggestion.value = row
+  replyForm.value = { reply: row.reply || '' }
+  replyVisible.value = true
+}
+
+const submitReply = async () => {
+  if (!replyForm.value.reply.trim()) {
+    ElMessage.warning('请输入回复内容')
+    return
+  }
+  replyLoading.value = true
+  try {
+    await axios.put(`/suggestion/${currentSuggestion.value.id}/reply`, null, {
+      params: { reply: replyForm.value.reply.trim() }
+    })
+    ElMessage.success('回复成功')
+    replyVisible.value = false
+    loadSuggestions()
+  } catch (e) { ElMessage.error('回复失败') } finally {
+    replyLoading.value = false
+  }
+}
+
 onMounted(() => {
   loadUsers()
   loadRestaurants()
   loadOrders()
   loadReviews()
   loadNotices()
+  loadSuggestions()
   loadStats()
 })
 </script>
@@ -406,4 +527,6 @@ onMounted(() => {
 .stat-num { font-size: 28px; font-weight: 700; color: #e67e22; display: block; }
 .stat-label { font-size: 14px; color: #888; }
 .tab-header { margin-bottom: 12px; display: flex; justify-content: flex-end; }
+.reply-text { color: #3498db; font-weight: 500; }
+.no-reply { color: #aaa; font-style: italic; }
 </style>

@@ -2,14 +2,17 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.dao.FeedbackMapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
+import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/feedback")
@@ -17,6 +20,9 @@ public class FeedbackController {
 
     @Autowired
     private FeedbackMapper feedbackMapper;
+
+    @Autowired
+    private RestaurantMapper restaurantMapper;
 
     private Long getUserId(HttpServletRequest request) {
         Object userId = request.getAttribute("userId");
@@ -72,7 +78,7 @@ public class FeedbackController {
     }
 
     @GetMapping("/user")
-    public ApiResult<List<Feedback>> getUserFeedbacks(HttpServletRequest request) {
+    public ApiResult<List<Map<String, Object>>> getUserFeedbacks(HttpServletRequest request) {
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("用户未登录");
@@ -80,6 +86,37 @@ public class FeedbackController {
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
-        return ApiResult.success(feedbackMapper.selectList(wrapper));
+        List<Feedback> feedbacks = feedbackMapper.selectList(wrapper);
+
+        List<Long> restaurantIds = feedbacks.stream()
+                .map(Feedback::getRestaurantId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<Long, Restaurant> restaurantMap = new HashMap<>();
+        if (!restaurantIds.isEmpty()) {
+            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+            restaurantMap = restaurants.stream()
+                    .collect(Collectors.toMap(Restaurant::getId, r -> r));
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Feedback feedback : feedbacks) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", feedback.getId());
+            map.put("userId", feedback.getUserId());
+            map.put("userName", feedback.getUserName());
+            map.put("restaurantId", feedback.getRestaurantId());
+            Restaurant restaurant = restaurantMap.get(feedback.getRestaurantId());
+            map.put("restaurantName", restaurant != null ? restaurant.getName() : "未知餐厅");
+            map.put("content", feedback.getContent());
+            map.put("rating", feedback.getRating());
+            map.put("reply", feedback.getReply());
+            map.put("createTime", feedback.getCreateTime());
+            map.put("replyTime", feedback.getReplyTime());
+            result.add(map);
+        }
+
+        return ApiResult.success(result);
     }
 }

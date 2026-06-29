@@ -1,6 +1,10 @@
 package com.example.foodrecommend.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.annotation.RequireRole;
+import com.example.foodrecommend.dao.FeedbackMapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
+import com.example.foodrecommend.entity.Feedback;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
@@ -9,7 +13,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/owner")
@@ -21,6 +29,12 @@ public class OwnerController {
 
     @Autowired
     private JwtUtils jwtUtils;
+
+    @Autowired
+    private RestaurantMapper restaurantMapper;
+
+    @Autowired
+    private FeedbackMapper feedbackMapper;
 
     // ✅ 获取当前商家的所有店铺（列表）
     @GetMapping("/restaurants")
@@ -96,5 +110,78 @@ public class OwnerController {
             token = token.substring(7);
         }
         return jwtUtils.getUserIdFromToken(token);
+    }
+
+    @GetMapping("/unbound")
+    public ApiResult<List<Restaurant>> getUnboundRestaurants(HttpServletRequest request) {
+        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        wrapper.isNull("user_id");
+        wrapper.orderByDesc("create_time");
+        return ApiResult.success(restaurantMapper.selectList(wrapper));
+    }
+
+    @PostMapping("/bind/{restaurantId}")
+    public ApiResult<String> bindRestaurant(@PathVariable Long restaurantId, HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        Restaurant restaurant = restaurantMapper.selectById(restaurantId);
+        if (restaurant == null) {
+            return ApiResult.error("店铺不存在");
+        }
+        if (restaurant.getUserId() != null) {
+            return ApiResult.error("该店铺已被绑定");
+        }
+        restaurant.setUserId(userId);
+        restaurantMapper.updateById(restaurant);
+        return ApiResult.success("绑定成功");
+    }
+
+    @GetMapping("/feedbacks")
+    public ApiResult<List<Map<String, Object>>> getMyFeedbacks(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            return ApiResult.success(List.of());
+        }
+        List<Long> restaurantIds = restaurants.stream()
+                .map(Restaurant::getId)
+                .collect(Collectors.toList());
+        QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
+        wrapper.in("restaurant_id", restaurantIds);
+        wrapper.orderByDesc("create_time");
+        List<Feedback> feedbacks = feedbackMapper.selectList(wrapper);
+        Map<Long, String> restaurantNameMap = restaurants.stream()
+                .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+        List<Map<String, Object>> result = feedbacks.stream().map(f -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", f.getId());
+            map.put("userId", f.getUserId());
+            map.put("userName", f.getUserName());
+            map.put("restaurantId", f.getRestaurantId());
+            map.put("restaurantName", restaurantNameMap.get(f.getRestaurantId()));
+            map.put("content", f.getContent());
+            map.put("rating", f.getRating());
+            map.put("reply", f.getReply());
+            map.put("createTime", f.getCreateTime());
+            map.put("replyTime", f.getReplyTime());
+            return map;
+        }).collect(Collectors.toList());
+        return ApiResult.success(result);
+    }
+
+    @PutMapping("/feedback/{id}/reply")
+    public ApiResult<String> replyFeedback(@PathVariable Long id, @RequestParam String reply, HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        Feedback feedback = feedbackMapper.selectById(id);
+        if (feedback == null) {
+            return ApiResult.error("反馈不存在");
+        }
+        Restaurant restaurant = restaurantMapper.selectById(feedback.getRestaurantId());
+        if (restaurant == null || !userId.equals(restaurant.getUserId())) {
+            return ApiResult.error("无权回复此反馈");
+        }
+        feedback.setReply(reply);
+        feedback.setReplyTime(LocalDateTime.now());
+        feedbackMapper.updateById(feedback);
+        return ApiResult.success("回复成功");
     }
 }

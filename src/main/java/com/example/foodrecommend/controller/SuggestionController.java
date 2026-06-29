@@ -62,6 +62,17 @@ public class SuggestionController {
         return ApiResult.success(suggestionMapper.selectList(wrapper));
     }
 
+    @GetMapping("/my")
+    public ApiResult<List<Suggestion>> getMySuggestions(HttpServletRequest request) {
+        Long userId = getUserId(request);
+        QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
+        if (userId != null) {
+            wrapper.eq("user_id", userId);
+        }
+        wrapper.orderByDesc("create_time");
+        return ApiResult.success(suggestionMapper.selectList(wrapper));
+    }
+
     @PutMapping("/{id}/reply")
     public ApiResult<?> replySuggestion(
             @PathVariable Long id,

@@ -67,6 +67,54 @@
               <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
             </div>
           </el-tab-pane>
+          <el-tab-pane label="我的反馈" name="suggestions">
+            <div v-if="loadingSuggestions || loadingFeedbacks" v-loading="loadingSuggestions || loadingFeedbacks" style="min-height:80px;"></div>
+            <div v-else>
+              <el-tabs v-model="feedbackSubTab" type="border-card">
+                <el-tab-pane label="给管理员的反馈" name="admin">
+                  <div v-if="suggestions.length === 0" class="empty">暂无反馈，去首页提交你的建议吧 💡</div>
+                  <div v-else v-for="item in suggestions" :key="item.id" class="suggestion-item">
+                    <div class="suggestion-header">
+                      <el-tag :type="getSuggestionType(item.type)" size="small">{{ item.type }}</el-tag>
+                      <span class="suggestion-title">{{ item.title }}</span>
+                      <el-tag :type="item.reply ? 'success' : 'warning'" size="small">
+                        {{ item.reply ? '已回复' : '待回复' }}
+                      </el-tag>
+                    </div>
+                    <p class="suggestion-content">{{ item.content }}</p>
+                    <div v-if="item.reply" class="suggestion-reply">
+                      <div class="reply-label">📮 管理员回复：</div>
+                      <p class="reply-content">{{ item.reply }}</p>
+                    </div>
+                    <div class="suggestion-footer">
+                      <span class="suggestion-time">{{ formatTime(item.createTime) }}</span>
+                      <span class="suggestion-status">{{ getStatusText(item.status) }}</span>
+                    </div>
+                  </div>
+                </el-tab-pane>
+                <el-tab-pane label="给商家的反馈" name="merchant">
+                  <div v-if="userFeedbacks.length === 0" class="empty">暂无反馈，去餐厅详情页给商家反馈吧 🍽️</div>
+                  <div v-else v-for="item in userFeedbacks" :key="item.id" class="feedback-item">
+                    <div class="feedback-header">
+                      <span class="feedback-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+                      <el-rate v-model="item.rating" disabled size="small" />
+                      <el-tag :type="item.reply ? 'success' : 'warning'" size="small">
+                        {{ item.reply ? '已回复' : '未回复' }}
+                      </el-tag>
+                    </div>
+                    <p class="feedback-content">{{ item.content }}</p>
+                    <div v-if="item.reply" class="feedback-reply">
+                      <div class="reply-label">📮 商家回复：</div>
+                      <p class="reply-content">{{ item.reply }}</p>
+                    </div>
+                    <div class="feedback-footer">
+                      <span class="feedback-time">{{ formatTime(item.createTime) }}</span>
+                    </div>
+                  </div>
+                </el-tab-pane>
+              </el-tabs>
+            </div>
+          </el-tab-pane>
         </el-tabs>
       </el-card>
     </div>
@@ -150,8 +198,13 @@ const user = ref(null)
 const activeTab = ref('favorites')
 const favorites = ref([])
 const reviews = ref([])
+const suggestions = ref([])
+const userFeedbacks = ref([])
 const loadingFavorites = ref(false)
 const loadingReviews = ref(false)
+const loadingSuggestions = ref(false)
+const loadingFeedbacks = ref(false)
+const feedbackSubTab = ref('admin')
 
 const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
 const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
@@ -285,6 +338,28 @@ const loadReviews = async () => {
     loadingReviews.value = false
   }
 }
+const loadSuggestions = async () => {
+  loadingSuggestions.value = true
+  try {
+    const res = await axios.get('/suggestion/my')
+    if (res.data.code === 200) {
+      suggestions.value = res.data.data || []
+    }
+  } finally {
+    loadingSuggestions.value = false
+  }
+}
+const loadUserFeedbacks = async () => {
+  loadingFeedbacks.value = true
+  try {
+    const res = await axios.get('/feedback/user')
+    if (res.data.code === 200) {
+      userFeedbacks.value = res.data.data || []
+    }
+  } finally {
+    loadingFeedbacks.value = false
+  }
+}
 
 const removeFavorite = async (id) => {
   try {
@@ -310,8 +385,20 @@ const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
 const handleTabClick = (tab) => {
   if (tab.props.name === 'favorites') loadFavorites()
   if (tab.props.name === 'reviews') loadReviews()
+  if (tab.props.name === 'suggestions') {
+    loadSuggestions()
+    loadUserFeedbacks()
+  }
 }
 const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
+const getSuggestionType = (type) => {
+  const map = { '功能建议': 'success', 'Bug反馈': 'danger', '服务建议': 'warning', '其他': 'info' }
+  return map[type] || 'info'
+}
+const getStatusText = (status) => {
+  const map = { 'pending': '待处理', 'processing': '处理中', 'resolved': '已解决', 'rejected': '已拒绝' }
+  return map[status] || '未知'
+}
 
 // ===== 加载统计数据 =====
 const loadTasteData = async () => {
@@ -949,6 +1036,117 @@ onMounted(async () => {
   margin: 6px 0;
   color: #555;
   font-size: 13px;
+}
+
+.suggestion-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.suggestion-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.suggestion-title {
+  font-weight: 600;
+  font-size: 14px;
+  flex: 1;
+}
+
+.suggestion-content {
+  margin: 6px 0;
+  color: #555;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.suggestion-reply {
+  background: #f0f9ff;
+  border-left: 3px solid #3498db;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.reply-label {
+  font-size: 12px;
+  color: #3498db;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.reply-content {
+  margin: 0;
+  color: #444;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.suggestion-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.suggestion-time {
+  color: #999;
+  font-size: 11px;
+}
+
+.suggestion-status {
+  font-size: 12px;
+  color: #666;
+}
+
+.feedback-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.feedback-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.feedback-restaurant {
+  font-weight: 600;
+  font-size: 14px;
+  color: #2c3e50;
+}
+
+.feedback-content {
+  margin: 6px 0;
+  color: #555;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.feedback-reply {
+  background: #f0f9ff;
+  border-left: 3px solid #3498db;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.feedback-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.feedback-time {
+  color: #999;
+  font-size: 11px;
 }
 
 .empty {
