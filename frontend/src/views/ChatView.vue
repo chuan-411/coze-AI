@@ -298,7 +298,7 @@ const handleWordClick = async (keyword) => {
   recommendModal.value = true
   recommendData.value = null
   try {
-    const res = await axios.post('/api/ai/recommend-by-keyword', keyword)
+    const res = await axios.post('/api/ai/recommend-by-keyword?keyword=' + encodeURIComponent(keyword))
     const data = res.data.data
     if (data) {
       if (data.dishName) data.dishName = decodeURIComponent(data.dishName)
