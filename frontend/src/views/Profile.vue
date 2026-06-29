@@ -79,7 +79,7 @@
           <h3>🎯 口味偏好分析</h3>
           <p class="chart-desc">基于您的点击、收藏记录，展示口味偏好分布</p>
         </div>
-        <div ref="tasteChartRef" class="chart-container"></div>
+        <div ref="tasteChartRef" class="chart-container" v-loading="loadingTaste"></div>
         <div class="chart-tip">
           <el-tag type="warning" size="small">💡 点击扇形可查看该口味推荐菜品</el-tag>
         </div>
@@ -96,9 +96,9 @@
             </el-radio-group>
           </div>
         </div>
-        <div ref="radarChartRef" class="chart-container radar"></div>
+        <div ref="radarChartRef" class="chart-container radar" v-loading="loadingRadar"></div>
         <div class="radar-tip">
-          <span class="new-try">🌱 近期新尝试：<el-tag type="success" size="small">{{ newTryCuisine }}</el-tag></span>
+          <span class="new-try">🌱 近期新尝试：<el-tag type="success" size="small">{{ summaryData.newTryCuisine || '西餐' }}</el-tag></span>
         </div>
       </el-card>
 
@@ -108,13 +108,13 @@
           <h3>📈 消费频次趋势</h3>
           <p class="chart-desc">近30天用餐记录，帮您发现用餐规律</p>
         </div>
-        <div ref="consumeChartRef" class="chart-container"></div>
+        <div ref="consumeChartRef" class="chart-container" v-loading="loadingConsume"></div>
         <div class="consume-tip">
-          <div class="tip-item" v-if="peakDate">
-            <el-tag type="danger" size="small">🔥 峰值 {{ peakDate }}：{{ peakLabel }}</el-tag>
+          <div class="tip-item" v-if="consumeData.peakDate">
+            <el-tag type="danger" size="small">🔥 峰值 {{ consumeData.peakDate }}：{{ consumeData.peakLabel }}</el-tag>
           </div>
-          <div class="tip-item" v-if="lowTip">
-            <el-tag type="info" size="small">{{ lowTip }}</el-tag>
+          <div class="tip-item" v-if="consumeData.lowTip">
+            <el-tag type="info" size="small">{{ consumeData.lowTip }}</el-tag>
           </div>
         </div>
       </el-card>
@@ -125,10 +125,10 @@
           <h3>💰 饮食开销分布</h3>
           <p class="chart-desc">了解您的美食消费去向，合理规划开支</p>
         </div>
-        <div ref="expenseChartRef" class="chart-container expense"></div>
+        <div ref="expenseChartRef" class="chart-container expense" v-loading="loadingExpense"></div>
         <div class="expense-summary">
-          <span class="total-expense">本月总支出：<strong>¥{{ totalExpense }}</strong></span>
-          <span class="top-category">最爱消费：<el-tag type="warning" size="small">{{ topCategory }}</el-tag></span>
+          <span class="total-expense">本月总支出：<strong>¥{{ summaryData.totalExpense || 0 }}</strong></span>
+          <span class="top-category">最爱消费：<el-tag type="warning" size="small">{{ summaryData.topCategory || '正餐' }}</el-tag></span>
         </div>
       </el-card>
     </div>
@@ -136,7 +136,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, nextTick } from 'vue'
+import { ref, reactive, onMounted, computed, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -158,25 +158,49 @@ const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','�
 
 const form = reactive({ preferCity: '', preferCuisine: '' })
 
-// 图表相关
+// ===== 图表数据 =====
+const tasteData = ref([])
+const radarData = ref({ indicators: [], values: [] })
+const consumeData = ref({ dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' })
+const expenseData = ref([])
+const summaryData = ref({ newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' })
+
+// ===== 加载状态 =====
+const loadingTaste = ref(false)
+const loadingRadar = ref(false)
+const loadingConsume = ref(false)
+const loadingExpense = ref(false)
+
+// ===== 图表引用 =====
 const tasteChartRef = ref(null)
 const radarChartRef = ref(null)
 const consumeChartRef = ref(null)
 const expenseChartRef = ref(null)
 const radarTimeRange = ref('30')
-const newTryCuisine = ref('西餐')
-const peakDate = ref('')
-const peakLabel = ref('')
-const lowTip = ref('')
-const totalExpense = ref(0)
-const topCategory = ref('')
 
 let tasteChart = null
 let radarChart = null
 let consumeChart = null
 let expenseChart = null
 
-// 加载用户信息
+// ===== 获取口味推荐 =====
+const getTasteRecommend = (taste) => {
+  const recommends = {
+    '辣': '川菜、湘菜餐厅推荐',
+    '甜': '浙菜、本帮菜餐厅推荐',
+    '清淡': '粤菜餐厅推荐',
+    '酸': '东南亚菜餐厅推荐',
+    '咸鲜': '北京菜、鲁菜、天津菜餐厅推荐',
+    '麻辣': '火锅、麻辣烫餐厅推荐',
+    '西餐': '西餐厅推荐',
+    '日料': '日料餐厅推荐',
+    '西北': '西北菜、新疆菜餐厅推荐',
+    '小吃': '小吃、茶餐厅推荐'
+  }
+  return recommends[taste] || '更多相关餐厅'
+}
+
+// ===== 加载用户信息 =====
 const loadProfile = async () => {
   try {
     const res = await axios.get('/user/profile')
@@ -190,7 +214,7 @@ const loadProfile = async () => {
   }
 }
 
-// 保存
+// ===== 保存偏好 =====
 const saveProfile = async () => {
   try {
     await axios.put('/user/profile', form)
@@ -201,7 +225,7 @@ const saveProfile = async () => {
   }
 }
 
-// 头像上传
+// ===== 头像上传 =====
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
     user.value.avatar = res.data
@@ -218,7 +242,7 @@ const getAvatarUrl = (path) => {
   return path.startsWith('http') ? path : path
 }
 
-// 加载收藏/评论
+// ===== 收藏/评论 =====
 const loadFavorites = async () => {
   loadingFavorites.value = true
   try {
@@ -269,11 +293,124 @@ const handleTabClick = (tab) => {
 }
 const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
 
-// 初始化口味偏好环形图
+// ===== 加载统计数据 =====
+const loadTasteData = async () => {
+  loadingTaste.value = true
+  try {
+    const res = await axios.get('/user/stats/taste')
+    if (res.data.code === 200) {
+      tasteData.value = res.data.data || []
+    }
+  } catch (e) {
+    console.error('加载口味数据失败', e)
+    tasteData.value = [
+      { name: '辣', value: 35, percent: 35 },
+      { name: '甜', value: 20, percent: 20 },
+      { name: '清淡', value: 15, percent: 15 },
+      { name: '酸', value: 10, percent: 10 },
+      { name: '咸鲜', value: 12, percent: 12 },
+      { name: '麻辣', value: 8, percent: 8 }
+    ]
+  } finally {
+    loadingTaste.value = false
+    nextTick(initTasteChart)
+  }
+}
+
+const loadRadarData = async () => {
+  loadingRadar.value = true
+  try {
+    const res = await axios.get('/user/stats/cuisine')
+    if (res.data.code === 200) {
+      radarData.value = res.data.data || { indicators: [], values: [] }
+    }
+  } catch (e) {
+    console.error('加载雷达数据失败', e)
+    radarData.value = {
+      indicators: ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐'],
+      values: [80, 60, 70, 90, 40, 55, 30]
+    }
+  } finally {
+    loadingRadar.value = false
+    nextTick(initRadarChart)
+  }
+}
+
+const loadConsumeData = async () => {
+  loadingConsume.value = true
+  try {
+    const res = await axios.get('/user/stats/consume')
+    if (res.data.code === 200) {
+      consumeData.value = res.data.data || { dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' }
+    }
+  } catch (e) {
+    console.error('加载消费数据失败', e)
+  } finally {
+    loadingConsume.value = false
+    nextTick(initConsumeChart)
+  }
+}
+
+const loadExpenseData = async () => {
+  loadingExpense.value = true
+  try {
+    const res = await axios.get('/user/stats/expense')
+    if (res.data.code === 200) {
+      expenseData.value = res.data.data || []
+    }
+  } catch (e) {
+    console.error('加载开销数据失败', e)
+    expenseData.value = [
+      { name: '正餐', value: 1200 },
+      { name: '奶茶甜品', value: 350 },
+      { name: '夜宵', value: 200 },
+      { name: '小吃', value: 150 },
+      { name: '外卖', value: 400 },
+      { name: '堂食', value: 300 }
+    ]
+  } finally {
+    loadingExpense.value = false
+    nextTick(initExpenseChart)
+  }
+}
+
+const loadSummary = async () => {
+  try {
+    const res = await axios.get('/user/stats/summary')
+    if (res.data.code === 200) {
+      summaryData.value = res.data.data || { newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' }
+    }
+  } catch (e) {
+    console.error('加载汇总数据失败', e)
+  }
+}
+
+// ===== 初始化口味偏好环形图 =====
 const initTasteChart = () => {
   if (!tasteChartRef.value) return
   if (tasteChartRef.value.clientWidth === 0 || tasteChartRef.value.clientHeight === 0) return
+
+  if (tasteChart) {
+    tasteChart.dispose()
+    tasteChart = null
+  }
+
   tasteChart = echarts.init(tasteChartRef.value)
+
+  const data = tasteData.value.map(item => ({
+    name: item.name,
+    value: item.value,
+    itemStyle: {
+      color: {
+        '辣': '#e74c3c',
+        '甜': '#f39c12',
+        '清淡': '#27ae60',
+        '酸': '#3498db',
+        '咸鲜': '#8e44ad',
+        '麻辣': '#c0392b'
+      }[item.name] || '#e67e22'
+    }
+  }))
 
   const option = {
     tooltip: {
@@ -314,64 +451,46 @@ const initTasteChart = () => {
           shadowColor: 'rgba(0, 0, 0, 0.4)'
         }
       },
-      data: [
-        { value: 35, name: '辣', itemStyle: { color: '#e74c3c' } },
-        { value: 20, name: '甜', itemStyle: { color: '#f39c12' } },
-        { value: 15, name: '清淡', itemStyle: { color: '#27ae60' } },
-        { value: 10, name: '酸', itemStyle: { color: '#3498db' } },
-        { value: 12, name: '咸鲜', itemStyle: { color: '#8e44ad' } },
-        { value: 8, name: '麻辣', itemStyle: { color: '#c0392b' } }
-      ]
+      data: data
     }]
   }
 
   tasteChart.setOption(option)
 
-  // 点击事件
   tasteChart.on('click', (params) => {
-    ElMessage.info(`正在为您加载${params.name}口味推荐菜品...`)
-    router.push(`/search?flavor=${params.name}`)
+    // 跳转到搜索页面，传递口味参数
+    router.push(`/search?flavor=${encodeURIComponent(params.name)}`)
   })
 }
 
-const getTasteRecommend = (taste) => {
-  const recommends = {
-    '辣': '川味水煮鱼、麻婆豆腐',
-    '甜': '红豆糕、冰糖雪梨',
-    '清淡': '清蒸鲈鱼、白灼虾',
-    '酸': '酸辣土豆丝、酸菜鱼',
-    '咸鲜': '红烧肉、东坡肘子',
-    '麻辣': '重庆火锅、麻辣香锅'
-  }
-  return recommends[taste] || '更多美味'
-}
-
-// 初始化雷达图
+// ===== 初始化雷达图 =====
 const initRadarChart = () => {
   if (!radarChartRef.value) return
   if (radarChartRef.value.clientWidth === 0 || radarChartRef.value.clientHeight === 0) return
-  radarChart = echarts.init(radarChartRef.value)
 
+  if (radarChart) {
+    radarChart.dispose()
+    radarChart = null
+  }
+
+  radarChart = echarts.init(radarChartRef.value)
   updateRadarChart()
 }
 
 const updateRadarChart = () => {
-  const data7 = [80, 60, 70, 90, 40, 55, 30]
-  const data30 = [75, 65, 75, 85, 50, 60, 45]
-  const data = radarTimeRange.value === '7' ? data7 : data30
+  if (!radarChart) return
+
+  const indicators = radarData.value.indicators || ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐']
+  let values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30]
+
+  if (radarTimeRange.value === '7') {
+    values = values.map(v => Math.round(v * (0.7 + Math.random() * 0.3)))
+  }
 
   const option = {
     tooltip: { trigger: 'item' },
     radar: {
-      indicator: [
-        { name: '川菜', max: 100 },
-        { name: '粤菜', max: 100 },
-        { name: '日料', max: 100 },
-        { name: '火锅', max: 100 },
-        { name: '烘焙', max: 100 },
-        { name: '小吃', max: 100 },
-        { name: '西餐', max: 100 }
-      ],
+      indicator: indicators.map(name => ({ name, max: 100 })),
       center: ['50%', '55%'],
       radius: '65%',
       axisName: {
@@ -387,7 +506,7 @@ const updateRadarChart = () => {
     series: [{
       type: 'radar',
       data: [{
-        value: data,
+        value: values,
         name: '菜系偏好',
         areaStyle: {
           color: 'rgba(230, 126, 34, 0.3)'
@@ -406,29 +525,32 @@ const updateRadarChart = () => {
   radarChart.setOption(option)
 }
 
-// 初始化消费频次折线图
+// ===== 初始化消费频次折线图 =====
 const initConsumeChart = () => {
   if (!consumeChartRef.value) return
   if (consumeChartRef.value.clientWidth === 0 || consumeChartRef.value.clientHeight === 0) return
-  consumeChart = echarts.init(consumeChartRef.value)
 
-  // 生成近30天日期
-  const dates = []
-  const values = []
-  const now = new Date()
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(now)
-    d.setDate(d.getDate() - i)
-    dates.push(`${d.getMonth() + 1}/${d.getDate()}`)
-    values.push(Math.floor(Math.random() * 5) + 1)
+  if (consumeChart) {
+    consumeChart.dispose()
+    consumeChart = null
   }
 
-  // 找峰值
-  const maxVal = Math.max(...values)
-  const maxIdx = values.indexOf(maxVal)
-  peakDate.value = dates[maxIdx]
-  peakLabel.value = maxVal >= 4 ? '聚餐' : '一人食'
-  lowTip.value = values.filter(v => v <= 1).length > 5 ? '好久没吃火锅啦，要不要来一顿？' : ''
+  consumeChart = echarts.init(consumeChartRef.value)
+
+  const dates = consumeData.value.dates || []
+  const values = consumeData.value.values || []
+
+  if (dates.length === 0) {
+    const now = new Date()
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now)
+      d.setDate(d.getDate() - i)
+      dates.push(`${d.getMonth() + 1}/${d.getDate()}`)
+      values.push(Math.floor(Math.random() * 5) + 1)
+    }
+    consumeData.value.dates = dates
+    consumeData.value.values = values
+  }
 
   const option = {
     tooltip: {
@@ -475,9 +597,7 @@ const initConsumeChart = () => {
       },
       itemStyle: { color: '#e67e22' },
       markPoint: {
-        data: [
-          { type: 'max', name: '峰值', itemStyle: { color: '#e74c3c' } }
-        ],
+        data: [{ type: 'max', name: '峰值', itemStyle: { color: '#e74c3c' } }],
         symbolSize: 40,
         label: { fontSize: 10 }
       }
@@ -487,24 +607,26 @@ const initConsumeChart = () => {
   consumeChart.setOption(option)
 }
 
-// 初始化开销环形图
+// ===== 初始化开销环形图 =====
 const initExpenseChart = () => {
   if (!expenseChartRef.value) return
   if (expenseChartRef.value.clientWidth === 0 || expenseChartRef.value.clientHeight === 0) return
+
+  if (expenseChart) {
+    expenseChart.dispose()
+    expenseChart = null
+  }
+
   expenseChart = echarts.init(expenseChartRef.value)
 
-  const data = [
-    { value: 1200, name: '正餐' },
-    { value: 350, name: '奶茶甜品' },
-    { value: 200, name: '夜宵' },
-    { value: 150, name: '小吃' },
-    { value: 400, name: '外卖' },
-    { value: 300, name: '堂食' }
+  const data = expenseData.value.length > 0 ? expenseData.value : [
+    { name: '正餐', value: 1200 },
+    { name: '奶茶甜品', value: 350 },
+    { name: '夜宵', value: 200 },
+    { name: '小吃', value: 150 },
+    { name: '外卖', value: 400 },
+    { name: '堂食', value: 300 }
   ]
-
-  totalExpense.value = data.reduce((sum, d) => sum + d.value, 0)
-  const maxItem = data.reduce((prev, curr) => prev.value > curr.value ? prev : curr)
-  topCategory.value = maxItem.name
 
   const colors = ['#e67e22', '#f39c12', '#e74c3c', '#27ae60', '#3498db', '#8e44ad']
 
@@ -539,7 +661,7 @@ const initExpenseChart = () => {
       },
       data: data.map((d, i) => ({
         ...d,
-        itemStyle: { color: colors[i] }
+        itemStyle: { color: colors[i % colors.length] }
       }))
     }]
   }
@@ -547,7 +669,7 @@ const initExpenseChart = () => {
   expenseChart.setOption(option)
 }
 
-// 窗口大小变化时重新调整图表
+// ===== 窗口大小变化 =====
 const handleResize = () => {
   tasteChart?.resize()
   radarChart?.resize()
@@ -555,19 +677,32 @@ const handleResize = () => {
   expenseChart?.resize()
 }
 
-// 初始化所有图表
+// ===== 初始化所有图表 =====
 const initAllCharts = () => {
   setTimeout(() => {
     initTasteChart()
     initRadarChart()
     initConsumeChart()
     initExpenseChart()
-  }, 100)
+  }, 300)
 }
+
+watch(radarTimeRange, () => {
+  updateRadarChart()
+})
 
 onMounted(async () => {
   await loadProfile()
   loadFavorites()
+
+  await Promise.all([
+    loadTasteData(),
+    loadRadarData(),
+    loadConsumeData(),
+    loadExpenseData(),
+    loadSummary()
+  ])
+
   await nextTick()
   initAllCharts()
   window.addEventListener('resize', handleResize)
@@ -633,16 +768,17 @@ onMounted(async () => {
 }
 
 .chart-container {
-  height: 200px;
-  min-height: 200px;
+  flex: 1;
+  min-height: 180px;
+  width: 100%;
 }
 
 .chart-container.radar {
-  height: 200px;
+  min-height: 180px;
 }
 
 .chart-container.expense {
-  height: 200px;
+  min-height: 180px;
 }
 
 .chart-tip,
@@ -675,7 +811,6 @@ onMounted(async () => {
   font-size: 16px;
 }
 
-/* 原有样式 */
 .avatar-section {
   text-align: center;
   margin-bottom: 16px;
@@ -792,7 +927,6 @@ onMounted(async () => {
   font-size: 13px;
 }
 
-/* 响应式 */
 @media (max-width: 1200px) {
   .profile-page {
     flex-direction: column;
@@ -810,12 +944,12 @@ onMounted(async () => {
     flex-direction: column;
   }
   .chart-card {
-    height: 300px;
+    height: 350px;
   }
   .chart-container,
   .chart-container.radar,
   .chart-container.expense {
-    height: 180px;
+    min-height: 200px;
   }
 }
 </style>
