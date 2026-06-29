@@ -215,7 +215,7 @@ const beforeAvatarUpload = (file) => {
 }
 const getAvatarUrl = (path) => {
   if (!path) return ''
-  return path.startsWith('http') ? path : `http://localhost:8081${path}`
+  return path.startsWith('http') ? path : path
 }
 
 // 加载收藏/评论

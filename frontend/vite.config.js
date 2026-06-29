@@ -13,11 +13,15 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8081', // 你的后端端口（请确认是 8081 还是 8080）
+        target: 'http://localhost:8081',
         changeOrigin: true
       },
-      '/images': {                        // 新增图片代理
-        target: 'http://localhost:8081', // 和后端端口一致
+      '/images': {
+        target: 'http://localhost:8081',
+        changeOrigin: true
+      },
+      '/uploads': {
+        target: 'http://localhost:8081',
         changeOrigin: true
       }
     }
