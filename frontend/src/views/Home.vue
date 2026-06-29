@@ -227,6 +227,42 @@
       </div>
     </div>
 
+    <!-- ===== 用户建议提交 ===== -->
+    <div class="section-card suggestion-section">
+      <div class="section-header">
+        <h2>💡 提交建议</h2>
+        <span class="section-tip">您的建议是我们进步的动力</span>
+      </div>
+      <div class="suggestion-form">
+        <div class="suggestion-row">
+          <el-select v-model="suggestionForm.type" placeholder="请选择建议类型" class="suggestion-select">
+            <el-option label="功能建议" value="功能建议" />
+            <el-option label="Bug反馈" value="Bug反馈" />
+            <el-option label="服务建议" value="服务建议" />
+            <el-option label="其他" value="其他" />
+          </el-select>
+        </div>
+        <div class="suggestion-row">
+          <el-input v-model="suggestionForm.title" placeholder="请输入建议标题" />
+        </div>
+        <div class="suggestion-row">
+          <el-input v-model="suggestionForm.userName" placeholder="您的昵称（选填）" />
+          <el-input v-model="suggestionForm.userEmail" placeholder="联系邮箱（选填）" />
+        </div>
+        <div class="suggestion-row">
+          <el-input
+            v-model="suggestionForm.content"
+            type="textarea"
+            :rows="4"
+            placeholder="请详细描述您的建议或反馈..."
+          />
+        </div>
+        <div class="suggestion-submit">
+          <el-button type="primary" :loading="suggestionLoading" @click="submitSuggestion">提交建议</el-button>
+        </div>
+      </div>
+    </div>
+
     <!-- 底部留白 -->
     <div style="height: 20px"></div>
   </div>
@@ -548,6 +584,53 @@ const initCharts = async () => {
 
 const handleResize = () => {
   seasonChartInstance?.resize()
+}
+
+// ===== 用户建议 =====
+const suggestionForm = ref({
+  type: '',
+  title: '',
+  userName: '',
+  userEmail: '',
+  content: ''
+})
+const suggestionLoading = ref(false)
+
+const submitSuggestion = async () => {
+  if (!suggestionForm.value.type) {
+    ElMessage.warning('请选择建议类型')
+    return
+  }
+  if (!suggestionForm.value.title.trim()) {
+    ElMessage.warning('请输入建议标题')
+    return
+  }
+  if (!suggestionForm.value.content.trim()) {
+    ElMessage.warning('请输入建议内容')
+    return
+  }
+  suggestionLoading.value = true
+  try {
+    const res = await axios.post('/suggestion/submit', null, {
+      params: {
+        type: suggestionForm.value.type,
+        title: suggestionForm.value.title,
+        userName: suggestionForm.value.userName,
+        userEmail: suggestionForm.value.userEmail,
+        content: suggestionForm.value.content
+      }
+    })
+    if (res.data.code === 200) {
+      ElMessage.success(res.data.message)
+      suggestionForm.value = { type: '', title: '', userName: '', userEmail: '', content: '' }
+    } else {
+      ElMessage.error(res.data.message || '提交失败')
+    }
+  } catch (e) {
+    ElMessage.error('提交失败，请稍后重试')
+  } finally {
+    suggestionLoading.value = false
+  }
 }
 
 // ===== 生命周期 =====
@@ -1238,11 +1321,41 @@ onBeforeUnmount(() => {
   .season-row { flex-direction: column; }
   .season-explain { flex: none; }
 }
+/* ========== 用户建议表单 ========== */
+.suggestion-section {
+  background: white;
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+.suggestion-form {
+  max-width: 700px;
+  margin: 0 auto;
+}
+.suggestion-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.suggestion-row :deep(.el-input),
+.suggestion-row :deep(.el-select) {
+  flex: 1;
+}
+.suggestion-select {
+  width: 100%;
+}
+.suggestion-submit {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
 @media (max-width: 600px) {
   .home-page { padding: 12px; }
   .hero { flex-direction: column; text-align: center; padding: 24px; }
   .hero-left h1 { font-size: 22px; }
   .section-header h2 { font-size: 16px; }
   .rank-card { min-width: 100%; }
+  .suggestion-row { flex-direction: column; }
 }
 </style>
