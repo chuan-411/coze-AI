@@ -74,11 +74,6 @@
             :class="{ active: priceRange && priceRange.label === range.label }"
             @click="selectPrice(range)"
           >{{ range.label }}</button>
-          <button
-            class="filter-chip healthy-chip"
-            :class="{ active: filterHealthy }"
-            @click="toggleHealthy"
-          >🥗 减脂低脂（¥100以下）</button>
         </div>
       </div>
 
@@ -528,19 +523,6 @@ onMounted(() => {
   background: #e67e22;
   color: white;
   border-color: #e67e22;
-}
-.healthy-chip {
-  border-color: #d5e8d4;
-  color: #27ae60;
-}
-.healthy-chip:hover {
-  border-color: #27ae60;
-  color: #27ae60;
-}
-.healthy-chip.active {
-  background: #27ae60;
-  color: white;
-  border-color: #27ae60;
 }
 
 /* ===== 餐厅卡片列表 ===== */

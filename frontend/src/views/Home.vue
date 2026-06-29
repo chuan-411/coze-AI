@@ -118,9 +118,11 @@
       <div class="section-header">
         <h2>📍 美食地图</h2>
         <span class="section-tip">点击地图上的坐标点查看店铺</span>
+        <el-tag v-if="userCity" type="info" size="small" class="city-tag">当前城市：{{ userCity }}</el-tag>
+        <el-tag v-else type="warning" size="small" class="city-tag">未设置城市，请在个人中心设置</el-tag>
       </div>
       <div class="map-wrap">
-        <div class="map-box">
+        <div class="map-box" ref="mapBoxRef">
           <!-- 网格地图背景 -->
           <div class="map-grid-bg"></div>
           <!-- 中心用户点 -->
@@ -146,8 +148,7 @@
             <div
               v-if="hoverShop"
               class="map-tooltip"
-              :class="{ 'tooltip-left': hoverShop.x > 65 }"
-              :style="{ left: hoverShop.x + '%', top: hoverShop.y + '%' }"
+              :style="tooltipStyle"
             >
               <img :src="getImage(hoverShop)" :alt="hoverShop.name" class="tooltip-img" />
               <div class="tooltip-content">
@@ -257,6 +258,42 @@ const nearbyShops = ref([])
 const activeShopId = ref(null)
 const hoverShop = ref(null)
 const userCity = ref('')
+const mapBoxRef = ref(null)
+
+const tooltipStyle = computed(() => {
+  if (!hoverShop.value) return {}
+  const { x, y } = hoverShop.value
+  const tooltipWidth = 240
+  const tooltipHeight = 160
+  
+  let mapWidth = 680
+  let mapHeight = 480
+  if (mapBoxRef.value) {
+    const rect = mapBoxRef.value.getBoundingClientRect()
+    mapWidth = rect.width
+    mapHeight = rect.height
+  }
+  
+  const pointX = (x / 100) * mapWidth
+  const pointY = (y / 100) * mapHeight
+  
+  let transformX = 20
+  let transformY = -50
+  
+  if (pointX + tooltipWidth + 20 > mapWidth) {
+    transformX = -(tooltipWidth + 20)
+  }
+  
+  if (pointY + tooltipHeight + 20 > mapHeight) {
+    transformY = -(tooltipHeight + 20)
+  }
+  
+  return {
+    left: x + '%',
+    top: y + '%',
+    transform: `translate(${transformX}px, ${transformY}px)`
+  }
+})
 
 const openShop = (shop) => {
   activeShopId.value = shop.id
@@ -620,6 +657,9 @@ onBeforeUnmount(() => {
   color: #888;
   font-size: 13px;
 }
+.city-tag {
+  margin-left: auto;
+}
 
 /* ========== 菜品上新 轮播图 ========== */
 .carousel-slide {
@@ -901,7 +941,6 @@ onBeforeUnmount(() => {
 }
 .map-tooltip {
   position: absolute;
-  transform: translate(20px, -50%);
   z-index: 20;
   width: 240px;
   background: white;
@@ -909,9 +948,6 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
   overflow: hidden;
   pointer-events: none;
-}
-.map-tooltip.tooltip-left {
-  transform: translate(-calc(100% + 20px), -50%);
 }
 .tooltip-img {
   width: 100%;
