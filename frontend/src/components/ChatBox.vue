@@ -1,10 +1,10 @@
 <template>
   <div class="chat-box">
     <div class="messages" ref="messagesContainer" v-loading="isLoading" element-loading-text="AI 思考中...">
+      <!-- 欢迎页 -->
       <div v-if="messages.length === 0" class="welcome">
-        <button class="back-home-btn" @click="$emit('show-home')">🏠 返回首页</button>
         <p>👋 你好！我是你的智能美食助手</p>
-        <p class="hint">试试下面的问题，或者直接输入你的疑问</p>
+        <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
         <div class="preset-questions">
           <el-tag
             v-for="q in presetQuestions"
@@ -14,6 +14,7 @@
           >{{ q }}</el-tag>
         </div>
       </div>
+      <!-- 聊天消息 -->
       <div v-else>
         <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
           <div class="bubble" v-html="formatContent(msg.content)"></div>
@@ -24,23 +25,8 @@
       </div>
     </div>
 
-    <div class="preset-bar" v-if="presetQuestions.length > 0">
-      <span class="preset-label">💡 你可以继续问我：</span>
-      <el-tag
-        v-for="q in presetQuestions"
-        :key="q"
-        class="preset-tag"
-        @click="askPresetQuestion(q)"
-      >{{ q }}</el-tag>
-    </div>
-
+    <!-- 输入区域 -->
     <div class="input-area">
-      <el-select v-model="selectedBot" size="default" style="width: 130px; flex-shrink: 0;">
-        <el-option label="美食推荐" value="recommend" />
-        <el-option label="路线规划" value="route" />
-        <el-option label="预算测算" value="budget" />
-        <el-option label="避雷测评" value="avoidPit" />
-      </el-select>
       <el-input
         v-model="userInput"
         placeholder="输入你的问题，按 Enter 发送"
@@ -60,18 +46,32 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, nextTick } from 'vue'
+import { ref, watch, onMounted, nextTick, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
   initialMessage: {
     type: String,
     default: ''
+  },
+  botType: {
+    type: String,
+    default: 'recommend'
   }
 })
 
 const emit = defineEmits(['sent', 'show-home'])
 
+// ===== 智能体名称映射 =====
+const botLabels = {
+  recommend: '美食推荐',
+  route: '路线规划',
+  budget: '预算测算',
+  avoidPit: '避雷测评'
+}
+const currentBotLabel = computed(() => botLabels[props.botType] || '美食推荐')
+
+// ===== 存储 key =====
 const getStorageKey = () => {
   const userStr = localStorage.getItem('user')
   if (userStr) {
@@ -82,18 +82,6 @@ const getStorageKey = () => {
   }
   return 'chatMessages_guest'
 }
-
-const getHistoryKey = () => {
-  const userStr = localStorage.getItem('user')
-  if (userStr) {
-    try {
-      const user = JSON.parse(userStr)
-      return `chatHistoryList_${user.id}`
-    } catch {}
-  }
-  return 'chatHistoryList_guest'
-}
-
 const getPresetsKey = () => {
   const userStr = localStorage.getItem('user')
   if (userStr) {
@@ -106,19 +94,17 @@ const getPresetsKey = () => {
 }
 
 const messages = ref([])
-const historyList = ref([])
-const showHistory = ref(false)
-const currentHistoryId = ref(null)
 const presetQuestions = ref([
-  '推荐一家北京的特色餐厅',
-  '国内有哪些值得打卡的美食？',
-  '适合周末和朋友聚餐的餐厅类型？'
+  '推荐一家特色餐厅',
+  '附近有什么好吃的？',
+  '适合美食推荐的餐厅推荐'
 ])
 
 const userInput = ref('')
-const selectedBot = ref('recommend')
+const selectedBot = ref(props.botType)
 const isLoading = ref(false)
 const messagesContainer = ref(null)
+let initialMessageSent = false
 
 const formatContent = (content) => {
   if (!content) return ''
@@ -131,70 +117,6 @@ const scrollToBottom = () => {
       messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
     }
   })
-}
-
-const loadHistoryList = () => {
-  const saved = localStorage.getItem(getHistoryKey())
-  if (saved) {
-    try { historyList.value = JSON.parse(saved) } catch { historyList.value = [] }
-  } else {
-    historyList.value = []
-  }
-}
-
-const saveHistoryList = () => {
-  localStorage.setItem(getHistoryKey(), JSON.stringify(historyList.value))
-}
-
-const saveCurrentConversation = () => {
-  if (messages.value.length === 0) return
-  if (currentHistoryId.value !== null) return
-  const title = messages.value[0]?.content?.slice(0, 30) || '新对话'
-  const id = Date.now()
-  historyList.value.unshift({ id, title, messages: JSON.parse(JSON.stringify(messages.value)) })
-  if (historyList.value.length > 20) historyList.value = historyList.value.slice(0, 20)
-  saveHistoryList()
-}
-
-const loadHistory = (row) => {
-  const entry = historyList.value.find(item => item.id === row.id)
-  if (entry) {
-    messages.value = JSON.parse(JSON.stringify(entry.messages))
-    currentHistoryId.value = row.id
-    showHistory.value = false
-    nextTick(scrollToBottom)
-  }
-}
-
-const deleteHistory = async (id) => {
-  try {
-    await ElMessageBox.confirm('确定删除这条历史对话吗？', '提示', { type: 'warning' })
-    historyList.value = historyList.value.filter(item => item.id !== id)
-    saveHistoryList()
-    if (currentHistoryId.value === id) {
-      messages.value = []
-      currentHistoryId.value = null
-      localStorage.removeItem(getStorageKey())
-    }
-  } catch {}
-}
-
-const newConversation = () => {
-  if (messages.value.length > 0 && currentHistoryId.value === null) {
-    saveCurrentConversation()
-  }
-  messages.value = []
-  currentHistoryId.value = null
-  showHistory.value = false
-  presetQuestions.value = []
-  localStorage.removeItem(getStorageKey())
-  localStorage.removeItem(getPresetsKey())
-  ElMessage.success('已开启新对话')
-}
-
-const formatTime = (timestamp) => {
-  const date = new Date(timestamp)
-  return date.toLocaleString('zh-CN', { hour12: false })
 }
 
 const loadCurrentMessages = () => {
@@ -259,45 +181,31 @@ const extractPresets = (reply) => {
     const questionsText = match[1].trim()
     let questions = []
 
-    // 1. 先尝试按序号拆分（如 "1. xxx 2. yyy"）
     const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
     if (numbered && numbered.length > 0) {
       questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
     }
 
-    // 2. 如果没按序号拆分，尝试按中文顿号 "、" 拆分
     if (questions.length === 0 && questionsText.includes('、')) {
       const parts = questionsText.split(/[、，,，\n]+/)
-      questions = parts
-        .map(s => s.trim())
-        .filter(s => s.length > 3)
+      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
 
-    // 3. 如果按顿号拆分失败，尝试按问号拆分
     if (questions.length === 0) {
       const parts = questionsText.split(/[？?]+/)
-      questions = parts
-        .map(s => s.trim())
-        .filter(s => s.length > 3)
+      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
 
-    // 4. 如果按问号拆分失败，尝试按换行拆分
     if (questions.length === 0) {
       const parts = questionsText.split('\n')
-      questions = parts
-        .map(s => s.trim())
-        .filter(s => s.length > 3)
+      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
 
-    // 5. 最后手段：按中文逗号或英文逗号拆分
     if (questions.length === 0) {
       const parts = questionsText.split(/[，,]+/)
-      questions = parts
-        .map(s => s.trim())
-        .filter(s => s.length > 3)
+      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
 
-    // 清理每个问题末尾的多余标点
     questions = questions.map(q => q.replace(/[，。、！!]+$/, '').trim())
 
     if (questions.length > 0) {
@@ -322,7 +230,6 @@ function askPresetQuestion(question) {
 
 async function sendMessage() {
   if (!userInput.value.trim() || isLoading.value) return
-  currentHistoryId.value = null
   let userMsg = userInput.value
 
   try {
@@ -330,10 +237,8 @@ async function sendMessage() {
     if (pos) {
       const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
       if (addr) {
-        // ✅ 只显示城市名，不显示经纬度
         userMsg = `我的位置在：${addr}。${userMsg}`
       } else {
-        // 降级方案：如果无法获取地址，显示经纬度
         userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`
       }
     }
@@ -398,13 +303,64 @@ async function sendMessage() {
     ElMessage.error('请求失败，请检查网络')
   } finally {
     isLoading.value = false
+    // 重置标志位，允许下次 initialMessage 触发
+    initialMessageSent = false
   }
 }
 
+// ===== 清空消息（外部调用） =====
+const clearMessages = () => {
+  messages.value = []
+  presetQuestions.value = [
+    '推荐一家特色餐厅',
+    '附近有什么好吃的？',
+    '适合美食推荐的餐厅推荐'
+  ]
+  initialMessageSent = false
+  localStorage.removeItem(getStorageKey())
+  localStorage.removeItem(getPresetsKey())
+}
+
+// ===== 加载历史消息（外部调用） =====
+const loadHistoryMessages = (historyMessages) => {
+  if (!historyMessages || historyMessages.length === 0) return
+  messages.value = JSON.parse(JSON.stringify(historyMessages))
+  initialMessageSent = true
+  nextTick(scrollToBottom)
+}
+
+// ===== 暴露方法给父组件 =====
+defineExpose({
+  clearMessages,
+  loadHistoryMessages,
+  messages
+})
+
+// ===== 监听 initialMessage 变化，自动发送 =====
 watch(() => props.initialMessage, (newVal) => {
-  if (newVal && newVal.trim()) {
+  if (newVal && newVal.trim() && !initialMessageSent) {
+    initialMessageSent = true
     userInput.value = newVal
-    sendMessage()
+    nextTick(() => {
+      sendMessage()
+    })
+  }
+}, { immediate: true })
+
+watch(() => props.botType, (newVal) => {
+  if (newVal) {
+    selectedBot.value = newVal
+    const botNames = {
+      recommend: '美食推荐',
+      route: '路线规划',
+      budget: '预算测算',
+      avoidPit: '避雷测评'
+    }
+    presetQuestions.value = [
+      `推荐一家特色餐厅`,
+      `附近有什么好吃的？`,
+      `适合${botNames[newVal] || ''}的餐厅推荐`
+    ]
   }
 }, { immediate: true })
 
@@ -435,21 +391,6 @@ onMounted(() => {
   text-align: center;
   color: #666;
   padding: 30px 0;
-}
-.back-home-btn {
-  background: rgba(230, 126, 34, 0.1);
-  color: #e67e22;
-  border: 1px solid #e67e22;
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 13px;
-  cursor: pointer;
-  margin-bottom: 16px;
-  transition: all 0.2s;
-}
-.back-home-btn:hover {
-  background: #e67e22;
-  color: white;
 }
 .welcome p {
   margin: 8px 0;
@@ -506,22 +447,6 @@ onMounted(() => {
 .typing {
   color: #999;
   font-style: italic;
-}
-
-.preset-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-top: 1px solid #f0ebe6;
-  background: #faf8f6;
-}
-.preset-label {
-  font-size: 13px;
-  color: #888;
-  margin-right: 4px;
-  line-height: 28px;
 }
 
 .input-area {
