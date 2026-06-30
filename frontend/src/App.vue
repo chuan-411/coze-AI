@@ -17,11 +17,17 @@
           <el-menu-item index="/">首页</el-menu-item>
           <el-menu-item index="/search">搜索</el-menu-item>
           <el-menu-item index="/chat">AI助手</el-menu-item>
-          <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
+          <el-menu-item index="/profile" v-if="isLoggedIn"
+            >个人中心</el-menu-item
+          >
           <!-- ✅ 管理员入口 -->
-          <el-menu-item index="/admin" v-if="userRole === 'manager'">后台管理</el-menu-item>
+          <el-menu-item index="/admin" v-if="userRole === 'manager'"
+            >后台管理</el-menu-item
+          >
           <!-- ✅ 企业用户入口 -->
-          <el-menu-item index="/owner" v-if="userRole === 'boss'">商家管理</el-menu-item>
+          <el-menu-item index="/owner" v-if="userRole === 'boss'"
+            >商家管理</el-menu-item
+          >
         </el-menu>
         <div class="user-section">
           <template v-if="isLoggedIn">
@@ -44,55 +50,62 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { ElMessage } from "element-plus";
 
 // ❌ 已删除 AIAssistant 导入
 
-const router = useRouter()
-const route = useRoute()
-const user = ref(null)
+const router = useRouter();
+const route = useRoute();
+const user = ref(null);
 
 // ✅ 从 localStorage 获取当前用户角色
 const userRole = computed(() => {
-  const userStr = localStorage.getItem('user')
+  const userStr = localStorage.getItem("user");
   if (userStr) {
     try {
-      return JSON.parse(userStr).role
+      return JSON.parse(userStr).role;
     } catch {}
   }
-  return null
-})
+  return null;
+});
 
-const isLoggedIn = computed(() => !!localStorage.getItem('token'))
-const activeMenu = computed(() => route.path)
+const isLoggedIn = computed(() => !!localStorage.getItem("token"));
+const activeMenu = computed(() => route.path);
 
-const goHome = () => router.push('/')
-const goLogin = () => router.push('/login')
-const handleMenuSelect = (index) => router.push(index)
+const goHome = () => router.push("/");
+const goLogin = () => router.push("/login");
+const handleMenuSelect = (index) => router.push(index);
 
 const logout = () => {
-  localStorage.removeItem('token')
-  localStorage.removeItem('user')
-  user.value = null
-  ElMessage.success('已退出')
-  router.push('/login')
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  user.value = null;
+  ElMessage.success("已退出");
+  router.push("/login");
   setTimeout(() => {
-    window.location.reload()
-  }, 300)
-}
+    window.location.reload();
+  }, 300);
+};
 
 onMounted(() => {
-  const userStr = localStorage.getItem('user')
+  const userStr = localStorage.getItem("user");
   if (userStr) {
-    try { user.value = JSON.parse(userStr) } catch {}
+    try {
+      user.value = JSON.parse(userStr);
+    } catch {}
   }
-})
+});
 </script>
 
 <style scoped>
 .app-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 999;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -120,5 +133,8 @@ onMounted(() => {
 .username {
   font-size: 14px;
   color: #333;
+}
+:deep(.el-main) {
+  padding-top: 64px;
 }
 </style>
