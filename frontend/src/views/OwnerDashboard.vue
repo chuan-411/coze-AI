@@ -1,5 +1,76 @@
 <template>
   <div class="owner-dashboard">
+    <div class="stats-row" v-if="activeTab !== 'stats'">
+      <el-row :gutter="16">
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-icon">📋</div>
+            <div class="stat-content">
+              <span class="stat-num">{{ statsOverview.todayOrders || 0 }}</span>
+              <span class="stat-label">今日订单</span>
+            </div>
+            <div class="stat-trend" :class="statsOverview.orderGrowth >= 0 ? 'up' : 'down'">
+              <span>{{ statsOverview.orderGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.orderGrowth || 0) }}%</span>
+              <span class="trend-label">较昨日</span>
+            </div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card revenue">
+            <div class="stat-icon">💰</div>
+            <div class="stat-content">
+              <span class="stat-num">¥{{ formatMoney(statsOverview.todayRevenue) }}</span>
+              <span class="stat-label">今日营收</span>
+            </div>
+            <div class="stat-trend" :class="statsOverview.revenueGrowth >= 0 ? 'up' : 'down'">
+              <span>{{ statsOverview.revenueGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.revenueGrowth || 0) }}%</span>
+              <span class="trend-label">较昨日</span>
+            </div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-icon">🍲</div>
+            <div class="stat-content">
+              <span class="stat-num">{{ statsOverview.activeDishes || 0 }}</span>
+              <span class="stat-label">在售菜品</span>
+            </div>
+            <div class="stat-desc">菜品数量</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-content">
+              <span class="stat-num">{{ statsOverview.totalCustomers || 0 }}</span>
+              <span class="stat-label">累计顾客</span>
+            </div>
+            <div class="stat-desc">注册顾客</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card pending">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-content">
+              <span class="stat-num">{{ statsOverview.pendingOrders || 0 }}</span>
+              <span class="stat-label">待处理订单</span>
+            </div>
+            <div class="stat-desc">待确认订单</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-content">
+              <span class="stat-num">¥{{ formatMoney(customerStats.avgOrderValue) }}</span>
+              <span class="stat-label">客单价</span>
+            </div>
+            <div class="stat-desc">平均订单金额</div>
+          </el-card>
+        </el-col>
+      </el-row>
+    </div>
+
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <el-tab-pane label="我的店铺" name="restaurants">
         <div class="toolbar">
@@ -107,6 +178,77 @@
         </el-table>
         <el-empty v-if="!loadingFeedbacks && feedbacks.length === 0" description="暂无用户反馈" />
       </el-tab-pane>
+
+      <el-tab-pane label="数据报表" name="stats">
+        <div class="stats-container">
+          <div class="chart-row">
+            <el-card class="chart-card" shadow="hover">
+              <div class="chart-header">
+                <h3>📈 营收趋势</h3>
+                <el-radio-group v-model="revenuePeriod" size="small" @change="loadRevenueTrend">
+                  <el-radio-button value="day">日</el-radio-button>
+                  <el-radio-button value="week">周</el-radio-button>
+                  <el-radio-button value="month">月</el-radio-button>
+                </el-radio-group>
+              </div>
+              <div ref="revenueChartRef" class="chart-container" v-loading="loadingRevenue"></div>
+            </el-card>
+
+            <el-card class="chart-card" shadow="hover">
+              <div class="chart-header">
+                <h3>📊 订单趋势</h3>
+              </div>
+              <div ref="orderChartRef" class="chart-container" v-loading="loadingOrder"></div>
+            </el-card>
+          </div>
+
+          <div class="chart-row">
+            <el-card class="chart-card" shadow="hover">
+              <div class="chart-header">
+                <h3>🏆 热销菜品排行</h3>
+              </div>
+              <div class="top-dishes-list" v-loading="loadingTopDishes">
+                <div class="dish-item" v-for="item in topDishes" :key="item.rank">
+                  <div class="dish-rank" :class="'rank-' + item.rank">{{ item.rank }}</div>
+                  <div class="dish-info">
+                    <div class="dish-name">{{ item.name }}</div>
+                    <div class="dish-restaurant">{{ item.restaurant }}</div>
+                  </div>
+                  <div class="dish-stats">
+                    <div class="dish-sales">销量: {{ item.sales }}</div>
+                    <div class="dish-revenue">营收: ¥{{ formatMoney(item.revenue) }}</div>
+                  </div>
+                </div>
+                <el-empty v-if="!loadingTopDishes && topDishes.length === 0" description="暂无菜品数据" />
+              </div>
+            </el-card>
+
+            <el-card class="chart-card" shadow="hover">
+              <div class="chart-header">
+                <h3>👥 客单价统计</h3>
+              </div>
+              <div class="customer-stats-grid">
+                <div class="stat-box">
+                  <div class="stat-value">¥{{ formatMoney(customerStats.avgOrderValue) }}</div>
+                  <div class="stat-name">平均客单价</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ customerStats.newCustomers || 0 }}</div>
+                  <div class="stat-name">新顾客数</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ customerStats.returningCustomers || 0 }}</div>
+                  <div class="stat-name">回头客数</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ customerStats.avgVisitFrequency || 0 }}</div>
+                  <div class="stat-name">平均到访次数</div>
+                </div>
+              </div>
+            </el-card>
+          </div>
+        </div>
+      </el-tab-pane>
     </el-tabs>
 
     <el-dialog :title="dialogTitle" v-model="dialogVisible" width="600px">
@@ -169,10 +311,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, reactive, nextTick, watch } from 'vue'
 import axios from '@/utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 
 const token = computed(() => localStorage.getItem('token'))
 const activeTab = ref('restaurants')
@@ -204,6 +347,39 @@ const currentFeedback = ref(null)
 const cities = ['北京', '上海', '广州', '深圳', '天津', '成都', '杭州', '长沙', '西安', '哈尔滨', '乌鲁木齐', '重庆', '昆明', '武汉']
 const cuisines = ['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜', '鲁菜', '徽菜', '闽菜', '云南菜', '新疆菜', '东南亚菜', '湖北菜', '西餐']
 
+const statsOverview = reactive({
+  todayOrders: 0,
+  todayRevenue: 0,
+  yesterdayOrders: 0,
+  yesterdayRevenue: 0,
+  orderGrowth: 0,
+  revenueGrowth: 0,
+  activeDishes: 0,
+  totalCustomers: 0,
+  pendingOrders: 0
+})
+
+const customerStats = reactive({
+  newCustomers: 0,
+  returningCustomers: 0,
+  avgVisitFrequency: 0,
+  avgOrderValue: 0
+})
+
+const topDishes = ref([])
+const revenuePeriod = ref('day')
+const revenueTrend = ref({ labels: [], data: [] })
+const orderTrendData = ref({ labels: [], orderCount: [], avgOrderValue: [] })
+
+const loadingRevenue = ref(false)
+const loadingOrder = ref(false)
+const loadingTopDishes = ref(false)
+
+const revenueChartRef = ref(null)
+const orderChartRef = ref(null)
+let revenueChart = null
+let orderChart = null
+
 const form = ref({ name: '', address: '', city: '', avgPrice: 0, cuisine: '', rating: 0, description: '', imageUrl: '' })
 const rules = {
   name: [{ required: true, message: '请输入店铺名称', trigger: 'blur' }],
@@ -223,7 +399,7 @@ const getFirstImage = (imageUrl) => {
 
 const loadRestaurants = async () => {
   try {
-    const res = await axios.get('/owner/restaurants')
+    const res = await axios.get('owner/restaurants')
     if (res.data.code === 200) restaurants.value = res.data.data || []
   } catch (error) { console.error('加载店铺失败', error) }
 }
@@ -231,7 +407,7 @@ const loadRestaurants = async () => {
 const loadUnboundRestaurants = async () => {
   loadingUnbound.value = true
   try {
-    const res = await axios.get('/owner/unbound')
+    const res = await axios.get('owner/unbound')
     if (res.data.code === 200) unboundRestaurants.value = res.data.data || []
   } catch (error) { console.error('加载未绑定店铺失败', error) }
   finally { loadingUnbound.value = false }
@@ -240,16 +416,137 @@ const loadUnboundRestaurants = async () => {
 const loadFeedbacks = async () => {
   loadingFeedbacks.value = true
   try {
-    const res = await axios.get('/owner/feedbacks')
+    const res = await axios.get('owner/feedbacks')
     if (res.data.code === 200) feedbacks.value = res.data.data || []
   } catch (error) { console.error('加载反馈失败', error) }
   finally { loadingFeedbacks.value = false }
+}
+
+const loadStatsOverview = async () => {
+  try {
+    const res = await axios.get('owner/stats/overview')
+    if (res.data.code === 200) {
+      Object.assign(statsOverview, res.data.data)
+    }
+  } catch (error) { console.error('加载统计概览失败', error) }
+}
+
+const loadCustomerStats = async () => {
+  try {
+    const res = await axios.get('owner/stats/customer-stats')
+    if (res.data.code === 200) {
+      Object.assign(customerStats, res.data.data)
+    }
+  } catch (error) { console.error('加载顾客统计失败', error) }
+}
+
+const loadRevenueTrend = async () => {
+  loadingRevenue.value = true
+  try {
+    const res = await axios.get(`owner/stats/revenue-trend?period=${revenuePeriod.value}`)
+    if (res.data.code === 200) {
+      revenueTrend.value = res.data.data
+      nextTick(() => initRevenueChart())
+    }
+  } catch (error) { console.error('加载营收趋势失败', error) }
+  finally { loadingRevenue.value = false }
+}
+
+const loadTopDishes = async () => {
+  loadingTopDishes.value = true
+  try {
+    const res = await axios.get('owner/stats/top-dishes')
+    if (res.data.code === 200) {
+      topDishes.value = res.data.data || []
+    }
+  } catch (error) { console.error('加载热销菜品失败', error) }
+  finally { loadingTopDishes.value = false }
+}
+
+const loadOrderTrend = async () => {
+  loadingOrder.value = true
+  try {
+    const res = await axios.get('owner/stats/order-trend')
+    if (res.data.code === 200) {
+      orderTrendData.value = res.data.data
+      nextTick(() => initOrderChart())
+    }
+  } catch (error) { console.error('加载订单趋势失败', error) }
+  finally { loadingOrder.value = false }
+}
+
+const initRevenueChart = () => {
+  if (!revenueChartRef.value) return
+  if (revenueChart) {
+    revenueChart.dispose()
+    revenueChart = null
+  }
+  revenueChart = echarts.init(revenueChartRef.value)
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      formatter: '{b}<br/>营收: ¥{c}'
+    },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: { type: 'category', data: revenueTrend.value.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
+    yAxis: { type: 'value', axisLine: { lineStyle: { color: '#ddd' } } },
+    series: [{
+      name: '营收',
+      type: 'line',
+      smooth: true,
+      data: revenueTrend.value.data ? revenueTrend.value.data.map(v => Number(v)) : [],
+      lineStyle: { color: '#e67e22', width: 3 },
+      itemStyle: { color: '#e67e22' },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(230, 126, 34, 0.3)' },
+          { offset: 1, color: 'rgba(230, 126, 34, 0.05)' }
+        ])
+      }
+    }]
+  }
+  revenueChart.setOption(option)
+}
+
+const initOrderChart = () => {
+  if (!orderChartRef.value) return
+  if (orderChart) {
+    orderChart.dispose()
+    orderChart = null
+  }
+  orderChart = echarts.init(orderChartRef.value)
+  const option = {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['订单数', '客单价'], top: 0 },
+    grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
+    xAxis: { type: 'category', data: orderTrendData.value.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
+    yAxis: [
+      { type: 'value', name: '订单数', position: 'left', axisLine: { lineStyle: { color: '#3498db' } } },
+      { type: 'value', name: '客单价(¥)', position: 'right', axisLine: { lineStyle: { color: '#e67e22' } } }
+    ],
+    series: [
+      { name: '订单数', type: 'bar', data: orderTrendData.value.orderCount || [], itemStyle: { color: '#3498db' } },
+      { name: '客单价', type: 'line', yAxisIndex: 1, smooth: true, data: orderTrendData.value.avgOrderValue ? orderTrendData.value.avgOrderValue.map(v => Number(v)) : [], lineStyle: { color: '#e67e22', width: 2 }, itemStyle: { color: '#e67e22' } }
+    ]
+  }
+  orderChart.setOption(option)
+}
+
+const formatMoney = (value) => {
+  if (!value) return '0.00'
+  return Number(value).toFixed(2)
 }
 
 const handleTabClick = (tab) => {
   if (tab.props.name === 'restaurants') loadRestaurants()
   if (tab.props.name === 'bind') loadUnboundRestaurants()
   if (tab.props.name === 'feedbacks') loadFeedbacks()
+  if (tab.props.name === 'stats') {
+    loadRevenueTrend()
+    loadOrderTrend()
+    loadTopDishes()
+    loadCustomerStats()
+  }
 }
 
 const filteredUnbound = computed(() => {
@@ -293,8 +590,8 @@ const saveRestaurant = async () => {
     const imageUrls = fileList.value.filter(item => item.response && item.response.data).map(item => item.response.data)
     form.value.imageUrl = imageUrls.join(',')
     let res
-    if (isEdit.value) res = await axios.put(`/owner/restaurant/${editId.value}`, form.value)
-    else res = await axios.post('/owner/restaurant', form.value)
+    if (isEdit.value) res = await axios.put(`owner/restaurant/${editId.value}`, form.value)
+    else res = await axios.post('owner/restaurant', form.value)
     if (res.data.code === 200) {
       ElMessage.success(isEdit.value ? '店铺更新成功' : '店铺创建成功')
       dialogVisible.value = false
@@ -307,7 +604,7 @@ const saveRestaurant = async () => {
 const deleteRestaurant = async (id) => {
   try {
     await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销！', '警告', { type: 'warning' })
-    const res = await axios.delete(`/owner/restaurant/${id}`)
+    const res = await axios.delete(`owner/restaurant/${id}`)
     if (res.data.code === 200) {
       ElMessage.success('店铺已删除')
       loadRestaurants()
@@ -318,7 +615,7 @@ const deleteRestaurant = async (id) => {
 const bindRestaurant = async (id) => {
   bindingId.value = id
   try {
-    const res = await axios.post(`/owner/bind/${id}`)
+    const res = await axios.post(`owner/bind/${id}`)
     if (res.data.code === 200) {
       ElMessage.success('绑定成功')
       loadUnboundRestaurants()
@@ -341,7 +638,7 @@ const submitReply = async () => {
   }
   replyLoading.value = true
   try {
-    await axios.put(`/owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
+    await axios.put(`owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
     ElMessage.success('回复成功')
     replyVisible.value = false
     loadFeedbacks()
@@ -371,7 +668,11 @@ const beforeUpload = (file) => {
 
 const handleImageError = (e) => { e.target.src = '/default-restaurant.jpg' }
 
-onMounted(() => { loadRestaurants() })
+onMounted(() => { 
+  loadRestaurants()
+  loadStatsOverview()
+  loadCustomerStats()
+})
 </script>
 
 <style scoped>
@@ -390,4 +691,45 @@ onMounted(() => { loadRestaurants() })
 .upload-tip { font-size: 12px; color: #999; margin-top: 4px; }
 .reply-text { color: #3498db; font-weight: 500; }
 .no-reply { color: #aaa; font-style: italic; }
+
+.stats-row { margin-bottom: 20px; }
+.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 8px; transition: transform 0.2s; }
+.stat-card:hover { transform: translateY(-2px); }
+.stat-card.revenue { border-left: 4px solid #e67e22; }
+.stat-card.pending { border-left: 4px solid #f39c12; }
+.stat-icon { font-size: 28px; }
+.stat-content { flex: 1; }
+.stat-num { display: block; font-size: 24px; font-weight: 700; color: #333; }
+.stat-label { font-size: 13px; color: #888; }
+.stat-trend { font-size: 12px; }
+.stat-trend.up { color: #27ae60; }
+.stat-trend.down { color: #e74c3c; }
+.trend-label { margin-left: 4px; color: #999; }
+.stat-desc { font-size: 12px; color: #999; }
+
+.stats-container { padding: 10px 0; }
+.chart-row { display: flex; gap: 16px; margin-bottom: 16px; }
+.chart-card { flex: 1; }
+.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.chart-header h3 { margin: 0; font-size: 16px; }
+.chart-container { height: 280px; }
+
+.top-dishes-list { max-height: 320px; overflow-y: auto; }
+.dish-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+.dish-item:last-child { border-bottom: none; }
+.dish-rank { width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 14px; margin-right: 12px; background: #f5f5f5; color: #666; }
+.dish-rank.rank-1 { background: #e67e22; color: #fff; }
+.dish-rank.rank-2 { background: #95a5a6; color: #fff; }
+.dish-rank.rank-3 { background: #d35400; color: #fff; }
+.dish-info { flex: 1; }
+.dish-name { font-weight: 500; font-size: 14px; }
+.dish-restaurant { font-size: 12px; color: #999; }
+.dish-stats { text-align: right; }
+.dish-sales { font-size: 13px; color: #666; }
+.dish-revenue { font-size: 14px; font-weight: 600; color: #e67e22; }
+
+.customer-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.stat-box { text-align: center; padding: 20px; background: #fafafa; border-radius: 8px; }
+.stat-value { font-size: 28px; font-weight: 700; color: #e67e22; }
+.stat-name { font-size: 13px; color: #888; margin-top: 4px; }
 </style>

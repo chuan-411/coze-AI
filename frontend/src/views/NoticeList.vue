@@ -43,7 +43,7 @@ const loading = ref(false)
 const loadNotices = async () => {
   loading.value = true
   try {
-    const res = await axios.get('/notices/public')
+    const res = await axios.get('notices/public')
     if (res.data.code === 200) {
       notices.value = res.data.data || []
     } else {

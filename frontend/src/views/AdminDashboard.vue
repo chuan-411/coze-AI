@@ -272,43 +272,43 @@ const currentSuggestion = ref(null)
 // ===== 加载数据 =====
 const loadUsers = async () => {
   try {
-    const res = await axios.get('/admin/users')
+    const res = await axios.get('admin/users')
     if (res.data.code === 200) users.value = res.data.data || []
   } catch (e) { console.error('加载用户失败', e) }
 }
 const loadRestaurants = async () => {
   try {
-    const res = await axios.get('/admin/restaurants')
+    const res = await axios.get('admin/restaurants')
     if (res.data.code === 200) restaurants.value = res.data.data || []
   } catch (e) { console.error('加载餐厅失败', e) }
 }
 const loadOrders = async () => {
   try {
-    const res = await axios.get('/admin/orders')
+    const res = await axios.get('admin/orders')
     if (res.data.code === 200) orders.value = res.data.data || []
   } catch (e) { console.error('加载订单失败', e) }
 }
 const loadReviews = async () => {
   try {
-    const res = await axios.get('/admin/reviews')
+    const res = await axios.get('admin/reviews')
     if (res.data.code === 200) reviews.value = res.data.data || []
   } catch (e) { console.error('加载评论失败', e) }
 }
 const loadNotices = async () => {
   try {
-    const res = await axios.get('/admin/notices')
+    const res = await axios.get('admin/notices')
     if (res.data.code === 200) notices.value = res.data.data || []
   } catch (e) { console.error('加载公告失败', e) }
 }
 const loadSuggestions = async () => {
   try {
-    const res = await axios.get('/suggestion/list')
+    const res = await axios.get('suggestion/list')
     if (res.data.code === 200) suggestions.value = res.data.data || []
   } catch (e) { console.error('加载反馈失败', e) }
 }
 const loadStats = async () => {
   try {
-    const res = await axios.get('/admin/stats')
+    const res = await axios.get('admin/stats')
     if (res.data.code === 200) Object.assign(stats, res.data.data)
   } catch (e) { console.error('加载统计失败', e) }
 }
@@ -316,7 +316,7 @@ const loadStats = async () => {
 // ===== 用户操作 =====
 const updateRole = async (row) => {
   try {
-    await axios.put(`/admin/users/${row.id}/role?role=${row.role}`)
+    await axios.put(`admin/users/${row.id}/role?role=${row.role}`)
     ElMessage.success('角色已更新')
     loadUsers()
   } catch { ElMessage.error('更新失败') }
@@ -324,7 +324,7 @@ const updateRole = async (row) => {
 const deleteUser = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除用户 "${row.username}" 吗？`)
-    await axios.delete(`/admin/users/${row.id}`)
+    await axios.delete(`admin/users/${row.id}`)
     ElMessage.success('已删除')
     loadUsers()
   } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
@@ -343,13 +343,13 @@ const editRestaurant = (row) => {
     category: { label: '菜系', type: 'text' },
     description: { label: '描述', type: 'textarea' }
   }
-  dialogApi.value = `/admin/restaurants/${row.id}`
+  dialogApi.value = `admin/restaurants/${row.id}`
   dialogVisible.value = true
 }
 const deleteRestaurant = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除餐厅 "${row.name}" 吗？`)
-    await axios.delete(`/admin/restaurants/${row.id}`)
+    await axios.delete(`admin/restaurants/${row.id}`)
     ElMessage.success('已删除')
     loadRestaurants()
   } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
@@ -365,7 +365,7 @@ const openAddNotice = () => {
     content: { label: '内容', type: 'textarea' },
     status: { label: '状态', type: 'select', options: [{ label: '发布', value: 1 }, { label: '草稿', value: 0 }] }
   }
-  dialogApi.value = '/admin/notices'
+  dialogApi.value = 'admin/notices'
   dialogVisible.value = true
 }
 const editNotice = (row) => {
@@ -377,13 +377,13 @@ const editNotice = (row) => {
     content: { label: '内容', type: 'textarea' },
     status: { label: '状态', type: 'select', options: [{ label: '发布', value: 1 }, { label: '草稿', value: 0 }] }
   }
-  dialogApi.value = `/admin/notices/${row.id}`
+  dialogApi.value = `admin/notices/${row.id}`
   dialogVisible.value = true
 }
 const deleteNotice = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除公告 "${row.title}" 吗？`)
-    await axios.delete(`/admin/notices/${row.id}`)
+    await axios.delete(`admin/notices/${row.id}`)
     ElMessage.success('已删除')
     loadNotices()
   } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }

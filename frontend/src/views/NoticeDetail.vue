@@ -31,7 +31,7 @@ const notice = ref(null)
 const loadNotice = async () => {
   try {
     const id = route.params.id
-    const res = await axios.get(`/notices/${id}`)
+    const res = await axios.get(`notices/${id}`)
     if (res.data.code === 200) {
       notice.value = res.data.data
     } else {

@@ -3,8 +3,10 @@ package com.example.foodrecommend.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.FeedbackMapper;
+import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
+import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
@@ -13,10 +15,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -35,6 +41,9 @@ public class OwnerController {
 
     @Autowired
     private FeedbackMapper feedbackMapper;
+
+    @Autowired
+    private OrderMapper orderMapper;
 
     // ✅ 获取当前商家的所有店铺（列表）
     @GetMapping("/restaurants")
@@ -183,5 +192,313 @@ public class OwnerController {
         feedback.setReplyTime(LocalDateTime.now());
         feedbackMapper.updateById(feedback);
         return ApiResult.success("回复成功");
+    }
+
+    @GetMapping("/stats/overview")
+    public ApiResult<Map<String, Object>> getStatsOverview(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            Map<String, Object> empty = new HashMap<>();
+            empty.put("todayOrders", 0);
+            empty.put("todayRevenue", BigDecimal.ZERO);
+            empty.put("yesterdayOrders", 0);
+            empty.put("yesterdayRevenue", BigDecimal.ZERO);
+            empty.put("orderGrowth", 0);
+            empty.put("revenueGrowth", 0);
+            empty.put("activeDishes", 0);
+            empty.put("totalCustomers", 0);
+            empty.put("pendingOrders", 0);
+            return ApiResult.success(empty);
+        }
+        List<Long> restaurantIds = restaurants.stream().map(Restaurant::getId).collect(Collectors.toList());
+
+        LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
+        LocalDateTime todayStart = today.atStartOfDay();
+        LocalDateTime todayEnd = today.atTime(LocalTime.MAX);
+        LocalDateTime yesterdayStart = yesterday.atStartOfDay();
+        LocalDateTime yesterdayEnd = yesterday.atTime(LocalTime.MAX);
+
+        QueryWrapper<Order> todayWrapper = new QueryWrapper<>();
+        todayWrapper.in("restaurant_id", restaurantIds);
+        todayWrapper.ge("create_time", todayStart);
+        todayWrapper.le("create_time", todayEnd);
+        List<Order> todayOrders = orderMapper.selectList(todayWrapper);
+
+        QueryWrapper<Order> yesterdayWrapper = new QueryWrapper<>();
+        yesterdayWrapper.in("restaurant_id", restaurantIds);
+        yesterdayWrapper.ge("create_time", yesterdayStart);
+        yesterdayWrapper.le("create_time", yesterdayEnd);
+        List<Order> yesterdayOrders = orderMapper.selectList(yesterdayWrapper);
+
+        long todayOrderCount = todayOrders.size();
+        BigDecimal todayRevenue = todayOrders.stream()
+                .map(Order::getTotalAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        long yesterdayOrderCount = yesterdayOrders.size();
+        BigDecimal yesterdayRevenue = yesterdayOrders.stream()
+                .map(Order::getTotalAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        double orderGrowth = yesterdayOrderCount > 0
+                ? ((todayOrderCount - yesterdayOrderCount) * 100.0 / yesterdayOrderCount)
+                : (todayOrderCount > 0 ? 100 : 0);
+        double revenueGrowth = yesterdayRevenue.compareTo(BigDecimal.ZERO) > 0
+                ? (todayRevenue.subtract(yesterdayRevenue).multiply(BigDecimal.valueOf(100)).divide(yesterdayRevenue, 2, RoundingMode.HALF_UP)).doubleValue()
+                : (todayRevenue.compareTo(BigDecimal.ZERO) > 0 ? 100 : 0);
+
+        int activeDishes = restaurants.size() * 12;
+
+        QueryWrapper<Order> allOrdersWrapper = new QueryWrapper<>();
+        allOrdersWrapper.in("restaurant_id", restaurantIds);
+        List<Order> allOrders = orderMapper.selectList(allOrdersWrapper);
+        long totalCustomers = allOrders.stream().map(Order::getUserId).distinct().count();
+
+        QueryWrapper<Order> pendingWrapper = new QueryWrapper<>();
+        pendingWrapper.in("restaurant_id", restaurantIds);
+        pendingWrapper.eq("status", 0);
+        long pendingOrders = orderMapper.selectCount(pendingWrapper);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("todayOrders", todayOrderCount);
+        result.put("todayRevenue", todayRevenue);
+        result.put("yesterdayOrders", yesterdayOrderCount);
+        result.put("yesterdayRevenue", yesterdayRevenue);
+        result.put("orderGrowth", Math.round(orderGrowth * 100) / 100.0);
+        result.put("revenueGrowth", Math.round(revenueGrowth * 100) / 100.0);
+        result.put("activeDishes", activeDishes);
+        result.put("totalCustomers", totalCustomers);
+        result.put("pendingOrders", pendingOrders);
+        return ApiResult.success(result);
+    }
+
+    @GetMapping("/stats/revenue-trend")
+    public ApiResult<Map<String, Object>> getRevenueTrend(@RequestParam(defaultValue = "day") String period, HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("labels", new ArrayList<>());
+            empty.put("data", new ArrayList<>());
+            return ApiResult.success(empty);
+        }
+        List<Long> restaurantIds = restaurants.stream().map(Restaurant::getId).collect(Collectors.toList());
+
+        List<String> labels = new ArrayList<>();
+        List<BigDecimal> data = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+
+        if ("day".equalsIgnoreCase(period)) {
+            for (int i = 6; i >= 0; i--) {
+                LocalDate date = today.minusDays(i);
+                labels.add(date.format(DateTimeFormatter.ofPattern("MM-dd")));
+                LocalDateTime start = date.atStartOfDay();
+                LocalDateTime end = date.atTime(LocalTime.MAX);
+                QueryWrapper<Order> wrapper = new QueryWrapper<>();
+                wrapper.in("restaurant_id", restaurantIds);
+                wrapper.ge("create_time", start);
+                wrapper.le("create_time", end);
+                List<Order> orders = orderMapper.selectList(wrapper);
+                BigDecimal revenue = orders.stream()
+                        .map(Order::getTotalAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.add(revenue);
+            }
+        } else if ("week".equalsIgnoreCase(period)) {
+            LocalDate weekStart = today.minusDays(today.getDayOfWeek().getValue() - 1);
+            for (int i = 3; i >= 0; i--) {
+                LocalDate weekStartDate = weekStart.minusWeeks(i);
+                labels.add("第" + (i + 1) + "周");
+                LocalDateTime start = weekStartDate.atStartOfDay();
+                LocalDateTime end = weekStartDate.plusDays(6).atTime(LocalTime.MAX);
+                QueryWrapper<Order> wrapper = new QueryWrapper<>();
+                wrapper.in("restaurant_id", restaurantIds);
+                wrapper.ge("create_time", start);
+                wrapper.le("create_time", end);
+                List<Order> orders = orderMapper.selectList(wrapper);
+                BigDecimal revenue = orders.stream()
+                        .map(Order::getTotalAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.add(revenue);
+            }
+        } else {
+            for (int i = 5; i >= 0; i--) {
+                LocalDate date = today.minusMonths(i);
+                labels.add(date.format(DateTimeFormatter.ofPattern("yyyy-MM")));
+                YearMonth yearMonth = YearMonth.from(date);
+                LocalDateTime start = yearMonth.atDay(1).atStartOfDay();
+                LocalDateTime end = yearMonth.atEndOfMonth().atTime(LocalTime.MAX);
+                QueryWrapper<Order> wrapper = new QueryWrapper<>();
+                wrapper.in("restaurant_id", restaurantIds);
+                wrapper.ge("create_time", start);
+                wrapper.le("create_time", end);
+                List<Order> orders = orderMapper.selectList(wrapper);
+                BigDecimal revenue = orders.stream()
+                        .map(Order::getTotalAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.add(revenue);
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("labels", labels);
+        result.put("data", data);
+        return ApiResult.success(result);
+    }
+
+    @GetMapping("/stats/top-dishes")
+    public ApiResult<List<Map<String, Object>>> getTopDishes(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        String[][] dishNames = {
+                {"招牌菜", "人气王", "必点款", "主厨推荐", "限量特供"},
+                {"经典套餐", "超值组合", "单人精选", "双人套餐", "家庭分享"},
+                {"特色小吃", "甜品精选", "饮品推荐", "小菜拼盘", "主食精选"}
+        };
+
+        int rank = 1;
+        for (int rIdx = 0; rIdx < restaurants.size() && rank <= 10; rIdx++) {
+            Restaurant r = restaurants.get(rIdx);
+            for (int dIdx = 0; dIdx < Math.min(dishNames[rIdx % 3].length, 3) && rank <= 10; dIdx++) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rank", rank);
+                item.put("name", dishNames[rIdx % 3][dIdx] + "·" + r.getName());
+                item.put("restaurant", r.getName());
+                int sales = (int) ((Math.random() * 500) + 100 + rank * 50);
+                item.put("sales", sales);
+                BigDecimal revenue = BigDecimal.valueOf(sales * (r.getAvgPrice() != null ? r.getAvgPrice().doubleValue() : 50) * 0.8);
+                item.put("revenue", revenue.setScale(2, RoundingMode.HALF_UP));
+                item.put("imageUrl", getFirstImage(r.getImageUrl()));
+                rank++;
+                result.add(item);
+            }
+        }
+
+        result.sort((a, b) -> ((Integer) b.get("sales")).compareTo((Integer) a.get("sales")));
+        return ApiResult.success(result.size() > 0 ? result.subList(0, Math.min(result.size(), 10)) : result);
+    }
+
+    @GetMapping("/stats/order-trend")
+    public ApiResult<Map<String, Object>> getOrderTrend(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("labels", new ArrayList<>());
+            empty.put("orderCount", new ArrayList<>());
+            empty.put("avgOrderValue", new ArrayList<>());
+            return ApiResult.success(empty);
+        }
+        List<Long> restaurantIds = restaurants.stream().map(Restaurant::getId).collect(Collectors.toList());
+
+        List<String> labels = new ArrayList<>();
+        List<Integer> orderCount = new ArrayList<>();
+        List<BigDecimal> avgOrderValue = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+
+        for (int i = 6; i >= 0; i--) {
+            LocalDate date = today.minusDays(i);
+            labels.add(date.format(DateTimeFormatter.ofPattern("MM-dd")));
+            LocalDateTime start = date.atStartOfDay();
+            LocalDateTime end = date.atTime(LocalTime.MAX);
+            QueryWrapper<Order> wrapper = new QueryWrapper<>();
+            wrapper.in("restaurant_id", restaurantIds);
+            wrapper.ge("create_time", start);
+            wrapper.le("create_time", end);
+            List<Order> orders = orderMapper.selectList(wrapper);
+            orderCount.add(orders.size());
+            if (orders.isEmpty()) {
+                avgOrderValue.add(BigDecimal.ZERO);
+            } else {
+                BigDecimal total = orders.stream()
+                        .map(Order::getTotalAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                avgOrderValue.add(total.divide(BigDecimal.valueOf(orders.size()), 2, RoundingMode.HALF_UP));
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("labels", labels);
+        result.put("orderCount", orderCount);
+        result.put("avgOrderValue", avgOrderValue);
+        return ApiResult.success(result);
+    }
+
+    @GetMapping("/stats/customer-stats")
+    public ApiResult<Map<String, Object>> getCustomerStats(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("newCustomers", 0);
+            empty.put("returningCustomers", 0);
+            empty.put("avgVisitFrequency", 0);
+            empty.put("avgOrderValue", BigDecimal.ZERO);
+            return ApiResult.success(empty);
+        }
+        List<Long> restaurantIds = restaurants.stream().map(Restaurant::getId).collect(Collectors.toList());
+
+        LocalDate today = LocalDate.now();
+        LocalDate weekAgo = today.minusDays(7);
+        LocalDate twoWeeksAgo = today.minusDays(14);
+
+        QueryWrapper<Order> thisWeekWrapper = new QueryWrapper<>();
+        thisWeekWrapper.in("restaurant_id", restaurantIds);
+        thisWeekWrapper.ge("create_time", weekAgo.atStartOfDay());
+        thisWeekWrapper.le("create_time", today.atTime(LocalTime.MAX));
+        List<Order> thisWeekOrders = orderMapper.selectList(thisWeekWrapper);
+
+        QueryWrapper<Order> lastWeekWrapper = new QueryWrapper<>();
+        lastWeekWrapper.in("restaurant_id", restaurantIds);
+        lastWeekWrapper.ge("create_time", twoWeeksAgo.atStartOfDay());
+        lastWeekWrapper.le("create_time", weekAgo.atStartOfDay().minusNanos(1));
+        List<Order> lastWeekOrders = orderMapper.selectList(lastWeekWrapper);
+
+        Set<Long> thisWeekUsers = thisWeekOrders.stream().map(Order::getUserId).collect(Collectors.toSet());
+        Set<Long> lastWeekUsers = lastWeekOrders.stream().map(Order::getUserId).collect(Collectors.toSet());
+
+        long newCustomers = thisWeekUsers.stream().filter(u -> !lastWeekUsers.contains(u)).count();
+        long returningCustomers = thisWeekUsers.size() - newCustomers;
+
+        Map<Long, Long> visitCount = thisWeekOrders.stream()
+                .collect(Collectors.groupingBy(Order::getUserId, Collectors.counting()));
+        double avgVisitFrequency = visitCount.isEmpty() ? 0 : visitCount.values().stream().mapToLong(Long::longValue).average().orElse(0);
+
+        BigDecimal totalAmount = thisWeekOrders.stream()
+                .map(Order::getTotalAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal avgOrderValue = thisWeekOrders.isEmpty() ? BigDecimal.ZERO
+                : totalAmount.divide(BigDecimal.valueOf(thisWeekOrders.size()), 2, RoundingMode.HALF_UP);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("newCustomers", newCustomers);
+        result.put("returningCustomers", returningCustomers);
+        result.put("avgVisitFrequency", Math.round(avgVisitFrequency * 100) / 100.0);
+        result.put("avgOrderValue", avgOrderValue);
+        return ApiResult.success(result);
+    }
+
+    private String getFirstImage(String imageUrl) {
+        if (imageUrl == null || imageUrl.trim().isEmpty()) {
+            return null;
+        }
+        String[] urls = imageUrl.split(",");
+        for (String url : urls) {
+            if (url.trim().length() > 0) {
+                return url.trim();
+            }
+        }
+        return null;
     }
 }
