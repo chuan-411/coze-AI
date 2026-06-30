@@ -23,6 +23,34 @@
       </div>
     </div>
 
+    <!-- ===== 🆕 通知公告 ===== -->
+    <div v-if="notices.length > 0" class="section-card notice-section">
+      <div class="section-header">
+        <h2>📢 平台公告</h2>
+        <span class="section-tip">最新动态 · 一手掌握</span>
+      </div>
+      <div class="notice-scroll">
+        <div
+          class="notice-item"
+          v-for="notice in notices"
+          :key="notice.id"
+          @click="openNotice(notice)"
+        >
+          <div class="notice-badge" :class="getNoticeBadge(notice)">新</div>
+          <div class="notice-content">
+            <div class="notice-title">{{ notice.title }}</div>
+            <div class="notice-preview">{{ truncateContent(notice.content, 80) }}</div>
+            <div class="notice-meta">
+              <span class="notice-time">{{ formatTime(notice.createTime) }}</span>
+              <span v-if="notice.status === 1" class="notice-status published">已发布</span>
+              <span v-else class="notice-status draft">草稿</span>
+            </div>
+          </div>
+          <span class="notice-arrow">→</span>
+        </div>
+      </div>
+    </div>
+
     <!-- ===== 菜品上新（轮播图） ===== -->
     <div class="section-card">
       <div class="section-header">
@@ -282,6 +310,9 @@ const totalRestaurants = ref(0)
 const totalCuisines = ref(0)
 const totalCities = ref(0)
 
+// ===== 通知公告 =====
+const notices = ref([])
+
 // ===== 菜品上新 =====
 const newDishes = ref([])
 
@@ -301,7 +332,7 @@ const tooltipStyle = computed(() => {
   const { x, y } = hoverShop.value
   const tooltipWidth = 240
   const tooltipHeight = 160
-  
+
   let mapWidth = 680
   let mapHeight = 480
   if (mapBoxRef.value) {
@@ -309,21 +340,21 @@ const tooltipStyle = computed(() => {
     mapWidth = rect.width
     mapHeight = rect.height
   }
-  
+
   const pointX = (x / 100) * mapWidth
   const pointY = (y / 100) * mapHeight
-  
+
   let transformX = 20
   let transformY = -50
-  
+
   if (pointX + tooltipWidth + 20 > mapWidth) {
     transformX = -(tooltipWidth + 20)
   }
-  
+
   if (pointY + tooltipHeight + 20 > mapHeight) {
     transformY = -(tooltipHeight + 20)
   }
-  
+
   return {
     left: x + '%',
     top: y + '%',
@@ -406,24 +437,19 @@ const getImage = (item) => {
   if (!item) return ''
   const imageUrl = item.imageUrl || ''
   if (!imageUrl) {
-    // 没有图片时使用占位图
     return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
   }
-  // 如果已经是完整 URL，直接返回
   if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
     return imageUrl
   }
-  // 处理逗号分隔的多张图片，取第一张
   const urls = imageUrl.split(',').filter(url => url.trim())
   if (urls.length === 0) {
     return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
   }
   let first = urls[0].trim()
-  // 如果是相对路径，补全后端地址
   if (first.startsWith('/')) {
     first = `http://localhost:8081${first}`
   } else {
-    // 如果不以 / 开头，也可能需要补全（取决于存储方式）
     first = `http://localhost:8081/${first}`
   }
   return first
@@ -432,6 +458,52 @@ const getImage = (item) => {
 // ===== 路由跳转 =====
 const goSearch = () => router.push('/search')
 const goDetail = (id) => router.push(`/restaurant/${id}`)
+
+// ===== 公告相关函数 =====
+const loadNotices = async () => {
+  try {
+    const res = await axios.get('/notices/public') // 获取已发布的公告
+    if (res.data.code === 200) {
+      notices.value = res.data.data || []
+    }
+  } catch (e) {
+    console.error('加载公告失败', e)
+    // 模拟数据（方便开发）
+    notices.value = [
+      { id: 1, title: '系统升级维护通知', content: '平台将于6月30日22:00-24:00进行升级，届时将暂停服务，请谅解。', createTime: '2026-06-28 10:00:00', status: 1 },
+      { id: 2, title: '新增5家成都特色餐厅', content: '新增川西坝子、蜀九香等5家成都地道餐厅，欢迎体验。', createTime: '2026-06-27 15:30:00', status: 1 }
+    ]
+  }
+}
+
+const openNotice = (notice) => {
+  // 弹窗展示完整公告内容
+  ElMessage({
+    message: `📢 ${notice.title}\n\n${notice.content}`,
+    type: 'info',
+    duration: 2500,
+    showClose: true,
+    customClass: 'notice-message'
+  })
+}
+
+const truncateContent = (text, maxLen) => {
+  if (!text) return ''
+  return text.length > maxLen ? text.slice(0, maxLen) + '...' : text
+}
+
+const formatTime = (time) => {
+  if (!time) return ''
+  return new Date(time).toLocaleString('zh-CN', { hour12: false })
+}
+
+const getNoticeBadge = (notice) => {
+  // 3天内的公告标记为"新"
+  const createTime = new Date(notice.createTime)
+  const now = new Date()
+  const diff = (now - createTime) / (1000 * 60 * 60 * 24)
+  return diff <= 3 ? 'new' : ''
+}
 
 // ===== 加载数据 =====
 const loadStats = async () => {
@@ -460,7 +532,6 @@ const loadNewDishes = async () => {
     }
   } catch (e) {
     console.error('加载新品失败', e)
-    // 模拟数据以便显示
     newDishes.value = [
       { id: 1, dishName: '招牌烤鸭', restaurantName: '全聚德烤鸭', city: '北京', cuisine: '北京菜', dishPrice: 198, imageUrl: '/images/quanjude_duck.jpg' },
       { id: 2, dishName: '番茄牛肉锅', restaurantName: '海底捞火锅', city: '北京', cuisine: '火锅', dishPrice: 150, imageUrl: '/images/haidilao.jpg' }
@@ -563,12 +634,10 @@ const loadSeasonalTrend = async () => {
     if (res.data.code === 200 && seasonChartInstance) {
       renderSeasonChart(res.data.data)
     } else {
-      // 如果没有接口数据，渲染默认图表
       renderSeasonChart({})
     }
   } catch (e) {
     console.error('加载季节趋势失败', e)
-    // 渲染默认图表
     renderSeasonChart({})
   }
 }
@@ -636,6 +705,7 @@ const submitSuggestion = async () => {
 // ===== 生命周期 =====
 onMounted(async () => {
   await loadStats()
+  await loadNotices()      // 🆕 加载公告
   await loadNewDishes()
   await loadRankings()
   await loadNearbyMap()
@@ -714,6 +784,104 @@ onBeforeUnmount(() => {
   font-size: 12px;
   opacity: 0.9;
   margin-top: 4px;
+}
+
+/* ========== 公告区域 ========== */
+.notice-section {
+  background: linear-gradient(135deg, #fef9f0, #fff7ed);
+  border-left: 4px solid #e67e22;
+}
+.notice-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.notice-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: white;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+.notice-item:hover {
+  background: #fff8ee;
+  border-color: #f1d59a;
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.08);
+}
+.notice-badge {
+  flex-shrink: 0;
+  background: #e74c3c;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  height: 20px;
+  line-height: 20px;
+}
+.notice-badge.new {
+  background: #e74c3c;
+}
+.notice-badge:not(.new) {
+  background: transparent;
+  color: transparent;
+  width: 0;
+  padding: 0;
+}
+.notice-content {
+  flex: 1;
+  min-width: 0;
+}
+.notice-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 4px;
+}
+.notice-preview {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #999;
+}
+.notice-status {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.notice-status.published {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+.notice-status.draft {
+  background: #f5f5f5;
+  color: #999;
+}
+.notice-arrow {
+  font-size: 18px;
+  color: #ccc;
+  transition: 0.2s;
+}
+.notice-item:hover .notice-arrow {
+  color: #e67e22;
+  transform: translateX(4px);
 }
 
 /* ========== Section Card ========== */
@@ -1313,14 +1481,6 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* ========== 响应式 ========== */
-@media (max-width: 1000px) {
-  .rank-section { flex-direction: column; }
-  .map-wrap { flex-direction: column; }
-  .map-shops { width: 100%; border-left: none; border-top: 1px solid #f1e6d3; padding-left: 0; padding-top: 16px; }
-  .season-row { flex-direction: column; }
-  .season-explain { flex: none; }
-}
 /* ========== 用户建议表单 ========== */
 .suggestion-section {
   background: white;
@@ -1350,6 +1510,14 @@ onBeforeUnmount(() => {
   margin-top: 16px;
 }
 
+/* ========== 响应式 ========== */
+@media (max-width: 1000px) {
+  .rank-section { flex-direction: column; }
+  .map-wrap { flex-direction: column; }
+  .map-shops { width: 100%; border-left: none; border-top: 1px solid #f1e6d3; padding-left: 0; padding-top: 16px; }
+  .season-row { flex-direction: column; }
+  .season-explain { flex: none; }
+}
 @media (max-width: 600px) {
   .home-page { padding: 12px; }
   .hero { flex-direction: column; text-align: center; padding: 24px; }
@@ -1357,5 +1525,18 @@ onBeforeUnmount(() => {
   .section-header h2 { font-size: 16px; }
   .rank-card { min-width: 100%; }
   .suggestion-row { flex-direction: column; }
+  .notice-item { flex-wrap: wrap; gap: 8px; }
+  .notice-badge.new { display: none; }
+}
+</style>
+
+<style>
+/* 全局公告弹窗样式（非 scoped） */
+.notice-message .el-message__content {
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 300px;
+  overflow-y: auto;
+  text-align: left;
 }
 </style>
