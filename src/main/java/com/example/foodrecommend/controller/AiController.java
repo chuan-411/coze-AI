@@ -4,6 +4,8 @@ import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.CozeService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -347,8 +349,21 @@ public class AiController {
         }
 
         return cozeService.chatStream(botId, userMessage)
+                .filter(rawData -> {
+                    // 只转发 type 为 "answer" 的数据
+                    try {
+                        if (rawData.startsWith("data:")) {
+                            String json = rawData.substring(5).trim();
+                            ObjectMapper mapper = new ObjectMapper();
+                            JsonNode node = mapper.readTree(json);
+                            return "answer".equals(node.path("type").asText());
+                        }
+                        return false;
+                    } catch (Exception e) {
+                        return false;
+                    }
+                })
                 .map(rawData -> {
-                    System.out.println("📤 转发数据: " + rawData);
                     if (rawData.startsWith("event:") || rawData.startsWith("data:")) {
                         return rawData + "\n";
                     }

@@ -1,7 +1,11 @@
 <template>
   <div class="chat-box">
-    <div class="messages" ref="messagesContainer" v-loading="isLoading" element-loading-text="AI 思考中...">
-      <!-- 欢迎页 -->
+    <div v-if="isLoading" class="loading-bar">
+      <div class="loading-progress"></div>
+      <span class="loading-text">AI 思考中...</span>
+    </div>
+
+    <div class="messages" ref="messagesContainer">
       <div v-if="messages.length === 0" class="welcome">
         <p>👋 你好！我是你的智能美食助手</p>
         <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
@@ -14,24 +18,23 @@
           >{{ q }}</el-tag>
         </div>
       </div>
-      <!-- 聊天消息 -->
       <div v-else>
         <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
           <div class="bubble" v-html="formatContent(msg.content)"></div>
         </div>
-        <div v-if="isLoading && messages.length > 0 && !messages[messages.length-1].content" class="message ai">
+        <div v-if="isLoading" class="message ai">
           <div class="bubble typing">正在思考...</div>
         </div>
       </div>
     </div>
 
-    <!-- 输入区域 -->
     <div class="input-area">
       <el-input
         v-model="userInput"
         placeholder="输入你的问题，按 Enter 发送"
         clearable
         @keyup.enter="sendMessage"
+        :disabled="isLoading"
       />
       <el-button
         type="primary"
@@ -46,23 +49,14 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, nextTick, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, watch, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
-  initialMessage: {
-    type: String,
-    default: ''
-  },
-  botType: {
-    type: String,
-    default: 'recommend'
-  }
+  initialMessage: { type: String, default: '' },
+  botType: { type: String, default: 'recommend' }
 })
 
-const emit = defineEmits(['sent', 'show-home'])
-
-// ===== 智能体名称映射 =====
 const botLabels = {
   recommend: '美食推荐',
   route: '路线规划',
@@ -71,7 +65,6 @@ const botLabels = {
 }
 const currentBotLabel = computed(() => botLabels[props.botType] || '美食推荐')
 
-// ===== 存储 key =====
 const getStorageKey = () => {
   const userStr = localStorage.getItem('user')
   if (userStr) {
@@ -105,6 +98,7 @@ const selectedBot = ref(props.botType)
 const isLoading = ref(false)
 const messagesContainer = ref(null)
 let initialMessageSent = false
+let isStreaming = false
 
 const formatContent = (content) => {
   if (!content) return ''
@@ -130,31 +124,24 @@ watch(messages, (newMessages) => {
   if (newMessages.length > 0) {
     localStorage.setItem(getStorageKey(), JSON.stringify(newMessages))
   }
-  nextTick(scrollToBottom)
+  if (!isLoading.value) {
+    nextTick(scrollToBottom)
+  }
 }, { deep: true })
 
+// ===== 定位相关 =====
 const getUserPosition = () => {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
-      console.warn('⚠️ 浏览器不支持定位')
       resolve(null)
       return
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const { latitude, longitude } = position.coords
-        console.log(`📍 已获取位置: ${latitude}, ${longitude}`)
-        resolve({ latitude, longitude })
+        resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude })
       },
-      (error) => {
-        console.warn('⚠️ 定位失败:', error.message)
-        resolve(null)
-      },
-      {
-        timeout: 15000,
-        enableHighAccuracy: false,
-        maximumAge: 120000
-      }
+      () => resolve(null),
+      { timeout: 15000, enableHighAccuracy: false, maximumAge: 120000 }
     )
   })
 }
@@ -175,39 +162,37 @@ const getAddressFromCoords = async (lat, lng) => {
   } catch { return null }
 }
 
+const needLocation = (text) => {
+  if (!text) return false
+  const keywords = ['附近', '周边', '当前位置', '附近有什么', '离我', '在这里', '我附近', '旁边的', '周围的']
+  return keywords.some(kw => text.includes(kw))
+}
+
+// ===== 预设问题处理 =====
 const extractPresets = (reply) => {
   const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
   if (match) {
     const questionsText = match[1].trim()
     let questions = []
-
     const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
-    if (numbered && numbered.length > 0) {
-      questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
-    }
-
-    if (questions.length === 0 && questionsText.includes('、')) {
+    if (numbered) questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
+    if (questions.length === 0) {
       const parts = questionsText.split(/[、，,，\n]+/)
       questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
-
     if (questions.length === 0) {
       const parts = questionsText.split(/[？?]+/)
       questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
-
     if (questions.length === 0) {
       const parts = questionsText.split('\n')
       questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
-
     if (questions.length === 0) {
       const parts = questionsText.split(/[，,]+/)
       questions = parts.map(s => s.trim()).filter(s => s.length > 3)
     }
-
     questions = questions.map(q => q.replace(/[，。、！!]+$/, '').trim())
-
     if (questions.length > 0) {
       presetQuestions.value = questions.slice(0, 3)
       localStorage.setItem(getPresetsKey(), JSON.stringify(presetQuestions.value))
@@ -228,25 +213,34 @@ function askPresetQuestion(question) {
   sendMessage()
 }
 
+// ===== 核心发送消息（流式，逐字显示） =====
 async function sendMessage() {
   if (!userInput.value.trim() || isLoading.value) return
+  if (isStreaming) {
+    ElMessage.warning('正在处理上一个问题，请稍候...')
+    return
+  }
+
   let userMsg = userInput.value
 
-  try {
-    const pos = await getUserPosition()
-    if (pos) {
-      const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
-      if (addr) {
-        userMsg = `我的位置在：${addr}。${userMsg}`
-      } else {
-        userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`
+  if (needLocation(userMsg)) {
+    try {
+      const pos = await getUserPosition()
+      if (pos) {
+        const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
+        if (addr) {
+          userMsg = `我的位置在：${addr}。${userMsg}`
+        } else {
+          userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`
+        }
       }
-    }
-  } catch {}
+    } catch (e) { /* ignore */ }
+  }
 
   messages.value.push({ role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
+  isStreaming = true
 
   const aiMsgIndex = messages.value.length
   messages.value.push({ role: 'ai', content: '' })
@@ -257,6 +251,10 @@ async function sendMessage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userMsg)
     })
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`)
+    }
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
@@ -272,56 +270,75 @@ async function sendMessage() {
       buffer = lines.pop() || ''
 
       for (const line of lines) {
-        if (!line.trim()) continue
-        let data = line.trim()
-        while (data.startsWith('data:')) data = data.slice(5).trim()
-        if (data === '[DONE]') continue
+        const trimmedLine = line.trim()
+        if (!trimmedLine) continue
+
+        let data = trimmedLine
+        if (data.startsWith('data:')) {
+          data = data.slice(5).trim()
+        }
+        if (data === '[DONE]' || data === 'event:') continue
 
         try {
           const parsed = JSON.parse(data)
-          if (parsed.type === 'answer' && parsed.content) {
-            const currentContent = messages.value[aiMsgIndex].content
-            if (parsed.content !== currentContent) {
-              fullReply += parsed.content
+
+          // ✅ 只处理 type === "answer" 的事件
+          if (parsed.type === 'answer') {
+            // ✅ 关键修复：优先从 content 提取内容（因为您后端的数据主要在 content 中）
+            let text = parsed.content || parsed.reasoning_content || ''
+            if (text && typeof text === 'string') {
+              fullReply += text
               messages.value[aiMsgIndex].content = fullReply
+              localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
             }
           }
-        } catch (e) { }
+        } catch (e) {
+          // 忽略非 JSON 行
+          console.debug('跳过非 JSON 行:', data)
+        }
       }
     }
 
+    // 流结束
     const finalReply = messages.value[aiMsgIndex].content
-    extractPresets(finalReply)
-    const cleanContent = cleanReply(finalReply)
-    if (cleanContent && cleanContent.length > 0) {
-      messages.value[aiMsgIndex].content = cleanContent
+    if (finalReply) {
+      extractPresets(finalReply)
+      const cleanContent = cleanReply(finalReply)
+      if (cleanContent && cleanContent.length > 0) {
+        messages.value[aiMsgIndex].content = cleanContent
+      }
     }
 
   } catch (error) {
     console.error('请求失败:', error)
-    messages.value[aiMsgIndex].content = '（请求失败，请重试）'
-    ElMessage.error('请求失败，请检查网络')
+    if (!error.message?.includes('aborted')) {
+      messages.value[aiMsgIndex].content = '（请求失败，请重试）'
+      ElMessage.error('请求失败，请检查网络')
+    }
   } finally {
     isLoading.value = false
-    // 重置标志位，允许下次 initialMessage 触发
+    isStreaming = false
     initialMessageSent = false
+    nextTick(scrollToBottom)
   }
 }
 
-// ===== 清空消息（外部调用） =====
+// ===== 组件卸载时，不取消请求 =====
+onBeforeUnmount(() => {
+  // 什么都不做，让请求继续
+})
+
+// ===== 清空消息 =====
 const clearMessages = () => {
   messages.value = []
-  presetQuestions.value = [
-    '推荐一家特色餐厅',
-    '附近有什么好吃的？',
-    '适合美食推荐的餐厅推荐'
-  ]
+  presetQuestions.value = ['推荐一家特色餐厅', '附近有什么好吃的？', '适合美食推荐的餐厅推荐']
   initialMessageSent = false
   localStorage.removeItem(getStorageKey())
   localStorage.removeItem(getPresetsKey())
+  window.__pendingStream = null
 }
 
-// ===== 加载历史消息（外部调用） =====
+// ===== 加载历史消息 =====
 const loadHistoryMessages = (historyMessages) => {
   if (!historyMessages || historyMessages.length === 0) return
   messages.value = JSON.parse(JSON.stringify(historyMessages))
@@ -329,14 +346,13 @@ const loadHistoryMessages = (historyMessages) => {
   nextTick(scrollToBottom)
 }
 
-// ===== 暴露方法给父组件 =====
 defineExpose({
   clearMessages,
   loadHistoryMessages,
   messages
 })
 
-// ===== 监听 initialMessage 变化，自动发送 =====
+// ===== 监听 initialMessage =====
 watch(() => props.initialMessage, (newVal) => {
   if (newVal && newVal.trim() && !initialMessageSent) {
     initialMessageSent = true
@@ -350,22 +366,16 @@ watch(() => props.initialMessage, (newVal) => {
 watch(() => props.botType, (newVal) => {
   if (newVal) {
     selectedBot.value = newVal
-    const botNames = {
-      recommend: '美食推荐',
-      route: '路线规划',
-      budget: '预算测算',
-      avoidPit: '避雷测评'
-    }
-    presetQuestions.value = [
-      `推荐一家特色餐厅`,
-      `附近有什么好吃的？`,
-      `适合${botNames[newVal] || ''}的餐厅推荐`
-    ]
+    const botNames = { recommend: '美食推荐', route: '路线规划', budget: '预算测算', avoidPit: '避雷测评' }
+    presetQuestions.value = [`推荐一家特色餐厅`, `附近有什么好吃的？`, `适合${botNames[newVal] || ''}的餐厅推荐`]
   }
 }, { immediate: true })
 
 onMounted(() => {
   loadCurrentMessages()
+  if (window.__pendingStream) {
+    window.__pendingStream = null
+  }
   scrollToBottom()
 })
 </script>
@@ -378,6 +388,43 @@ onMounted(() => {
   min-height: 0;
   background: #fff;
   overflow: hidden;
+  position: relative;
+}
+
+.loading-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #f0f0f0;
+  z-index: 10;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.loading-progress {
+  position: absolute;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #f39c12, #e67e22);
+  animation: loading 1.8s infinite ease-in-out;
+}
+@keyframes loading {
+  0% { left: -100%; width: 30%; }
+  50% { left: 30%; width: 40%; }
+  100% { left: 100%; width: 30%; }
+}
+.loading-text {
+  position: relative;
+  font-size: 12px;
+  color: #e67e22;
+  background: #fff;
+  padding: 0 10px;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
 }
 
 .messages {
@@ -385,20 +432,15 @@ onMounted(() => {
   overflow-y: auto;
   padding: 16px 20px;
   background: #f8f9fa;
+  padding-top: 24px;
 }
-
 .welcome {
   text-align: center;
   color: #666;
   padding: 30px 0;
 }
-.welcome p {
-  margin: 8px 0;
-}
-.hint {
-  font-size: 13px;
-  color: #999;
-}
+.welcome p { margin: 8px 0; }
+.hint { font-size: 13px; color: #999; }
 .preset-questions {
   display: flex;
   flex-wrap: wrap;
@@ -417,14 +459,11 @@ onMounted(() => {
   background: #e67e22;
   color: #fff;
 }
-
 .message {
   display: flex;
   margin-bottom: 14px;
 }
-.message.user {
-  justify-content: flex-end;
-}
+.message.user { justify-content: flex-end; }
 .bubble {
   max-width: 80%;
   padding: 10px 16px;
@@ -448,7 +487,6 @@ onMounted(() => {
   color: #999;
   font-style: italic;
 }
-
 .input-area {
   display: flex;
   gap: 12px;
@@ -457,7 +495,5 @@ onMounted(() => {
   background: #fff;
   flex-shrink: 0;
 }
-.input-area .el-input {
-  flex: 1;
-}
+.input-area .el-input { flex: 1; }
 </style>
