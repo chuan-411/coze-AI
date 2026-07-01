@@ -1,12 +1,15 @@
 package com.example.foodrecommend.controller;
 
+import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.ReviewService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -24,14 +27,11 @@ public class ReviewController {
         return (Long) userId;
     }
 
-    /**
-     * 发表评论
-     */
     @PostMapping
-    public ApiResult<?> addReview(
-            @RequestParam Long restaurantId,
-            @RequestParam Integer rating,
-            @RequestParam(required = false) String comment,
+    public ApiResult<String> addReview(
+            @Parameter(description = "餐厅ID", example = "1") @RequestParam Long restaurantId,
+            @Parameter(description = "评分（1-5）", example = "4") @RequestParam Integer rating,
+            @Parameter(description = "评论内容", example = "味道很好") @RequestParam(required = false) String comment,
             HttpServletRequest request) {
         Long userId = getUserId(request);
         if (rating < 1 || rating > 5) {
@@ -45,11 +45,10 @@ public class ReviewController {
         }
     }
 
-    /**
-     * 删除评论
-     */
     @DeleteMapping("/{reviewId}")
-    public ApiResult<?> deleteReview(@PathVariable Long reviewId, HttpServletRequest request) {
+    public ApiResult<String> deleteReview(
+            @Parameter(description = "评论ID", example = "1") @PathVariable Long reviewId,
+            HttpServletRequest request) {
         Long userId = getUserId(request);
         boolean result = reviewService.deleteReview(userId, reviewId);
         if (result) {
@@ -59,19 +58,15 @@ public class ReviewController {
         }
     }
 
-    /**
-     * 获取餐厅评论列表
-     */
     @GetMapping("/restaurant/{restaurantId}")
-    public ApiResult<?> getReviews(@PathVariable Long restaurantId) {
+    public ApiResult<List<Review>> getReviews(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
         return ApiResult.success(reviewService.getReviewsByRestaurant(restaurantId));
     }
 
-    /**
-     * 获取餐厅平均评分
-     */
     @GetMapping("/restaurant/{restaurantId}/avg")
-    public ApiResult<?> getAvgRating(@PathVariable Long restaurantId) {
+    public ApiResult<Map<String,Object>> getAvgRating(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
         Double avg = reviewService.getAvgRating(restaurantId);
         Map<String, Object> result = new HashMap<>();
         result.put("restaurantId", restaurantId);

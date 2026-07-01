@@ -6,6 +6,7 @@ import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
+import io.swagger.v3.oas.annotations.Parameter;   // ← 新增 import
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -14,10 +15,6 @@ import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 @RestController
 @RequestMapping("/api/restaurants")
 public class RestaurantController {
@@ -31,13 +28,14 @@ public class RestaurantController {
         return ApiResult.success(restaurantMapper.selectList(null));
     }
 
+    // ===== 修改1：pageQuery 的 5 个参数全部加上 @Parameter =====
     @GetMapping("/page")
     public ApiResult<Page<Restaurant>> pageQuery(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "5") Integer pageSize,
-            @RequestParam(required = false) String city,
-            @RequestParam(required = false) String cuisine,
-            @RequestParam(required = false) String keyword) {
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页大小", example = "5") @RequestParam(defaultValue = "5") Integer pageSize,
+            @Parameter(description = "城市", example = "北京") @RequestParam(required = false) String city,
+            @Parameter(description = "菜系", example = "川菜") @RequestParam(required = false) String cuisine,
+            @Parameter(description = "关键词", example = "火锅") @RequestParam(required = false) String keyword) {
 
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
         if (StringUtils.hasText(city)) wrapper.eq("city", city);
@@ -62,15 +60,13 @@ public class RestaurantController {
         return ApiResult.success(restaurant);
     }
 
-    // --- 菜品上新轮播：取最新创建的前6家餐厅（含菜品名称/图片/价格字段） ---
-    // 为每家餐厅自动生成若干"招牌菜品"信息，避免数据库未存菜品字段时空白
+    // --- 菜品上新轮播 ---
     @GetMapping("/new-dishes")
     public ApiResult<List<Map<String, Object>>> getNewDishes() {
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
         wrapper.orderByDesc("create_time").last("LIMIT 6");
         List<Restaurant> list = restaurantMapper.selectList(wrapper);
 
-        // 为每家餐厅追加一个招牌菜（基于餐厅名+随机后缀，避免空字段）
         List<Map<String, Object>> result = new ArrayList<>();
         String[] suffixes = {"招牌", "经典", "人气", "主厨推荐", "限定"};
         for (int i = 0; i < list.size(); i++) {
@@ -82,60 +78,57 @@ public class RestaurantController {
             m.put("city", r.getCity());
             m.put("imageUrl", r.getImageUrl());
             m.put("avgPrice", r.getAvgPrice());
-            // 菜品名称 = 招牌菜后缀 + 餐厅名中的关键词
             String dishName = suffixes[i % suffixes.length] + "·" + r.getName() + "套餐";
             m.put("dishName", dishName);
-            // 菜品价格 = 餐厅人均 * 0.6~1.2，四舍五入
             BigDecimal price = (r.getAvgPrice() == null)
                     ? BigDecimal.valueOf(68)
                     : r.getAvgPrice().multiply(BigDecimal.valueOf(0.8 + (i % 5) * 0.1))
-                        .setScale(0, RoundingMode.HALF_UP);
+                    .setScale(0, RoundingMode.HALF_UP);
             m.put("dishPrice", price);
             result.add(m);
         }
         return ApiResult.success(result);
     }
 
-    // --- 排行榜：销量榜 / 好评榜 ---
+    // ===== 修改2：getRankings 的 type 参数加上 @Parameter =====
     @GetMapping("/rankings")
-    public ApiResult<List<Map<String, Object>>> getRankings(@RequestParam(defaultValue = "sales") String type) {
+    public ApiResult<List<Map<String, Object>>> getRankings(
+            @Parameter(description = "排行榜类型：sales（销量榜）或 rating（好评榜）", example = "sales")
+            @RequestParam(defaultValue = "sales") String type) {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", r.getId());
-            item.put("name", r.getName());
-            item.put("cuisine", r.getCuisine());
-            item.put("city", r.getCity());
-            item.put("rating", r.getRating());
-            item.put("avgPrice", r.getAvgPrice());
-            item.put("imageUrl", r.getImageUrl());
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", r.getId());
+                    item.put("name", r.getName());
+                    item.put("cuisine", r.getCuisine());
+                    item.put("city", r.getCity());
+                    item.put("rating", r.getRating());
+                    item.put("avgPrice", r.getAvgPrice());
+                    item.put("imageUrl", r.getImageUrl());
 
-            BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
 
-            // 销量榜：评分*500 + 基础随机数
-            if ("sales".equalsIgnoreCase(type)) {
-                int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
-                        + (r.getId().intValue() * 37) % 1200 + 500;
-                item.put("score", sales);
-                item.put("scoreLabel", "月售 " + sales + " 单");
-            }
-            // 好评榜：评分作为分值
-            else if ("rating".equalsIgnoreCase(type)) {
-                double ratingScore = rating.doubleValue() * 20;
-                item.put("score", (int) ratingScore);
-                item.put("scoreLabel", "评分 " + rating + " 星");
-            } else {
-                item.put("score", rating.multiply(BigDecimal.valueOf(50)).intValue());
-                item.put("scoreLabel", "综合评分");
-            }
-            return item;
-        }).sorted((a, b) -> ((Integer) b.get("score")).compareTo((Integer) a.get("score")))
+                    if ("sales".equalsIgnoreCase(type)) {
+                        int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
+                                + (r.getId().intValue() * 37) % 1200 + 500;
+                        item.put("score", sales);
+                        item.put("scoreLabel", "月售 " + sales + " 单");
+                    } else if ("rating".equalsIgnoreCase(type)) {
+                        double ratingScore = rating.doubleValue() * 20;
+                        item.put("score", (int) ratingScore);
+                        item.put("scoreLabel", "评分 " + rating + " 星");
+                    } else {
+                        item.put("score", rating.multiply(BigDecimal.valueOf(50)).intValue());
+                        item.put("scoreLabel", "综合评分");
+                    }
+                    return item;
+                }).sorted((a, b) -> ((Integer) b.get("score")).compareTo((Integer) a.get("score")))
                 .limit(12)
                 .collect(Collectors.toList());
         return ApiResult.success(result);
     }
 
-    // --- 季节美食折线图：各菜系月度热度 ---
+    // --- 季节美食折线图 ---
     @GetMapping("/seasonal-trend")
     public ApiResult<Map<String, Object>> getSeasonalTrend() {
         List<Restaurant> all = restaurantMapper.selectList(null);
@@ -144,10 +137,8 @@ public class RestaurantController {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        // 月份
         String[] months = {"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"};
 
-        // 菜系的季节性权重（火锅冬季高，日料春夏高，北京菜秋冬高，川菜秋冬高，粤菜全年稳）
         Map<String, int[]> seasonWeights = new HashMap<>();
         seasonWeights.put("火锅", new int[]{85, 90, 70, 45, 30, 25, 35, 40, 55, 75, 95, 98});
         seasonWeights.put("川菜", new int[]{70, 65, 55, 40, 35, 30, 45, 55, 70, 80, 85, 88});
@@ -159,7 +150,6 @@ public class RestaurantController {
         seasonWeights.put("浙菜", new int[]{70, 75, 80, 85, 80, 75, 72, 75, 80, 82, 78, 75});
         seasonWeights.put("东北菜", new int[]{55, 50, 45, 50, 60, 70, 75, 78, 80, 85, 90, 92});
 
-        // 每个菜系的数据：基础热度 + 季节性权重 + 随机偏移
         List<Map<String, Object>> series = new ArrayList<>();
         for (String cuisine : cuisines) {
             int[] weights = seasonWeights.get(cuisine);
@@ -219,20 +209,20 @@ public class RestaurantController {
     public ApiResult<List<Map<String, Object>>> getSalesTop5() {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
-            Map<String, Object> item = new LinkedHashMap<>();
-            BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-            int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
-                    + (r.getId().intValue() * 37) % 1200 + 500;
-            item.put("id", r.getId());
-            item.put("name", r.getName());
-            item.put("cuisine", r.getCuisine());
-            item.put("city", r.getCity());
-            item.put("rating", r.getRating());
-            item.put("avgPrice", r.getAvgPrice());
-            item.put("imageUrl", r.getImageUrl());
-            item.put("sales", sales);
-            return item;
-        }).sorted((a, b) -> ((Integer) b.get("sales")).compareTo((Integer) a.get("sales")))
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                    int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
+                            + (r.getId().intValue() * 37) % 1200 + 500;
+                    item.put("id", r.getId());
+                    item.put("name", r.getName());
+                    item.put("cuisine", r.getCuisine());
+                    item.put("city", r.getCity());
+                    item.put("rating", r.getRating());
+                    item.put("avgPrice", r.getAvgPrice());
+                    item.put("imageUrl", r.getImageUrl());
+                    item.put("sales", sales);
+                    return item;
+                }).sorted((a, b) -> ((Integer) b.get("sales")).compareTo((Integer) a.get("sales")))
                 .limit(5)
                 .collect(Collectors.toList());
         return ApiResult.success(result);
@@ -243,29 +233,29 @@ public class RestaurantController {
     public ApiResult<List<Map<String, Object>>> getFavoritesTop5() {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
-            Map<String, Object> item = new LinkedHashMap<>();
-            BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-            int favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
-                    + (r.getId().intValue() * 53) % 600 + 120;
-            item.put("id", r.getId());
-            item.put("name", r.getName());
-            item.put("cuisine", r.getCuisine());
-            item.put("city", r.getCity());
-            item.put("rating", r.getRating());
-            item.put("avgPrice", r.getAvgPrice());
-            item.put("imageUrl", r.getImageUrl());
-            item.put("favorites", favorites);
-            return item;
-        }).sorted((a, b) -> ((Integer) b.get("favorites")).compareTo((Integer) a.get("favorites")))
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                    int favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
+                            + (r.getId().intValue() * 53) % 600 + 120;
+                    item.put("id", r.getId());
+                    item.put("name", r.getName());
+                    item.put("cuisine", r.getCuisine());
+                    item.put("city", r.getCity());
+                    item.put("rating", r.getRating());
+                    item.put("avgPrice", r.getAvgPrice());
+                    item.put("imageUrl", r.getImageUrl());
+                    item.put("favorites", favorites);
+                    return item;
+                }).sorted((a, b) -> ((Integer) b.get("favorites")).compareTo((Integer) a.get("favorites")))
                 .limit(5)
                 .collect(Collectors.toList());
         return ApiResult.success(result);
     }
 
-    // --- 周围店铺地图坐标 ---
-    // 返回一组相对坐标（百分比），前端以 0%-100% 的方式画在二维地图上
+    // ===== 修改3：getNearbyMap 的 city 参数加上 @Parameter =====
     @GetMapping("/nearby-map")
-    public ApiResult<List<Map<String, Object>>> getNearbyMap(@RequestParam(required = false) String city) {
+    public ApiResult<List<Map<String, Object>>> getNearbyMap(
+            @Parameter(description = "城市", example = "北京") @RequestParam(required = false) String city) {
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
         if (city != null && !city.trim().isEmpty()) {
             wrapper.eq("city", city);
@@ -296,7 +286,7 @@ public class RestaurantController {
         return ApiResult.success(result);
     }
 
-    // RestaurantController.java
+    // --- 筛选选项 ---
     @GetMapping("/filters")
     public ApiResult<Map<String, List<String>>> getFilterOptions() {
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();

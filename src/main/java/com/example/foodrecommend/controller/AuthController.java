@@ -23,8 +23,9 @@ public class AuthController {
     @Autowired
     private JwtUtils jwtUtils;
 
+    // ✅ 修改1：将 ApiResult<?> 改为 ApiResult<User>
     @PostMapping("/register")
-    public ApiResult<?> register(@RequestBody RegisterRequest req) {
+    public ApiResult<User> register(@RequestBody RegisterRequest req) {
         try {
             User user = userService.register(req.getUsername(), req.getPassword(), req.getEmail());
             user.setPassword(null);
@@ -34,16 +35,16 @@ public class AuthController {
         }
     }
 
+    // ✅ 修改2：将 ApiResult<?> 改为 ApiResult<LoginResponse>
     @PostMapping("/login")
-    public ApiResult<?> login(@RequestBody LoginRequest req) {
+    public ApiResult<LoginResponse> login(@RequestBody LoginRequest req) {
         try {
             User user = userService.login(req.getUsername(), req.getPassword());
 
-            // ✅ 生成 token 时传入用户名、角色、用户ID
             String token = jwtUtils.generateToken(
                     user.getUsername(),
                     user.getRole(),
-                    user.getId()        // ✅ 新增 userId
+                    user.getId()
             );
 
             user.setPassword(null);

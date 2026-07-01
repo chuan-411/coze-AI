@@ -4,8 +4,7 @@ import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.CozeService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.swagger.v3.oas.annotations.Parameter;   // ← 新增 import
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -92,7 +91,6 @@ public class AiController {
                     : r.getAvgPrice().multiply(BigDecimal.valueOf(0.8 + (i % 5) * 0.1)).setScale(0, BigDecimal.ROUND_HALF_UP);
             item.put("dishPrice", price);
 
-            // 匹配维度（模拟）
             int taste = 30 + random.nextInt(20);
             int history = 35 + random.nextInt(20);
             int region = 100 - taste - history;
@@ -102,7 +100,6 @@ public class AiController {
                     Map.of("name", "地域", "value", region, "color", "#27ae60")
             ));
 
-            // 匹配类型：红色=高度匹配，浅蓝=新品尝试
             item.put("matchType", i % 3 == 0 ? "hot" : "new");
 
             result.add(item);
@@ -129,7 +126,7 @@ public class AiController {
     @GetMapping("/update-restaurant-keywords")
     public ApiResult<String> updateRestaurantKeywords() {
         Map<Integer, List<String>> restaurantKeywords = new HashMap<>();
-        
+
         restaurantKeywords.put(7, Arrays.asList("粤菜", "早茶", "虾饺", "叉烧包", "肠粉", "凤爪", "烧鹅", "点心"));
         restaurantKeywords.put(10, Arrays.asList("北京菜", "烤鸭", "果木烤鸭", "鸭架汤", "薄饼", "葱丝", "甜面酱"));
         restaurantKeywords.put(16, Arrays.asList("西餐", "披萨", "意式披萨", "芝士", "拉丝", "意面"));
@@ -199,7 +196,7 @@ public class AiController {
         restaurantKeywords.put(82, Arrays.asList("西北菜", "辣子鸡", "大盘鸡", "手抓饭", "烤串"));
         restaurantKeywords.put(83, Arrays.asList("西北菜", "架子肉", "烤包子", "手抓饭", "大盘鸡"));
         restaurantKeywords.put(84, Arrays.asList("西北菜", "烤肉", "红柳烤肉", "架子肉"));
-        
+
         int count = 0;
         for (Map.Entry<Integer, List<String>> entry : restaurantKeywords.entrySet()) {
             Integer id = entry.getKey();
@@ -214,7 +211,7 @@ public class AiController {
                 count++;
             }
         }
-        
+
         return ApiResult.success("成功为 " + count + " 家餐厅添加菜品关键词");
     }
 
@@ -226,13 +223,13 @@ public class AiController {
             return ApiResult.error("关键词不能为空");
         }
         System.out.println("===== 收到关键词: [" + keyword + "] =====");
-        
+
         List<Restaurant> all = restaurantMapper.selectList(null);
 
         List<Restaurant> descMatches = new ArrayList<>();
         List<Restaurant> nameMatches = new ArrayList<>();
         List<Restaurant> cuisineMatches = new ArrayList<>();
-        
+
         for (Restaurant r : all) {
             if (r.getDescription() != null) {
                 String desc = r.getDescription();
@@ -342,12 +339,14 @@ public class AiController {
     }
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<String> chatStream(@RequestParam String botType, @RequestBody String userMessage) {
+    public Flux<String> chatStream(
+            @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")  // ← 唯一改动
+            @RequestParam String botType,
+            @RequestBody String userMessage) {
         String botId = getBotIdByType(botType);
         if (botId == null) {
             return Flux.just("event: error\ndata: 无效的智能体类型\n\n");
         }
-        // 直接转发 Coze 的流，前端自己解析 type 和 content
         return cozeService.chatStream(botId, userMessage);
     }
 

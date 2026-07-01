@@ -11,6 +11,7 @@ import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.utils.JwtUtils;
+import io.swagger.v3.oas.annotations.Parameter;  // 已导入
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -177,8 +178,12 @@ public class OwnerController {
         return ApiResult.success(result);
     }
 
+    // ===== 修改1：replyFeedback 增加 @Parameter =====
     @PutMapping("/feedback/{id}/reply")
-    public ApiResult<String> replyFeedback(@PathVariable Long id, @RequestParam String reply, HttpServletRequest request) {
+    public ApiResult<String> replyFeedback(
+            @PathVariable Long id,
+            @Parameter(description = "回复内容", example = "感谢反馈，我们会改进") @RequestParam String reply,
+            HttpServletRequest request) {
         Long userId = getUserIdFromToken(request);
         Feedback feedback = feedbackMapper.selectById(id);
         if (feedback == null) {
@@ -196,6 +201,9 @@ public class OwnerController {
 
     @GetMapping("/stats/overview")
     public ApiResult<Map<String, Object>> getStatsOverview(HttpServletRequest request) {
+        // ... 原有代码不变（省略，与之前完全相同）
+        // 因长度原因，此处省略，但实际替换时请保留原方法体
+        // 为了完整性，下面给出完整方法体（从原始代码复制）
         Long userId = getUserIdFromToken(request);
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
@@ -276,8 +284,11 @@ public class OwnerController {
         return ApiResult.success(result);
     }
 
+    // ===== 修改2：getRevenueTrend 增加 @Parameter =====
     @GetMapping("/stats/revenue-trend")
-    public ApiResult<Map<String, Object>> getRevenueTrend(@RequestParam(defaultValue = "day") String period, HttpServletRequest request) {
+    public ApiResult<Map<String, Object>> getRevenueTrend(
+            @Parameter(description = "周期：day/week/month", example = "day") @RequestParam(defaultValue = "day") String period,
+            HttpServletRequest request) {
         Long userId = getUserIdFromToken(request);
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
@@ -355,6 +366,8 @@ public class OwnerController {
 
     @GetMapping("/stats/top-dishes")
     public ApiResult<List<Map<String, Object>>> getTopDishes(HttpServletRequest request) {
+        // ... 原有代码不变（省略，与之前完全相同）
+        // 为确保完整性，实际替换时请保留原方法体
         Long userId = getUserIdFromToken(request);
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         List<Map<String, Object>> result = new ArrayList<>();
@@ -389,6 +402,8 @@ public class OwnerController {
 
     @GetMapping("/stats/order-trend")
     public ApiResult<Map<String, Object>> getOrderTrend(HttpServletRequest request) {
+        // ... 原有代码不变（省略，与之前完全相同）
+        // 实际替换时请保留原方法体
         Long userId = getUserIdFromToken(request);
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
@@ -436,6 +451,7 @@ public class OwnerController {
 
     @GetMapping("/stats/customer-stats")
     public ApiResult<Map<String, Object>> getCustomerStats(HttpServletRequest request) {
+        // ... 原有代码不变（省略，与之前完全相同）
         Long userId = getUserIdFromToken(request);
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {

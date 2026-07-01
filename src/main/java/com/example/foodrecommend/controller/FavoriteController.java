@@ -1,7 +1,10 @@
 package com.example.foodrecommend.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.FavoriteService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,9 +17,6 @@ public class FavoriteController {
     @Autowired
     private FavoriteService favoriteService;
 
-    /**
-     * 获取当前用户ID（从请求属性中获取，由 JwtAuthenticationFilter 设置）
-     */
     private Long getUserId(HttpServletRequest request) {
         Object userId = request.getAttribute("userId");
         if (userId == null) {
@@ -25,11 +25,10 @@ public class FavoriteController {
         return (Long) userId;
     }
 
-    /**
-     * 添加收藏
-     */
     @PostMapping("/{restaurantId}")
-    public ApiResult<?> addFavorite(@PathVariable Long restaurantId, HttpServletRequest request) {
+    public ApiResult<Void> addFavorite(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
+            HttpServletRequest request) {
         Long userId = getUserId(request);
         boolean result = favoriteService.addFavorite(userId, restaurantId);
         if (result) {
@@ -39,11 +38,10 @@ public class FavoriteController {
         }
     }
 
-    /**
-     * 取消收藏
-     */
     @DeleteMapping("/{restaurantId}")
-    public ApiResult<?> removeFavorite(@PathVariable Long restaurantId, HttpServletRequest request) {
+    public ApiResult<Void> removeFavorite(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
+            HttpServletRequest request) {
         Long userId = getUserId(request);
         boolean result = favoriteService.removeFavorite(userId, restaurantId);
         if (result) {
@@ -53,25 +51,23 @@ public class FavoriteController {
         }
     }
 
-    /**
-     * 检查是否已收藏
-     */
     @GetMapping("/check/{restaurantId}")
-    public ApiResult<?> checkFavorite(@PathVariable Long restaurantId, HttpServletRequest request) {
+    public ApiResult<Boolean> checkFavorite(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
+            HttpServletRequest request) {
         Long userId = getUserId(request);
         boolean favorited = favoriteService.isFavorited(userId, restaurantId);
         return ApiResult.success(favorited);
     }
 
-    /**
-     * 获取我的收藏列表
-     */
+    // ✅ 正确写法：返回 Page<Restaurant>
     @GetMapping("/list")
-    public ApiResult<?> getFavorites(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
+    public ApiResult<Page<Restaurant>> getFavorites(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize,
             HttpServletRequest request) {
         Long userId = getUserId(request);
-        return ApiResult.success(favoriteService.getUserFavorites(userId, pageNum, pageSize));
+        Page<Restaurant> data = favoriteService.getUserFavorites(userId, pageNum, pageSize);
+        return ApiResult.success(data);
     }
 }

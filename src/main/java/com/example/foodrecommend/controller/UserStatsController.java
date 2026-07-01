@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.UserStatsService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,11 +29,10 @@ public class UserStatsController {
         return ApiResult.success(userStatsService.getTastePreferences(userId));
     }
 
-    // 修改：增加 days 参数
     @GetMapping("/cuisine")
     public ApiResult<Map<String, Object>> getCuisinePreferences(
             HttpServletRequest request,
-            @RequestParam(value = "days", defaultValue = "30") Integer days) {
+            @Parameter(description = "统计天数", example = "30") @RequestParam(value = "days", defaultValue = "30") Integer days) {
         Long userId = getUserId(request);
         return ApiResult.success(userStatsService.getCuisinePreferences(userId, days));
     }
