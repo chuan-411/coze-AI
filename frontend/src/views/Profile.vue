@@ -1,9 +1,7 @@
 <template>
   <div class="profile-page">
-    <!-- 左侧：个人信息 + 收藏/评论 -->
     <div class="profile-left">
       <el-card class="profile-card" shadow="hover">
-        <!-- 头像 -->
         <div class="avatar-section">
           <el-upload
             class="avatar-uploader"
@@ -20,7 +18,6 @@
           <p>{{ user?.email }}</p>
         </div>
 
-        <!-- 偏好设置 -->
         <el-form :model="form" label-width="80px" class="info-form">
           <el-form-item label="所在城市">
             <el-select v-model="form.preferCity" placeholder="请选择城市">
@@ -36,155 +33,165 @@
             <el-button type="primary" @click="saveProfile">保存设置</el-button>
           </el-form-item>
         </el-form>
-
-        <!-- Tabs -->
-        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
-          <el-tab-pane label="我的收藏" name="favorites">
-            <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:80px;"></div>
-            <div v-else-if="favorites.length === 0" class="empty">暂无收藏，去首页挑选喜欢的餐厅吧 🍽️</div>
-            <div v-else v-for="item in favorites" :key="item.id" class="favorite-item">
-              <div class="fav-info" @click="goToRestaurant(item.id)">
-                <span class="fav-name">{{ item.name }}</span>
-                <div class="fav-tags">
-                  <el-tag size="small">{{ item.city }}</el-tag>
-                  <el-tag size="small" type="success">{{ item.cuisine || '特色' }}</el-tag>
-                  <span class="price">¥{{ item.avgPrice }}</span>
-                </div>
-              </div>
-              <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
-            </div>
-          </el-tab-pane>
-          <el-tab-pane label="我的评论" name="reviews">
-            <div v-if="loadingReviews" v-loading="loadingReviews" style="min-height:80px;"></div>
-            <div v-else-if="reviews.length === 0" class="empty">暂无评论，去餐厅发表你的看法吧 💬</div>
-            <div v-else v-for="item in reviews" :key="item.id" class="review-item">
-              <div class="review-header">
-                <span class="review-restaurant">{{ item.restaurantName || '餐厅' }}</span>
-                <el-rate v-model="item.rating" disabled size="small" />
-                <span class="review-time">{{ formatTime(item.createTime) }}</span>
-              </div>
-              <p class="review-comment">{{ item.comment || '（无文字评论）' }}</p>
-              <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
-            </div>
-          </el-tab-pane>
-          <el-tab-pane label="我的反馈" name="suggestions">
-            <div v-if="loadingSuggestions || loadingFeedbacks" v-loading="loadingSuggestions || loadingFeedbacks" style="min-height:80px;"></div>
-            <div v-else>
-              <el-tabs v-model="feedbackSubTab" type="border-card">
-                <el-tab-pane label="给管理员的反馈" name="admin">
-                  <div v-if="suggestions.length === 0" class="empty">暂无反馈，去首页提交你的建议吧 💡</div>
-                  <div v-else v-for="item in suggestions" :key="item.id" class="suggestion-item">
-                    <div class="suggestion-header">
-                      <el-tag :type="getSuggestionType(item.type)" size="small">{{ item.type }}</el-tag>
-                      <span class="suggestion-title">{{ item.title }}</span>
-                      <el-tag :type="item.reply ? 'success' : 'warning'" size="small">
-                        {{ item.reply ? '已回复' : '待回复' }}
-                      </el-tag>
-                    </div>
-                    <p class="suggestion-content">{{ item.content }}</p>
-                    <div v-if="item.reply" class="suggestion-reply">
-                      <div class="reply-label">📮 管理员回复：</div>
-                      <p class="reply-content">{{ item.reply }}</p>
-                    </div>
-                    <div class="suggestion-footer">
-                      <span class="suggestion-time">{{ formatTime(item.createTime) }}</span>
-                      <span class="suggestion-status">{{ getStatusText(item.status) }}</span>
-                    </div>
-                  </div>
-                </el-tab-pane>
-                <el-tab-pane label="给商家的反馈" name="merchant">
-                  <div v-if="userFeedbacks.length === 0" class="empty">暂无反馈，去餐厅详情页给商家反馈吧 🍽️</div>
-                  <div v-else v-for="item in userFeedbacks" :key="item.id" class="feedback-item">
-                    <div class="feedback-header">
-                      <span class="feedback-restaurant">{{ item.restaurantName || '餐厅' }}</span>
-                      <el-rate v-model="item.rating" disabled size="small" />
-                      <el-tag :type="item.reply ? 'success' : 'warning'" size="small">
-                        {{ item.reply ? '已回复' : '未回复' }}
-                      </el-tag>
-                    </div>
-                    <p class="feedback-content">{{ item.content }}</p>
-                    <div v-if="item.reply" class="feedback-reply">
-                      <div class="reply-label">📮 商家回复：</div>
-                      <p class="reply-content">{{ item.reply }}</p>
-                    </div>
-                    <div class="feedback-footer">
-                      <span class="feedback-time">{{ formatTime(item.createTime) }}</span>
-                    </div>
-                  </div>
-                </el-tab-pane>
-              </el-tabs>
-            </div>
-          </el-tab-pane>
-        </el-tabs>
       </el-card>
     </div>
 
-    <!-- 右侧：数据可视化 -->
     <div class="profile-right">
-      <!-- 口味偏好环形图 -->
-      <el-card class="chart-card" shadow="hover">
-        <div class="chart-header">
-          <h3>🎯 口味偏好分析</h3>
-          <p class="chart-desc">基于您的点击、收藏记录，展示口味偏好分布</p>
-        </div>
-        <div ref="tasteChartRef" class="chart-container" v-loading="loadingTaste"></div>
-        <div class="chart-tip">
-          <el-tag type="warning" size="small">💡 点击扇形可查看该口味推荐菜品</el-tag>
-        </div>
-      </el-card>
-
-      <!-- 食材/菜系雷达图 -->
-      <el-card class="chart-card" shadow="hover">
-        <div class="chart-header">
-          <h3>📊 菜系偏好雷达图</h3>
-          <div class="time-switch">
-            <el-radio-group v-model="radarTimeRange" size="small" @change="onRangeChange">
-              <el-radio-button value="7">近7天</el-radio-button>
-              <el-radio-button value="30">近30天</el-radio-button>
-            </el-radio-group>
+      <div class="content-grid">
+        <el-card class="content-card" shadow="hover">
+          <div class="card-header">
+            <h3>❤️ 我的收藏</h3>
+            <span class="card-count">{{ favorites.length }}</span>
           </div>
-        </div>
-        <div ref="radarChartRef" class="chart-container radar" v-loading="loadingRadar"></div>
-        <div class="radar-tip">
-          <span class="new-try">🌱 近期新尝试：<el-tag type="success" size="small">{{ summaryData.newTryCuisine || '西餐' }}</el-tag></span>
-        </div>
-      </el-card>
-
-      <!-- 消费频次折线图 -->
-      <el-card class="chart-card" shadow="hover">
-        <div class="chart-header">
-          <h3>📈 消费频次趋势</h3>
-          <p class="chart-desc">近30天用餐记录，帮您发现用餐规律</p>
-        </div>
-        <div ref="consumeChartRef" class="chart-container" v-loading="loadingConsume"></div>
-        <div class="consume-tip">
-          <div class="tip-item" v-if="consumeData.peakDate">
-            <el-tag type="danger" size="small">🔥 峰值 {{ consumeData.peakDate }}：{{ consumeData.peakLabel }}</el-tag>
+          <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:60px;"></div>
+          <div v-else-if="favorites.length === 0" class="empty">暂无收藏</div>
+          <div v-else class="card-content">
+            <div v-for="item in favorites.slice(0, 5)" :key="item.id" class="list-item">
+              <div class="item-info" @click="goToRestaurant(item.id)">
+                <span class="item-name">{{ item.name }}</span>
+                <span class="item-tag">{{ item.city }}</span>
+              </div>
+              <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
+            </div>
+            <div v-if="favorites.length > 5" class="more-link" @click="goToRoute('/favorites')">查看全部 →</div>
           </div>
-          <div class="tip-item" v-if="consumeData.lowTip">
-            <el-tag type="info" size="small">{{ consumeData.lowTip }}</el-tag>
-          </div>
-        </div>
-      </el-card>
+        </el-card>
 
-      <!-- 饮食开销环形图 -->
-      <el-card class="chart-card" shadow="hover">
-        <div class="chart-header">
-          <h3>💰 饮食开销分布</h3>
-          <p class="chart-desc">了解您的美食消费去向，合理规划开支</p>
-        </div>
-        <div ref="expenseChartRef" class="chart-container expense" v-loading="loadingExpense"></div>
-        <div class="expense-summary">
-          <span class="total-expense">本月总支出：<strong>¥{{ summaryData.totalExpense || 0 }}</strong></span>
-          <span class="top-category">最爱消费：<el-tag type="warning" size="small">{{ summaryData.topCategory || '正餐' }}</el-tag></span>
-        </div>
-      </el-card>
+        <el-card class="content-card" shadow="hover">
+          <div class="card-header">
+            <h3>💬 我的评论</h3>
+            <span class="card-count">{{ reviews.length }}</span>
+          </div>
+          <div v-if="loadingReviews" v-loading="loadingReviews" style="min-height:60px;"></div>
+          <div v-else-if="reviews.length === 0" class="empty">暂无评论</div>
+          <div v-else class="card-content">
+            <div v-for="item in reviews.slice(0, 5)" :key="item.id" class="list-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.restaurantName || '餐厅' }}</span>
+                <el-rate v-model="item.rating" disabled size="small" />
+              </div>
+              <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
+            </div>
+            <div v-if="reviews.length > 5" class="more-link" @click="goToRoute('/reviews')">查看全部 →</div>
+          </div>
+        </el-card>
+
+        <el-card class="content-card" shadow="hover">
+          <div class="card-header">
+            <h3>🛒 我的订单</h3>
+            <span class="card-count">{{ orders.length }}</span>
+          </div>
+          <div v-if="loadingOrders" v-loading="loadingOrders" style="min-height:60px;"></div>
+          <div v-else-if="orders.length === 0" class="empty">暂无订单</div>
+          <div v-else class="card-content">
+            <div v-for="item in orders.slice(0, 5)" :key="item.id" class="order-item">
+              <div class="order-header">
+                <span class="order-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+                <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
+              </div>
+              <div class="order-info">
+                <span class="order-amount">¥{{ formatMoney(item.totalAmount) }}</span>
+                <span class="order-time">{{ formatTimeShort(item.createTime) }}</span>
+              </div>
+            </div>
+            <div v-if="orders.length > 5" class="more-link" @click="goToRoute('/orders')">查看全部 →</div>
+          </div>
+        </el-card>
+
+        <el-card class="content-card" shadow="hover">
+          <div class="card-header">
+            <h3>📮 我的反馈</h3>
+            <span class="card-count">{{ suggestions.length + userFeedbacks.length }}</span>
+          </div>
+          <div v-if="loadingSuggestions || loadingFeedbacks" v-loading="loadingSuggestions || loadingFeedbacks" style="min-height:60px;"></div>
+          <div v-else-if="suggestions.length === 0 && userFeedbacks.length === 0" class="empty">暂无反馈</div>
+          <div v-else class="card-content">
+            <div v-for="item in suggestions.slice(0, 3)" :key="'s-' + item.id" class="list-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.title }}</span>
+                <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '待回复' }}</el-tag>
+              </div>
+            </div>
+            <div v-for="item in userFeedbacks.slice(0, 3)" :key="'f-' + item.id" class="list-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.restaurantName || '餐厅' }}</span>
+                <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '未回复' }}</el-tag>
+              </div>
+            </div>
+          </div>
+        </el-card>
+
+        <el-card class="content-card" shadow="hover">
+          <div class="card-header">
+            <h3>📅 我的预约</h3>
+            <span class="card-count">{{ reservations.length }}</span>
+          </div>
+          <div v-if="loadingReservations" v-loading="loadingReservations" style="min-height:60px;"></div>
+          <div v-else-if="reservations.length === 0" class="empty">暂无预约</div>
+          <div v-else class="card-content">
+            <div v-for="item in reservations.slice(0, 5)" :key="item.id" class="reservation-item">
+              <div class="reservation-header">
+                <span class="reservation-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+                <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
+              </div>
+              <div class="reservation-info">
+                <span class="reservation-date">{{ formatDate(item.reserveDate) }} {{ item.reserveTime }}</span>
+                <span class="reservation-people">{{ item.peopleCount }}人</span>
+              </div>
+              <el-button type="danger" size="small" plain @click="cancelReservation(item.id)" v-if="item.status === 0 || item.status === 1">取消预约</el-button>
+            </div>
+            <div v-if="reservations.length > 5" class="more-link" @click="goToRoute('/reservations')">查看全部 →</div>
+          </div>
+        </el-card>
+      </div>
+
+      <div class="charts-section">
+        <el-card class="chart-card" shadow="hover">
+          <div class="chart-header">
+            <h3>🎯 口味偏好分析</h3>
+            <p class="chart-desc">基于您的点击、收藏记录，展示口味偏好分布</p>
+          </div>
+          <div ref="tasteChartRef" class="chart-container" v-loading="loadingTaste"></div>
+        </el-card>
+
+        <el-card class="chart-card" shadow="hover">
+          <div class="chart-header">
+            <h3>📊 菜系偏好雷达图</h3>
+            <div class="time-switch">
+              <el-radio-group v-model="radarTimeRange" size="small" @change="onRangeChange">
+                <el-radio-button value="7">近7天</el-radio-button>
+                <el-radio-button value="30">近30天</el-radio-button>
+              </el-radio-group>
+            </div>
+          </div>
+          <div ref="radarChartRef" class="chart-container radar" v-loading="loadingRadar"></div>
+        </el-card>
+
+        <el-card class="chart-card" shadow="hover">
+          <div class="chart-header">
+            <h3>📈 消费频次趋势</h3>
+            <p class="chart-desc">近30天用餐记录，帮您发现用餐规律</p>
+          </div>
+          <div ref="consumeChartRef" class="chart-container" v-loading="loadingConsume"></div>
+        </el-card>
+
+        <el-card class="chart-card" shadow="hover">
+          <div class="chart-header">
+            <h3>💰 饮食开销分布</h3>
+            <p class="chart-desc">了解您的美食消费去向，合理规划开支</p>
+          </div>
+          <div ref="expenseChartRef" class="chart-container expense" v-loading="loadingExpense"></div>
+          <div class="expense-summary">
+            <span class="total-expense">本月总支出：<strong>¥{{ summaryData.totalExpense || 0 }}</strong></span>
+          </div>
+        </el-card>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, nextTick, watch } from 'vue'
+import { ref, reactive, onMounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -195,48 +202,47 @@ const router = useRouter()
 const token = computed(() => localStorage.getItem('token'))
 
 const user = ref(null)
-const activeTab = ref('favorites')
 const favorites = ref([])
 const reviews = ref([])
 const suggestions = ref([])
 const userFeedbacks = ref([])
+const orders = ref([])
+const reservations = ref([])
+
 const loadingFavorites = ref(false)
 const loadingReviews = ref(false)
 const loadingSuggestions = ref(false)
 const loadingFeedbacks = ref(false)
-const feedbackSubTab = ref('admin')
+const loadingOrders = ref(false)
+const loadingReservations = ref(false)
 
 const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
 const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
 
 const form = reactive({ preferCity: '', preferCuisine: '' })
 
-// ===== 图表数据 =====
 const tasteData = ref([])
 const radarData = ref({ indicators: [], values: [] })
 const consumeData = ref({ dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' })
 const expenseData = ref([])
 const summaryData = ref({ newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' })
 
-// ===== 加载状态 =====
 const loadingTaste = ref(false)
 const loadingRadar = ref(false)
 const loadingConsume = ref(false)
 const loadingExpense = ref(false)
 
-// ===== 图表引用 =====
 const tasteChartRef = ref(null)
 const radarChartRef = ref(null)
 const consumeChartRef = ref(null)
 const expenseChartRef = ref(null)
-const radarTimeRange = ref('30')  // 默认30天
+const radarTimeRange = ref('30')
 
 let tasteChart = null
 let radarChart = null
 let consumeChart = null
 let expenseChart = null
 
-// ===== 获取口味推荐 =====
 const getTasteRecommend = (taste) => {
   const recommends = {
     '辣': '川菜、湘菜餐厅推荐',
@@ -253,7 +259,6 @@ const getTasteRecommend = (taste) => {
   return recommends[taste] || '更多相关餐厅'
 }
 
-// ===== 加载用户信息 =====
 const loadProfile = async () => {
   try {
     const res = await axios.get('/user/profile')
@@ -261,7 +266,6 @@ const loadProfile = async () => {
       user.value = res.data.data
       form.preferCity = user.value.preferCity || ''
       form.preferCuisine = user.value.preferCuisine || ''
-      
       const userStr = localStorage.getItem('user')
       if (userStr) {
         const existingUser = JSON.parse(userStr)
@@ -275,14 +279,12 @@ const loadProfile = async () => {
   }
 }
 
-// ===== 保存偏好 =====
 const saveProfile = async () => {
   try {
     const res = await axios.put('/user/profile', form)
     if (res.data.code === 200) {
       ElMessage.success('保存成功')
       loadProfile()
-      
       const userStr = localStorage.getItem('user')
       if (userStr) {
         const existingUser = JSON.parse(userStr)
@@ -298,7 +300,6 @@ const saveProfile = async () => {
   }
 }
 
-// ===== 头像上传 =====
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
     user.value.avatar = res.data
@@ -315,7 +316,6 @@ const getAvatarUrl = (path) => {
   return path.startsWith('http') ? path : path
 }
 
-// ===== 收藏/评论 =====
 const loadFavorites = async () => {
   loadingFavorites.value = true
   try {
@@ -360,6 +360,28 @@ const loadUserFeedbacks = async () => {
     loadingFeedbacks.value = false
   }
 }
+const loadOrders = async () => {
+  loadingOrders.value = true
+  try {
+    const res = await axios.get('/orders/my')
+    if (res.data.code === 200) {
+      orders.value = res.data.data || []
+    }
+  } finally {
+    loadingOrders.value = false
+  }
+}
+const loadReservations = async () => {
+  loadingReservations.value = true
+  try {
+    const res = await axios.get('/reservations/my')
+    if (res.data.code === 200) {
+      reservations.value = res.data.data || []
+    }
+  } finally {
+    loadingReservations.value = false
+  }
+}
 
 const removeFavorite = async (id) => {
   try {
@@ -381,26 +403,56 @@ const deleteReview = async (id) => {
   }
 }
 
-const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
-const handleTabClick = (tab) => {
-  if (tab.props.name === 'favorites') loadFavorites()
-  if (tab.props.name === 'reviews') loadReviews()
-  if (tab.props.name === 'suggestions') {
-    loadSuggestions()
-    loadUserFeedbacks()
+const cancelReservation = async (id) => {
+  try {
+    await axios.put(`/reservations/${id}/status`, null, { params: { status: 3 } })
+    ElMessage.success('预约已取消')
+    loadReservations()
+  } catch {
+    ElMessage.error('操作失败')
   }
 }
+
+const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
+const goToRoute = (route) => router.push(route)
+
 const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
-const getSuggestionType = (type) => {
-  const map = { '功能建议': 'success', 'Bug反馈': 'danger', '服务建议': 'warning', '其他': 'info' }
-  return map[type] || 'info'
-}
-const getStatusText = (status) => {
-  const map = { 'pending': '待处理', 'processing': '处理中', 'resolved': '已解决', 'rejected': '已拒绝' }
-  return map[status] || '未知'
+const formatTimeShort = (time) => time ? new Date(time).toLocaleDateString('zh-CN') : ''
+const formatDate = (date) => {
+  if (!date) return ''
+  return new Date(date).toLocaleDateString('zh-CN')
 }
 
-// ===== 加载统计数据 =====
+const getOrderStatusType = (status) => {
+  const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
+  return map[status] || 'info'
+}
+
+const getReservationStatusType = (status) => {
+  switch (status) {
+    case 0: return 'warning'
+    case 1: return 'success'
+    case 2: return 'info'
+    case 3: return 'danger'
+    default: return 'default'
+  }
+}
+
+const getReservationStatusText = (status) => {
+  switch (status) {
+    case 0: return '待确认'
+    case 1: return '已确认'
+    case 2: return '已完成'
+    case 3: return '已取消'
+    default: return '未知'
+  }
+}
+
+const formatMoney = (value) => {
+  if (!value) return '0.00'
+  return Number(value).toFixed(2)
+}
+
 const loadTasteData = async () => {
   loadingTaste.value = true
   try {
@@ -424,7 +476,6 @@ const loadTasteData = async () => {
   }
 }
 
-// ----- 修改：loadRadarData 增加 days 参数 -----
 const loadRadarData = async (days = 30) => {
   loadingRadar.value = true
   try {
@@ -434,14 +485,12 @@ const loadRadarData = async (days = 30) => {
     }
   } catch (e) {
     console.error('加载雷达数据失败', e)
-    // fallback 模拟数据（仅用于开发调试，实际应使用真实数据）
     radarData.value = {
       indicators: ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐'],
       values: days === 7 ? [85, 50, 65, 95, 30, 45, 25] : [80, 60, 70, 90, 40, 55, 30]
     }
   } finally {
     loadingRadar.value = false
-    // 等待 DOM 更新后重新渲染雷达图
     nextTick(() => {
       if (radarChart) {
         updateRadarChart()
@@ -452,9 +501,7 @@ const loadRadarData = async (days = 30) => {
   }
 }
 
-// ----- 新增：切换时间范围时调用 -----
 const onRangeChange = (val) => {
-  // val 是字符串 '7' 或 '30'
   loadRadarData(parseInt(val))
 }
 
@@ -507,18 +554,14 @@ const loadSummary = async () => {
   }
 }
 
-// ===== 初始化口味偏好环形图 =====
 const initTasteChart = () => {
   if (!tasteChartRef.value) return
   if (tasteChartRef.value.clientWidth === 0 || tasteChartRef.value.clientHeight === 0) return
-
   if (tasteChart) {
     tasteChart.dispose()
     tasteChart = null
   }
-
   tasteChart = echarts.init(tasteChartRef.value)
-
   const data = tasteData.value.map(item => ({
     name: item.name,
     value: item.value,
@@ -533,7 +576,6 @@ const initTasteChart = () => {
       }[item.name] || '#e67e22'
     }
   }))
-
   const option = {
     tooltip: {
       trigger: 'item',
@@ -576,35 +618,27 @@ const initTasteChart = () => {
       data: data
     }]
   }
-
   tasteChart.setOption(option)
-
   tasteChart.on('click', (params) => {
     router.push(`/search?flavor=${encodeURIComponent(params.name)}`)
   })
 }
 
-// ===== 初始化雷达图 =====
 const initRadarChart = () => {
   if (!radarChartRef.value) return
   if (radarChartRef.value.clientWidth === 0 || radarChartRef.value.clientHeight === 0) return
-
   if (radarChart) {
     radarChart.dispose()
     radarChart = null
   }
-
   radarChart = echarts.init(radarChartRef.value)
   updateRadarChart()
 }
 
-// ----- 修改：移除随机缩放逻辑，直接使用 radarData.values -----
 const updateRadarChart = () => {
   if (!radarChart) return
-
   const indicators = radarData.value.indicators || ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐']
   const values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30]
-
   const option = {
     tooltip: { trigger: 'item' },
     radar: {
@@ -639,25 +673,19 @@ const updateRadarChart = () => {
       }]
     }]
   }
-
   radarChart.setOption(option)
 }
 
-// ===== 初始化消费频次折线图 =====
 const initConsumeChart = () => {
   if (!consumeChartRef.value) return
   if (consumeChartRef.value.clientWidth === 0 || consumeChartRef.value.clientHeight === 0) return
-
   if (consumeChart) {
     consumeChart.dispose()
     consumeChart = null
   }
-
   consumeChart = echarts.init(consumeChartRef.value)
-
   const dates = consumeData.value.dates || []
   const values = consumeData.value.values || []
-
   if (dates.length === 0) {
     const now = new Date()
     for (let i = 29; i >= 0; i--) {
@@ -669,7 +697,6 @@ const initConsumeChart = () => {
     consumeData.value.dates = dates
     consumeData.value.values = values
   }
-
   const option = {
     tooltip: {
       trigger: 'axis',
@@ -721,22 +748,17 @@ const initConsumeChart = () => {
       }
     }]
   }
-
   consumeChart.setOption(option)
 }
 
-// ===== 初始化开销环形图 =====
 const initExpenseChart = () => {
   if (!expenseChartRef.value) return
   if (expenseChartRef.value.clientWidth === 0 || expenseChartRef.value.clientHeight === 0) return
-
   if (expenseChart) {
     expenseChart.dispose()
     expenseChart = null
   }
-
   expenseChart = echarts.init(expenseChartRef.value)
-
   const data = expenseData.value.length > 0 ? expenseData.value : [
     { name: '正餐', value: 1200 },
     { name: '奶茶甜品', value: 350 },
@@ -745,9 +767,7 @@ const initExpenseChart = () => {
     { name: '外卖', value: 400 },
     { name: '堂食', value: 300 }
   ]
-
   const colors = ['#e67e22', '#f39c12', '#e74c3c', '#27ae60', '#3498db', '#8e44ad']
-
   const option = {
     tooltip: {
       trigger: 'item',
@@ -783,11 +803,9 @@ const initExpenseChart = () => {
       }))
     }]
   }
-
   expenseChart.setOption(option)
 }
 
-// ===== 窗口大小变化 =====
 const handleResize = () => {
   tasteChart?.resize()
   radarChart?.resize()
@@ -795,7 +813,6 @@ const handleResize = () => {
   expenseChart?.resize()
 }
 
-// ===== 初始化所有图表 =====
 const initAllCharts = () => {
   setTimeout(() => {
     initTasteChart()
@@ -805,22 +822,21 @@ const initAllCharts = () => {
   }, 300)
 }
 
-// ----- 删除原有的 watch(radarTimeRange) 和随机处理，改用 onRangeChange -----
-// 不再需要 watch，因为 onRangeChange 会主动加载数据
-
 onMounted(async () => {
   await loadProfile()
-  loadFavorites()
-
-  // 先加载所有数据（默认30天）
   await Promise.all([
+    loadFavorites(),
+    loadReviews(),
+    loadSuggestions(),
+    loadUserFeedbacks(),
+    loadOrders(),
+    loadReservations(),
     loadTasteData(),
-    loadRadarData(30),    // 显式传入30
+    loadRadarData(30),
     loadConsumeData(),
     loadExpenseData(),
     loadSummary()
   ])
-
   await nextTick()
   initAllCharts()
   window.addEventListener('resize', handleResize)
@@ -837,7 +853,7 @@ onMounted(async () => {
 }
 
 .profile-left {
-  width: 360px;
+  width: 320px;
   flex-shrink: 0;
 }
 
@@ -849,11 +865,184 @@ onMounted(async () => {
 
 .profile-right {
   flex: 1;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   min-width: 0;
+  overflow-y: auto;
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.charts-section {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.content-card {
+  padding: 16px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #2c3e50;
+}
+
+.card-count {
+  background: #f5f0eb;
+  color: #e67e22;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.card-content {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.empty {
+  text-align: center;
+  color: #999;
+  padding: 20px 0;
+  font-size: 13px;
+}
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.list-item:last-child {
+  border-bottom: none;
+}
+
+.item-info {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.item-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-tag {
+  font-size: 11px;
+  color: #999;
+  margin-right: 6px;
+}
+
+.order-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.order-item:last-child {
+  border-bottom: none;
+}
+
+.order-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.order-restaurant {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
+.order-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.order-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e67e22;
+}
+
+.order-time {
+  font-size: 11px;
+  color: #999;
+}
+
+.reservation-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.reservation-item:last-child {
+  border-bottom: none;
+}
+
+.reservation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.reservation-restaurant {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
+.reservation-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.reservation-date {
+  font-size: 12px;
+  color: #666;
+}
+
+.reservation-people {
+  font-size: 12px;
+  color: #999;
+}
+
+.more-link {
+  text-align: center;
+  color: #e67e22;
+  font-size: 12px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.more-link:hover {
+  text-decoration: underline;
 }
 
 .chart-card {
@@ -899,29 +1088,11 @@ onMounted(async () => {
   min-height: 180px;
 }
 
-.chart-tip,
-.radar-tip,
-.consume-tip,
 .expense-summary {
   padding: 8px 0;
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.tip-item {
-  display: inline-flex;
-}
-
-.new-try {
   font-size: 13px;
   color: #666;
-}
-
-.expense-summary {
-  justify-content: space-between;
-  font-size: 13px;
-  color: #666;
+  text-align: center;
 }
 
 .total-expense strong {
@@ -979,181 +1150,10 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
-.favorite-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.fav-info {
-  flex: 1;
-  cursor: pointer;
-}
-
-.fav-name {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.fav-tags {
-  display: flex;
-  gap: 6px;
-  margin-top: 4px;
-  flex-wrap: wrap;
-}
-
-.fav-tags .price {
-  font-weight: 700;
-  color: #e67e22;
-}
-
-.review-item {
-  padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.review-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.review-restaurant {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.review-time {
-  color: #999;
-  font-size: 11px;
-  margin-left: auto;
-}
-
-.review-comment {
-  margin: 6px 0;
-  color: #555;
-  font-size: 13px;
-}
-
-.suggestion-item {
-  padding: 12px 0;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.suggestion-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-
-.suggestion-title {
-  font-weight: 600;
-  font-size: 14px;
-  flex: 1;
-}
-
-.suggestion-content {
-  margin: 6px 0;
-  color: #555;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.suggestion-reply {
-  background: #f0f9ff;
-  border-left: 3px solid #3498db;
-  padding: 10px;
-  margin: 8px 0;
-  border-radius: 0 4px 4px 0;
-}
-
-.reply-label {
-  font-size: 12px;
-  color: #3498db;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.reply-content {
-  margin: 0;
-  color: #444;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.suggestion-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.suggestion-time {
-  color: #999;
-  font-size: 11px;
-}
-
-.suggestion-status {
-  font-size: 12px;
-  color: #666;
-}
-
-.feedback-item {
-  padding: 12px 0;
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.feedback-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-
-.feedback-restaurant {
-  font-weight: 600;
-  font-size: 14px;
-  color: #2c3e50;
-}
-
-.feedback-content {
-  margin: 6px 0;
-  color: #555;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.feedback-reply {
-  background: #f0f9ff;
-  border-left: 3px solid #3498db;
-  padding: 10px;
-  margin: 8px 0;
-  border-radius: 0 4px 4px 0;
-}
-
-.feedback-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.feedback-time {
-  color: #999;
-  font-size: 11px;
-}
-
-.empty {
-  text-align: center;
-  color: #999;
-  padding: 30px 0;
-  font-size: 13px;
+@media (max-width: 1400px) {
+  .content-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 @media (max-width: 1200px) {
@@ -1168,17 +1168,20 @@ onMounted(async () => {
   .profile-card {
     height: auto;
   }
-  .profile-right {
-    display: flex;
-    flex-direction: column;
+  .content-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .charts-section {
+    grid-template-columns: 1fr;
   }
   .chart-card {
     height: 350px;
   }
-  .chart-container,
-  .chart-container.radar,
-  .chart-container.expense {
-    min-height: 200px;
+}
+
+@media (max-width: 768px) {
+  .content-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.OrderMapper;
+import com.example.foodrecommend.dao.ReservationMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
 import com.example.foodrecommend.entity.Order;
+import com.example.foodrecommend.entity.Reservation;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
@@ -44,6 +46,12 @@ public class OwnerController {
 
     @Autowired
     private OrderMapper orderMapper;
+
+    @Autowired
+    private ReservationMapper reservationMapper;
+
+    @Autowired
+    private com.example.foodrecommend.dao.UserMapper userMapper;
 
     // ✅ 获取当前商家的所有店铺（列表）
     @GetMapping("/restaurants")
@@ -192,6 +200,84 @@ public class OwnerController {
         feedback.setReplyTime(LocalDateTime.now());
         feedbackMapper.updateById(feedback);
         return ApiResult.success("回复成功");
+    }
+
+    @GetMapping("/reservations")
+    public ApiResult<List<Map<String, Object>>> getMyReservations(HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            return ApiResult.success(List.of());
+        }
+        List<Long> restaurantIds = restaurants.stream()
+                .map(Restaurant::getId)
+                .collect(Collectors.toList());
+        QueryWrapper<Reservation> wrapper = new QueryWrapper<>();
+        wrapper.in("restaurant_id", restaurantIds);
+        wrapper.orderByDesc("create_time");
+        List<Reservation> reservations = reservationMapper.selectList(wrapper);
+
+        List<Long> userIds = reservations.stream()
+                .map(Reservation::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<Long, String> userNameMap = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            List<com.example.foodrecommend.entity.User> users = userMapper.selectBatchIds(userIds);
+            users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
+        }
+
+        List<Map<String, Object>> result = reservations.stream().map(r -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", r.getId());
+            map.put("reserveNo", r.getReserveNo());
+            map.put("userId", r.getUserId());
+            map.put("username", userNameMap.get(r.getUserId()));
+            map.put("restaurantId", r.getRestaurantId());
+            map.put("reserveDate", r.getReserveDate());
+            map.put("reserveTime", r.getReserveTime());
+            map.put("peopleCount", r.getPeopleCount());
+            map.put("contactName", r.getContactName());
+            map.put("contactPhone", r.getContactPhone());
+            map.put("remark", r.getRemark());
+            map.put("status", r.getStatus());
+            map.put("statusText", getReservationStatusText(r.getStatus()));
+            map.put("createTime", r.getCreateTime());
+            return map;
+        }).collect(Collectors.toList());
+        return ApiResult.success(result);
+    }
+
+    @PutMapping("/reservation/{id}/status")
+    public ApiResult<String> updateReservationStatus(@PathVariable Long id, @RequestParam Integer status, HttpServletRequest request) {
+        Long userId = getUserIdFromToken(request);
+        Reservation reservation = reservationMapper.selectById(id);
+        if (reservation == null) {
+            return ApiResult.error("预约不存在");
+        }
+        Restaurant restaurant = restaurantMapper.selectById(reservation.getRestaurantId());
+        if (restaurant == null || !userId.equals(restaurant.getUserId())) {
+            return ApiResult.error("无权修改此预约");
+        }
+        if (status < 0 || status > 3) {
+            return ApiResult.error("无效的预约状态");
+        }
+        reservation.setStatus(status);
+        reservation.setUpdateTime(LocalDateTime.now());
+        reservationMapper.updateById(reservation);
+        return ApiResult.success("预约状态更新成功");
+    }
+
+    private String getReservationStatusText(Integer status) {
+        switch (status) {
+            case 0: return "待确认";
+            case 1: return "已确认";
+            case 2: return "已完成";
+            case 3: return "已取消";
+            default: return "未知";
+        }
     }
 
     @GetMapping("/stats/overview")

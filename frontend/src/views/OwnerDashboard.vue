@@ -179,6 +179,50 @@
         <el-empty v-if="!loadingFeedbacks && feedbacks.length === 0" description="暂无用户反馈" />
       </el-tab-pane>
 
+      <el-tab-pane label="预约管理" name="reservations">
+        <div class="toolbar">
+          <el-select v-model="reservationFilter" placeholder="全部状态" size="small" style="width: 150px">
+            <el-option label="全部" value="" />
+            <el-option label="待确认" :value="0" />
+            <el-option label="已确认" :value="1" />
+            <el-option label="已完成" :value="2" />
+            <el-option label="已取消" :value="3" />
+          </el-select>
+        </div>
+        <div v-if="loadingReservations" v-loading="loadingReservations" style="min-height: 200px;"></div>
+        <el-table v-else :data="filteredReservations" border style="width:100%">
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="reserveNo" label="预约编号" width="150" />
+          <el-table-column prop="username" label="用户" width="100" />
+          <el-table-column prop="reserveDate" label="预约日期" width="120">
+            <template #default="{row}">
+              {{ formatDate(row.reserveDate) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="reserveTime" label="预约时间" width="100" />
+          <el-table-column prop="peopleCount" label="人数" width="80" />
+          <el-table-column prop="contactName" label="联系人" width="100" />
+          <el-table-column prop="contactPhone" label="联系电话" width="130" />
+          <el-table-column prop="remark" label="备注" min-width="150" />
+          <el-table-column label="状态" width="100">
+            <template #default="{row}">
+              <el-tag :type="getReservationStatusType(row.status)">
+                {{ getReservationStatusText(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="预约时间" width="180" />
+          <el-table-column label="操作" width="200">
+            <template #default="{row}">
+              <el-button size="small" type="primary" @click="confirmReservation(row)" v-if="row.status === 0">确认预约</el-button>
+              <el-button size="small" type="success" @click="completeReservation(row)" v-if="row.status === 1">标记完成</el-button>
+              <el-button size="small" type="danger" @click="cancelReservation(row)">取消预约</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="!loadingReservations && reservations.length === 0" description="暂无预约记录" />
+      </el-tab-pane>
+
       <el-tab-pane label="数据报表" name="stats">
         <div class="stats-container">
           <div class="chart-row">
@@ -329,7 +373,11 @@ const feedbackFilter = ref('')
 
 const loadingUnbound = ref(false)
 const loadingFeedbacks = ref(false)
+const loadingReservations = ref(false)
 const bindingId = ref(null)
+
+const reservations = ref([])
+const reservationFilter = ref('')
 
 const dialogVisible = ref(false)
 const dialogTitle = ref('创建店铺')
@@ -420,6 +468,15 @@ const loadFeedbacks = async () => {
     if (res.data.code === 200) feedbacks.value = res.data.data || []
   } catch (error) { console.error('加载反馈失败', error) }
   finally { loadingFeedbacks.value = false }
+}
+
+const loadReservations = async () => {
+  loadingReservations.value = true
+  try {
+    const res = await axios.get('owner/reservations')
+    if (res.data.code === 200) reservations.value = res.data.data || []
+  } catch (error) { console.error('加载预约失败', error) }
+  finally { loadingReservations.value = false }
 }
 
 const loadStatsOverview = async () => {
@@ -541,6 +598,7 @@ const handleTabClick = (tab) => {
   if (tab.props.name === 'restaurants') loadRestaurants()
   if (tab.props.name === 'bind') loadUnboundRestaurants()
   if (tab.props.name === 'feedbacks') loadFeedbacks()
+  if (tab.props.name === 'reservations') loadReservations()
   if (tab.props.name === 'stats') {
     loadRevenueTrend()
     loadOrderTrend()
@@ -560,6 +618,61 @@ const filteredFeedbacks = computed(() => {
   if (feedbackFilter.value === 'replied') return feedbacks.value.filter(f => f.reply)
   return feedbacks.value.filter(f => !f.reply)
 })
+
+const filteredReservations = computed(() => {
+  if (!reservationFilter.value && reservationFilter.value !== 0) return reservations.value
+  return reservations.value.filter(r => r.status === reservationFilter.value)
+})
+
+const formatDate = (date) => {
+  if (!date) return ''
+  return new Date(date).toLocaleDateString('zh-CN')
+}
+
+const getReservationStatusType = (status) => {
+  switch (status) {
+    case 0: return 'warning'
+    case 1: return 'success'
+    case 2: return 'info'
+    case 3: return 'danger'
+    default: return 'default'
+  }
+}
+
+const getReservationStatusText = (status) => {
+  switch (status) {
+    case 0: return '待确认'
+    case 1: return '已确认'
+    case 2: return '已完成'
+    case 3: return '已取消'
+    default: return '未知'
+  }
+}
+
+const confirmReservation = async (row) => {
+  try {
+    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 1 } })
+    ElMessage.success('预约已确认')
+    loadReservations()
+  } catch (error) { ElMessage.error('操作失败') }
+}
+
+const completeReservation = async (row) => {
+  try {
+    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 2 } })
+    ElMessage.success('预约已完成')
+    loadReservations()
+  } catch (error) { ElMessage.error('操作失败') }
+}
+
+const cancelReservation = async (row) => {
+  try {
+    await ElMessageBox.confirm('确定要取消此预约吗？', '警告', { type: 'warning' })
+    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 3 } })
+    ElMessage.success('预约已取消')
+    loadReservations()
+  } catch (error) { if (error !== 'cancel') ElMessage.error('操作失败') }
+}
 
 const openCreateDialog = () => {
   isEdit.value = false

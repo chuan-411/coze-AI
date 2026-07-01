@@ -91,10 +91,15 @@
       <!-- 订单管理 -->
       <el-tab-pane label="订单管理" name="orders">
         <el-table :data="orders" border style="width:100%">
-          <el-table-column prop="id" label="订单号" width="100" />
-          <el-table-column prop="userId" label="用户ID" />
-          <el-table-column prop="restaurantId" label="餐厅ID" />
-          <el-table-column prop="totalAmount" label="金额" width="100" />
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="orderNo" label="订单号" width="150" />
+          <el-table-column prop="username" label="用户" width="120" />
+          <el-table-column prop="restaurantName" label="餐厅" width="150" />
+          <el-table-column prop="totalAmount" label="金额" width="100">
+            <template #default="{row}">
+              <span style="color: #e67e22; font-weight: 600;">¥{{ formatMoney(row.totalAmount) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="120">
             <template #default="{row}">
               <el-tag :type="getOrderStatusType(row.status)">
@@ -106,6 +111,7 @@
           <el-table-column label="操作" width="150">
             <template #default="{row}">
               <el-button size="small" @click="updateOrderStatus(row)">修改状态</el-button>
+              <el-button size="small" type="danger" @click="deleteOrder(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -447,6 +453,14 @@ const updateOrderStatus = (row) => {
   dialogApi.value = `/admin/orders/${row.id}/status`
   dialogVisible.value = true
 }
+const deleteOrder = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除订单 "${row.orderNo}" 吗？`)
+    await axios.delete(`/admin/orders/${row.id}`)
+    ElMessage.success('已删除')
+    loadOrders()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
+}
 
 const deleteReview = async (row) => {
   try {
@@ -464,6 +478,10 @@ const getOrderStatusText = (status) => {
 const getOrderStatusType = (status) => {
   const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
   return map[status] || 'info'
+}
+const formatMoney = (value) => {
+  if (!value) return '0.00'
+  return Number(value).toFixed(2)
 }
 
 // ===== 反馈管理相关 =====

@@ -1,6 +1,9 @@
 package com.example.foodrecommend.controller;
 
 import com.example.foodrecommend.annotation.RequireRole;
+import com.example.foodrecommend.dao.OrderMapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
+import com.example.foodrecommend.dao.UserMapper;
 import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.Review;
@@ -15,9 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.example.foodrecommend.entity.Notice;
 import com.example.foodrecommend.service.NoticeService;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -36,6 +38,12 @@ public class AdminController {
 
     @Autowired
     private OrderService orderService;
+    @Autowired
+    private OrderMapper orderMapper;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private RestaurantMapper restaurantMapper;
 
     // ===== 用户管理 =====
     @GetMapping("/users")
@@ -102,8 +110,49 @@ public class AdminController {
 
     // ===== 订单管理 =====
     @GetMapping("/orders")
-    public ApiResult<List<Order>> listOrders() {
-        return ApiResult.success(orderService.listAll());
+    public ApiResult<List<Map<String, Object>>> listOrders() {
+        List<Order> orders = orderMapper.selectList(null);
+        
+        List<Long> userIds = orders.stream()
+                .map(Order::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        List<Long> restaurantIds = orders.stream()
+                .map(Order::getRestaurantId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        Map<Long, String> userNameMap = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            List<User> users = userMapper.selectBatchIds(userIds);
+            users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
+        }
+        
+        Map<Long, String> restaurantNameMap = new HashMap<>();
+        if (!restaurantIds.isEmpty()) {
+            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+            restaurants.forEach(r -> restaurantNameMap.put(r.getId(), r.getName()));
+        }
+        
+        List<Map<String, Object>> result = orders.stream().map(order -> {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("id", order.getId());
+            map.put("orderNo", order.getOrderNo());
+            map.put("userId", order.getUserId());
+            map.put("username", userNameMap.get(order.getUserId()));
+            map.put("restaurantId", order.getRestaurantId());
+            map.put("restaurantName", restaurantNameMap.get(order.getRestaurantId()));
+            map.put("totalAmount", order.getTotalAmount());
+            map.put("status", order.getStatus());
+            map.put("createTime", order.getCreateTime());
+            map.put("updateTime", order.getUpdateTime());
+            return map;
+        }).collect(Collectors.toList());
+        
+        return ApiResult.success(result);
     }
 
     @PutMapping("/orders/{id}/status")
