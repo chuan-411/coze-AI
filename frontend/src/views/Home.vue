@@ -753,7 +753,7 @@ onBeforeUnmount(() => {
   margin: 0 0 18px 0;
 }
 .hero-btn {
-  background: white;
+  background: #fff8f0;
   color: #e67e22;
   border: none;
   font-weight: 600;
@@ -762,7 +762,8 @@ onBeforeUnmount(() => {
 }
 .hero-btn:hover {
   transform: translateY(-2px);
-  background: #fff8f0;
+  background: #ffffff;
+  color:#e67e22;
 }
 .hero-right {
   display: flex;
