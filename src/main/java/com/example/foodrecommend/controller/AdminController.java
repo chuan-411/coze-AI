@@ -14,6 +14,7 @@ import com.example.foodrecommend.service.OrderService;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.service.ReviewService;
 import com.example.foodrecommend.service.UserService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.example.foodrecommend.entity.Notice;
@@ -54,7 +55,9 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}/role")
-    public ApiResult<String> updateUserRole(@PathVariable Long id, @RequestParam String role) {
+    public ApiResult<String> updateUserRole(
+            @Parameter(description = "用户ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "新角色", example = "manager") @RequestParam String role) {
         User user = userService.findById(id);
         if (user == null) return ApiResult.error("用户不存在");
         userService.updateUserRole(id, role);
@@ -62,7 +65,8 @@ public class AdminController {
     }
 
     @DeleteMapping("/users/{id}")
-    public ApiResult<String> deleteUser(@PathVariable Long id) {
+    public ApiResult<String> deleteUser(
+            @Parameter(description = "用户ID", example = "1") @PathVariable Long id) {
         userService.deleteUser(id);
         return ApiResult.success("删除成功");
     }
@@ -80,7 +84,9 @@ public class AdminController {
     }
 
     @PutMapping("/restaurants/{id}")
-    public ApiResult<String> updateRestaurant(@PathVariable Long id, @RequestBody Restaurant restaurant) {
+    public ApiResult<String> updateRestaurant(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long id,
+            @RequestBody Restaurant restaurant) {
         Restaurant exist = restaurantService.findById(id);
         if (exist == null) return ApiResult.error("餐厅不存在");
         restaurant.setId(id);
@@ -89,7 +95,8 @@ public class AdminController {
     }
 
     @DeleteMapping("/restaurants/{id}")
-    public ApiResult<String> deleteRestaurant(@PathVariable Long id) {
+    public ApiResult<String> deleteRestaurant(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long id) {
         Restaurant exist = restaurantService.findById(id);
         if (exist == null) return ApiResult.error("餐厅不存在");
         restaurantService.delete(id);
@@ -103,7 +110,8 @@ public class AdminController {
     }
 
     @DeleteMapping("/reviews/{id}")
-    public ApiResult<String> deleteReview(@PathVariable Long id) {
+    public ApiResult<String> deleteReview(
+            @Parameter(description = "评论ID", example = "1") @PathVariable Long id) {
         reviewService.delete(id);
         return ApiResult.success("评论已删除");
     }
@@ -156,13 +164,16 @@ public class AdminController {
     }
 
     @PutMapping("/orders/{id}/status")
-    public ApiResult<String> updateOrderStatus(@PathVariable Long id, @RequestParam Integer status) {
+    public ApiResult<String> updateOrderStatus(
+            @Parameter(description = "订单ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "订单状态：0-待处理，1-已接单，2-已完成，3-已取消", example = "1") @RequestParam Integer status) {
         orderService.updateStatus(id, status);
         return ApiResult.success("状态更新成功");
     }
 
     @DeleteMapping("/orders/{id}")
-    public ApiResult<String> deleteOrder(@PathVariable Long id) {
+    public ApiResult<String> deleteOrder(
+            @Parameter(description = "订单ID", example = "1") @PathVariable Long id) {
         orderService.delete(id);
         return ApiResult.success("订单已删除");
     }
@@ -180,14 +191,17 @@ public class AdminController {
     }
 
     @PutMapping("/notices/{id}")
-    public ApiResult<String> updateNotice(@PathVariable Long id, @RequestBody Notice notice) {
+    public ApiResult<String> updateNotice(
+            @Parameter(description = "公告ID", example = "1") @PathVariable Long id,
+            @RequestBody Notice notice) {
         notice.setId(id);
         noticeService.update(notice);
         return ApiResult.success("公告更新成功");
     }
 
     @DeleteMapping("/notices/{id}")
-    public ApiResult<String> deleteNotice(@PathVariable Long id) {
+    public ApiResult<String> deleteNotice(
+            @Parameter(description = "公告ID", example = "1") @PathVariable Long id) {
         noticeService.delete(id);
         return ApiResult.success("公告已删除");
     }

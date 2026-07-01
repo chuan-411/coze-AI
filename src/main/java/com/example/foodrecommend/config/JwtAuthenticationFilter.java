@@ -1,12 +1,12 @@
 package com.example.foodrecommend.config;
 
-import com.example.foodrecommend.entity.User;
-import com.example.foodrecommend.service.UserService;
 import com.example.foodrecommend.utils.JwtUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -16,41 +16,31 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private JwtUtils jwtUtils;
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     @Autowired
-    private UserService userService;
+    private JwtUtils jwtUtils;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
-        String token = null;
-        String username = null;
-
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            token = authHeader.substring(7);
+            String token = authHeader.substring(7);
             try {
-                username = jwtUtils.getUsernameFromToken(token);
-            } catch (Exception e) {
-                username = null;
-            }
-        }
-
-        if (username != null) {
-            try {
-                if (jwtUtils.validateToken(token)) {
-                    User user = userService.findByUsername(username);
-                    if (user != null) {
-                        request.setAttribute("userId", user.getId());
-                        request.setAttribute("username", user.getUsername());
-                    }
+                Long userId = jwtUtils.getUserIdFromToken(token);
+                if (userId != null) {
+                    request.setAttribute("userId", userId);
+                    log.debug("设置 userId={} 到请求属性", userId);
+                } else {
+                    log.warn("Token 解析失败，userId 为 null");
                 }
             } catch (Exception e) {
-                // token验证失败，继续放行
+                log.error("Token 处理异常: {}", e.getMessage());
             }
+        } else {
+            log.debug("请求头无 Authorization 或不是 Bearer");
         }
         chain.doFilter(request, response);
     }

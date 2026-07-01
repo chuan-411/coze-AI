@@ -8,7 +8,6 @@ import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
-import com.example.foodrecommend.utils.JwtUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,15 +30,8 @@ public class OrderController {
     @Autowired
     private UserMapper userMapper;
 
-    @Autowired
-    private JwtUtils jwtUtils;
-
-    private Long getUserIdFromToken(HttpServletRequest request) {
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
-        }
-        return jwtUtils.getUserIdFromToken(token);
+    private Long getUserId(HttpServletRequest request) {
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/create")
@@ -48,7 +40,7 @@ public class OrderController {
             @RequestParam BigDecimal totalAmount,
             @RequestParam(required = false) String remark,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -77,7 +69,7 @@ public class OrderController {
 
     @GetMapping("/my")
     public ApiResult<List<Map<String, Object>>> getMyOrders(HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -120,7 +112,7 @@ public class OrderController {
     public ApiResult<List<Map<String, Object>>> getRestaurantOrders(
             @PathVariable Long restaurantId,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -168,7 +160,7 @@ public class OrderController {
     public ApiResult<Map<String, Object>> getOrderById(
             @PathVariable Long id,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -208,7 +200,7 @@ public class OrderController {
             @PathVariable Long id,
             @RequestParam Integer status,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }

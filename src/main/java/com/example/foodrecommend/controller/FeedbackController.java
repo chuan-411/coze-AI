@@ -6,6 +6,7 @@ import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,16 +26,15 @@ public class FeedbackController {
     private RestaurantMapper restaurantMapper;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        return userId != null ? (Long) userId : null;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/submit")
-    public ApiResult<?> submitFeedback(
-            @RequestParam Long restaurantId,
-            @RequestParam String content,
-            @RequestParam(required = false) Integer rating,
-            @RequestParam(required = false) String userName,
+    public ApiResult<String> submitFeedback(
+            @Parameter(description = "餐厅ID", example = "1") @RequestParam Long restaurantId,
+            @Parameter(description = "反馈内容", example = "菜品很好吃") @RequestParam String content,
+            @Parameter(description = "评分（1-5）", example = "4") @RequestParam(required = false) Integer rating,
+            @Parameter(description = "用户名", example = "张三") @RequestParam(required = false) String userName,
             HttpServletRequest request) {
 
         if (content == null || content.trim().isEmpty()) {
@@ -44,8 +44,11 @@ public class FeedbackController {
             return ApiResult.error("评分必须在1-5之间");
         }
 
+        Long userId = getUserId(request);
+        // userId 可以为 null，允许匿名提交
+
         Feedback feedback = new Feedback();
-        feedback.setUserId(getUserId(request));
+        feedback.setUserId(userId);
         feedback.setUserName(userName);
         feedback.setRestaurantId(restaurantId);
         feedback.setContent(content);
@@ -56,7 +59,8 @@ public class FeedbackController {
     }
 
     @GetMapping("/restaurant/{restaurantId}")
-    public ApiResult<List<Feedback>> getFeedbackByRestaurant(@PathVariable Long restaurantId) {
+    public ApiResult<List<Feedback>> getFeedbackByRestaurant(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("restaurant_id", restaurantId);
         wrapper.orderByDesc("create_time");
@@ -64,9 +68,9 @@ public class FeedbackController {
     }
 
     @PutMapping("/{id}/reply")
-    public ApiResult<?> replyFeedback(
-            @PathVariable Long id,
-            @RequestParam String reply) {
+    public ApiResult<String> replyFeedback(
+            @Parameter(description = "反馈ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "回复内容", example = "谢谢您的评价") @RequestParam String reply) {
         Feedback feedback = feedbackMapper.selectById(id);
         if (feedback == null) {
             return ApiResult.error("反馈不存在");
@@ -81,7 +85,7 @@ public class FeedbackController {
     public ApiResult<List<Map<String, Object>>> getUserFeedbacks(HttpServletRequest request) {
         Long userId = getUserId(request);
         if (userId == null) {
-            return ApiResult.error("用户未登录");
+            return ApiResult.error("请先登录");
         }
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);

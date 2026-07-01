@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.dao.SuggestionMapper;
 import com.example.foodrecommend.entity.Suggestion;
 import com.example.foodrecommend.model.ApiResult;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,17 +19,16 @@ public class SuggestionController {
     private SuggestionMapper suggestionMapper;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        return userId != null ? (Long) userId : null;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/submit")
-    public ApiResult<?> submitSuggestion(
-            @RequestParam String type,
-            @RequestParam String title,
-            @RequestParam String content,
-            @RequestParam(required = false) String userName,
-            @RequestParam(required = false) String userEmail,
+    public ApiResult<String> submitSuggestion(
+            @Parameter(description = "建议类型", example = "菜品建议") @RequestParam String type,
+            @Parameter(description = "标题", example = "增加素食选项") @RequestParam String title,
+            @Parameter(description = "内容", example = "建议增加更多素食菜品") @RequestParam String content,
+            @Parameter(description = "用户名", example = "张三") @RequestParam(required = false) String userName,
+            @Parameter(description = "用户邮箱", example = "zhangsan@example.com") @RequestParam(required = false) String userEmail,
             HttpServletRequest request) {
 
         if (title == null || title.trim().isEmpty()) {
@@ -38,8 +38,10 @@ public class SuggestionController {
             return ApiResult.error("请输入建议内容");
         }
 
+        Long userId = getUserId(request); // 可以为 null
+
         Suggestion suggestion = new Suggestion();
-        suggestion.setUserId(getUserId(request));
+        suggestion.setUserId(userId);
         suggestion.setUserName(userName);
         suggestion.setUserEmail(userEmail);
         suggestion.setType(type);
@@ -53,7 +55,7 @@ public class SuggestionController {
 
     @GetMapping("/list")
     public ApiResult<List<Suggestion>> getSuggestions(
-            @RequestParam(required = false) String status) {
+            @Parameter(description = "状态筛选：pending/processed/rejected", example = "pending") @RequestParam(required = false) String status) {
         QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
         if (status != null && !status.isEmpty()) {
             wrapper.eq("status", status);
@@ -65,19 +67,20 @@ public class SuggestionController {
     @GetMapping("/my")
     public ApiResult<List<Suggestion>> getMySuggestions(HttpServletRequest request) {
         Long userId = getUserId(request);
-        QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
-        if (userId != null) {
-            wrapper.eq("user_id", userId);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
         }
+        QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
+        wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
         return ApiResult.success(suggestionMapper.selectList(wrapper));
     }
 
     @PutMapping("/{id}/reply")
-    public ApiResult<?> replySuggestion(
-            @PathVariable Long id,
-            @RequestParam String reply,
-            @RequestParam(required = false) String status) {
+    public ApiResult<String> replySuggestion(
+            @Parameter(description = "建议ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "回复内容", example = "感谢建议，我们会考虑") @RequestParam String reply,
+            @Parameter(description = "状态", example = "processed") @RequestParam(required = false) String status) {
         Suggestion suggestion = suggestionMapper.selectById(id);
         if (suggestion == null) {
             return ApiResult.error("建议不存在");
@@ -91,9 +94,9 @@ public class SuggestionController {
     }
 
     @PutMapping("/{id}/status")
-    public ApiResult<?> updateStatus(
-            @PathVariable Long id,
-            @RequestParam String status) {
+    public ApiResult<String> updateStatus(
+            @Parameter(description = "建议ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "新状态", example = "processed") @RequestParam String status) {
         Suggestion suggestion = suggestionMapper.selectById(id);
         if (suggestion == null) {
             return ApiResult.error("建议不存在");

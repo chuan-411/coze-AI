@@ -1,37 +1,48 @@
 package com.example.foodrecommend.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("restaurant")  // 对应数据库中的 restaurant 表
+@TableName("restaurant")
 public class Restaurant {
 
-    @TableId(type = IdType.AUTO)  // 主键自增
+    @TableId(type = IdType.AUTO)
+    @Schema(description = "餐厅ID", example = "1")
     private Long id;
 
+    @Schema(description = "餐厅名称", example = "海底捞")
     private String name;
 
-    private String address;       // 表里有 address
+    @Schema(description = "地址", example = "北京市朝阳区")
+    private String address;
 
-    private String city;          // 表里有 city
+    @Schema(description = "城市", example = "北京")
+    private String city;
 
-    // 【注意】表里字段名是 category，但 Java 里习惯叫 cuisine
-    // 用 @TableField 告诉 MyBatis-Plus 映射到数据库的 category 列
     @TableField("category")
+    @Schema(description = "菜系（数据库字段category）", example = "火锅")
     private String cuisine;
 
-    private BigDecimal avgPrice;  // 表里有 avg_price（MyBatis-Plus 会自动把驼峰转成下划线）
+    @Schema(description = "人均价格", example = "100.0")
+    private BigDecimal avgPrice;
 
-    private BigDecimal rating;    // 表里有 rating
+    @Schema(description = "评分", example = "4.5")
+    private BigDecimal rating;
 
-    private String imageUrl;      // 表里有 image_url
+    @Schema(description = "图片URL", example = "http://example.com/image.jpg")
+    private String imageUrl;
 
-    private String description;   // 表里有 description
+    @Schema(description = "简介", example = "这家店火锅很好吃")
+    private String description;
 
-    private LocalDateTime createTime;  // 表里有 create_time
+    @Schema(description = "创建时间", example = "2026-07-01T10:00:00")
+    private LocalDateTime createTime;
 
-    private Long userId;      // 新增字段：关联店主用户ID
+    @Schema(description = "关联店主用户ID", example = "1")
+    private Long userId;
 }

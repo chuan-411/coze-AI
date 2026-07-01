@@ -8,7 +8,6 @@ import com.example.foodrecommend.entity.Reservation;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
-import com.example.foodrecommend.utils.JwtUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,15 +36,8 @@ public class ReservationController {
     @Autowired
     private UserMapper userMapper;
 
-    @Autowired
-    private JwtUtils jwtUtils;
-
-    private Long getUserIdFromToken(HttpServletRequest request) {
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
-        }
-        return jwtUtils.getUserIdFromToken(token);
+    private Long getUserId(HttpServletRequest request) {
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/create")
@@ -53,16 +45,13 @@ public class ReservationController {
             @RequestBody Map<String, Object> body,
             HttpServletRequest request) {
         logger.info("收到预约请求，body: {}", body);
-        
-        try {
-            Long userId = getUserIdFromToken(request);
-            logger.info("解析到用户ID: {}", userId);
-            
-            if (userId == null) {
-                logger.warn("用户未登录");
-                return ApiResult.error("请先登录");
-            }
 
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+
+        try {
             Object restaurantIdObj = body.get("restaurantId");
             Object reserveDateObj = body.get("reserveDate");
             Object reserveTimeObj = body.get("reserveTime");
@@ -70,9 +59,6 @@ public class ReservationController {
             Object contactNameObj = body.get("contactName");
             Object contactPhoneObj = body.get("contactPhone");
             Object remarkObj = body.get("remark");
-
-            logger.info("解析参数: restaurantId={}, reserveDate={}, reserveTime={}, peopleCount={}, contactName={}, contactPhone={}", 
-                    restaurantIdObj, reserveDateObj, reserveTimeObj, peopleCountObj, contactNameObj, contactPhoneObj);
 
             if (restaurantIdObj == null) {
                 return ApiResult.error("餐厅ID不能为空");
@@ -100,19 +86,18 @@ public class ReservationController {
 
             Restaurant restaurant = restaurantMapper.selectById(restaurantId);
             if (restaurant == null) {
-                logger.warn("餐厅不存在，ID: {}", restaurantId);
                 return ApiResult.error("餐厅不存在");
             }
 
-            if (peopleCount == null || peopleCount < 1) {
+            if (peopleCount < 1) {
                 return ApiResult.error("人数必须大于0");
             }
 
-            if (contactName == null || contactName.isEmpty()) {
+            if (contactName.isEmpty()) {
                 return ApiResult.error("请输入联系人姓名");
             }
 
-            if (contactPhone == null || contactPhone.isEmpty()) {
+            if (contactPhone.isEmpty()) {
                 return ApiResult.error("请输入联系电话");
             }
 
@@ -120,15 +105,14 @@ public class ReservationController {
             reservation.setReserveNo("RES" + System.currentTimeMillis() + (int)(Math.random() * 1000));
             reservation.setUserId(userId);
             reservation.setRestaurantId(restaurantId);
-            
+
             try {
                 DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
                 reservation.setReserveDate(LocalDate.parse(reserveDate, formatter).atStartOfDay());
             } catch (DateTimeParseException e) {
-                logger.error("日期解析失败: {}, 错误: {}", reserveDate, e.getMessage());
                 return ApiResult.error("预约日期格式不正确，应为yyyy-MM-dd");
             }
-            
+
             reservation.setReserveTime(reserveTime);
             reservation.setPeopleCount(peopleCount);
             reservation.setContactName(contactName);
@@ -138,11 +122,9 @@ public class ReservationController {
             reservation.setCreateTime(LocalDateTime.now());
             reservation.setUpdateTime(LocalDateTime.now());
 
-            int result = reservationMapper.insert(reservation);
-            logger.info("预约插入结果: {}, 预约ID: {}", result, reservation.getId());
-            
+            reservationMapper.insert(reservation);
             return ApiResult.success(reservation);
-            
+
         } catch (Exception e) {
             logger.error("预约创建失败，异常: ", e);
             return ApiResult.error("预约失败：" + e.getMessage());
@@ -151,7 +133,7 @@ public class ReservationController {
 
     @GetMapping("/my")
     public ApiResult<List<Map<String, Object>>> getMyReservations(HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -198,7 +180,7 @@ public class ReservationController {
     public ApiResult<List<Map<String, Object>>> getRestaurantReservations(
             @PathVariable Long restaurantId,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
@@ -251,7 +233,7 @@ public class ReservationController {
             @PathVariable Long id,
             @RequestParam Integer status,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
