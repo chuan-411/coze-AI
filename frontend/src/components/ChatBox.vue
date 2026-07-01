@@ -282,10 +282,10 @@ async function sendMessage() {
         try {
           const parsed = JSON.parse(data)
 
-          // ✅ 只处理 type === "answer" 的事件
+          // ✅ 关键修复：只使用 content 字段，忽略 reasoning_content
           if (parsed.type === 'answer') {
-            // ✅ 关键修复：优先从 content 提取内容（因为您后端的数据主要在 content 中）
-            let text = parsed.content || parsed.reasoning_content || ''
+            // content 可能是字符串，也可能是空
+            const text = parsed.content || ''
             if (text && typeof text === 'string') {
               fullReply += text
               messages.value[aiMsgIndex].content = fullReply
@@ -306,7 +306,12 @@ async function sendMessage() {
       const cleanContent = cleanReply(finalReply)
       if (cleanContent && cleanContent.length > 0) {
         messages.value[aiMsgIndex].content = cleanContent
+        localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
       }
+    } else {
+      // 如果最终内容为空，给出默认提示
+      messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
 
   } catch (error) {
@@ -381,6 +386,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 样式不变（略）—— 保持原样即可 */
 .chat-box {
   display: flex;
   flex-direction: column;

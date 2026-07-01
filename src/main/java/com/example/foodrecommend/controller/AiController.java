@@ -347,28 +347,8 @@ public class AiController {
         if (botId == null) {
             return Flux.just("event: error\ndata: 无效的智能体类型\n\n");
         }
-
-        return cozeService.chatStream(botId, userMessage)
-                .filter(rawData -> {
-                    // 只转发 type 为 "answer" 的数据
-                    try {
-                        if (rawData.startsWith("data:")) {
-                            String json = rawData.substring(5).trim();
-                            ObjectMapper mapper = new ObjectMapper();
-                            JsonNode node = mapper.readTree(json);
-                            return "answer".equals(node.path("type").asText());
-                        }
-                        return false;
-                    } catch (Exception e) {
-                        return false;
-                    }
-                })
-                .map(rawData -> {
-                    if (rawData.startsWith("event:") || rawData.startsWith("data:")) {
-                        return rawData + "\n";
-                    }
-                    return "data: " + rawData + "\n\n";
-                });
+        // 直接转发 Coze 的流，前端自己解析 type 和 content
+        return cozeService.chatStream(botId, userMessage);
     }
 
     private String getBotIdByType(String botType) {
