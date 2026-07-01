@@ -23,9 +23,11 @@
             @click="selectHistory(idx)"
           >
             <span class="history-icon">💬</span>
-            <span class="history-text">{{ history.title || '历史对话' }}</span>
+            <span class="history-text">{{ history.title || "历史对话" }}</span>
           </div>
-          <div v-if="chatHistory.length === 0" class="empty-history">暂无历史记录</div>
+          <div v-if="chatHistory.length === 0" class="empty-history">
+            暂无历史记录
+          </div>
         </div>
       </div>
 
@@ -62,7 +64,9 @@
           </div>
         </div>
         <div class="header-right">
-          <button class="back-home-btn" @click="showHome = true">🏠 返回</button>
+          <button class="back-home-btn" @click="showHome = true">
+            🏠 返回
+          </button>
         </div>
       </div>
 
@@ -83,7 +87,8 @@
                   class="word-item"
                   :style="getWordStyle(idx)"
                   @click="handleWordClick(word.text)"
-                >{{ word.text }}</span>
+                  >{{ word.text }}</span
+                >
               </div>
               <div class="bowl-base"></div>
             </div>
@@ -97,7 +102,9 @@
                 :key="idx"
                 class="quick-start-btn"
                 @click="sendQuickStart(suggestion)"
-              >{{ suggestion }}</button>
+              >
+                {{ suggestion }}
+              </button>
             </div>
           </div>
 
@@ -105,7 +112,12 @@
           <div class="recommend-section">
             <div class="section-header">
               <h2>❤️ 为您推荐</h2>
-              <span class="section-tip">点击卡片翻转查看惊喜推荐</span>
+              <div class="section-right">
+                <span class="section-tip">点击卡片翻转查看惊喜推荐</span>
+                <button class="refresh-btn" @click="refreshRecommendations">
+                  不满意？刷新一下试试 🔄
+                </button>
+              </div>
             </div>
             <div class="blind-box-grid">
               <div
@@ -120,12 +132,18 @@
                     <div class="back-icon">🎁</div>
                     <div class="back-text">点击开启</div>
                     <div class="match-tag" :class="item.matchType">
-                      {{ item.matchType === 'hot' ? '🔥 高度匹配' : '💧 新品尝试' }}
+                      {{
+                        item.matchType === "hot" ? "🔥 高度匹配" : "💧 新品尝试"
+                      }}
                     </div>
                   </div>
                   <div class="card-face card-front">
                     <div class="card-image-wrap">
-                      <img :src="getImage(item)" :alt="item.dishName" class="card-image" />
+                      <img
+                        :src="getImage(item)"
+                        :alt="item.dishName"
+                        class="card-image"
+                      />
                       <span class="match-bar" :class="item.matchType"></span>
                     </div>
                     <div class="card-content">
@@ -136,7 +154,12 @@
                       <h3 class="card-title">{{ item.dishName }}</h3>
                       <p class="card-restaurant">{{ item.restaurantName }}</p>
                       <div class="card-price">¥{{ item.dishPrice }}/人</div>
-                      <button class="view-detail-btn" @click.stop="goDetail(item.id)">查看详情</button>
+                      <button
+                        class="view-detail-btn"
+                        @click.stop="goDetail(item.id)"
+                      >
+                        查看详情
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -158,7 +181,11 @@
 
   <!-- 词云点击后的推荐弹窗 -->
   <transition name="modal">
-    <div v-if="recommendModal" class="modal-overlay" @click="recommendModal = false">
+    <div
+      v-if="recommendModal"
+      class="modal-overlay"
+      @click="recommendModal = false"
+    >
       <div class="modal-content" @click.stop>
         <button class="modal-close" @click="recommendModal = false">✕</button>
         <div v-if="recommendLoading" class="modal-loading">
@@ -166,16 +193,28 @@
           <span>AI 正在为您寻找美味...</span>
         </div>
         <div v-else-if="recommendData" class="recommend-detail">
-          <img :src="getImage(recommendData.restaurant)" :alt="recommendData.restaurant.name" class="recommend-img" />
+          <img
+            :src="getImage(recommendData.restaurant)"
+            :alt="recommendData.restaurant.name"
+            class="recommend-img"
+          />
           <div class="recommend-info">
             <div class="recommend-header">
               <span class="recommend-tag">✨ AI 推荐</span>
-              <span class="recommend-rating">★ {{ recommendData.restaurant.rating }}</span>
+              <span class="recommend-rating"
+                >★ {{ recommendData.restaurant.rating }}</span
+              >
             </div>
-            <h3 class="recommend-restaurant">{{ recommendData.restaurant.name }}</h3>
+            <h3 class="recommend-restaurant">
+              {{ recommendData.restaurant.name }}
+            </h3>
             <div class="recommend-tags">
-              <el-tag size="small" type="warning">{{ recommendData.restaurant.cuisine }}</el-tag>
-              <el-tag size="small" type="info">{{ recommendData.restaurant.city }}</el-tag>
+              <el-tag size="small" type="warning">{{
+                recommendData.restaurant.cuisine
+              }}</el-tag>
+              <el-tag size="small" type="info">{{
+                recommendData.restaurant.city
+              }}</el-tag>
             </div>
             <div class="recommend-dish">
               <h4>🍽️ 推荐菜品</h4>
@@ -183,7 +222,12 @@
               <div class="dish-price">¥{{ recommendData.dishPrice }}</div>
             </div>
             <p class="recommend-reason">{{ recommendData.reason }}</p>
-            <button class="go-detail-btn" @click="goDetail(recommendData.restaurant.id)">查看餐厅详情</button>
+            <button
+              class="go-detail-btn"
+              @click="goDetail(recommendData.restaurant.id)"
+            >
+              查看餐厅详情
+            </button>
           </div>
         </div>
       </div>
@@ -192,259 +236,287 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
-import axios from 'axios'
-import ChatBox from '../components/ChatBox.vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed, nextTick } from "vue";
+import { ElMessage } from "element-plus";
+import axios from "axios";
+import ChatBox from "../components/ChatBox.vue";
+import { useRouter } from "vue-router";
 
-const router = useRouter()
-const chatBoxRef = ref(null)
+const router = useRouter();
+const chatBoxRef = ref(null);
 
 // ===== 智能体选项 =====
 const functions = ref([
-  { icon: '🍽️', label: '美食推荐', value: 'recommend' },
-  { icon: '🗺️', label: '路线规划', value: 'route' },
-  { icon: '💰', label: '预算测算', value: 'budget' },
-  { icon: '⚠️', label: '避雷测评', value: 'avoidPit' }
-])
+  { icon: "🍽️", label: "美食推荐", value: "recommend" },
+  { icon: "🗺️", label: "路线规划", value: "route" },
+  { icon: "💰", label: "预算测算", value: "budget" },
+  { icon: "⚠️", label: "避雷测评", value: "avoidPit" },
+]);
 
 // ===== 当前选中的智能体 =====
-const selectedBot = ref('recommend')
+const selectedBot = ref("recommend");
 const currentBotLabel = computed(() => {
   const map = {
-    recommend: '美食推荐',
-    route: '路线规划',
-    budget: '预算测算',
-    avoidPit: '避雷测评'
-  }
-  return map[selectedBot.value] || '美食助手'
-})
+    recommend: "美食推荐",
+    route: "路线规划",
+    budget: "预算测算",
+    avoidPit: "避雷测评",
+  };
+  return map[selectedBot.value] || "美食助手";
+});
 
 // ===== 切换智能体并进入聊天界面 =====
 const selectBot = (value) => {
-  if (selectedBot.value === value && !showHome.value) return
-  selectedBot.value = value
+  if (selectedBot.value === value && !showHome.value) return;
+  selectedBot.value = value;
 
   const botNames = {
-    recommend: '美食推荐',
-    route: '路线规划',
-    budget: '预算测算',
-    avoidPit: '避雷测评'
-  }
-  ElMessage.success(`已切换到「${botNames[value]}」模式`)
+    recommend: "美食推荐",
+    route: "路线规划",
+    budget: "预算测算",
+    avoidPit: "避雷测评",
+  };
+  ElMessage.success(`已切换到「${botNames[value]}」模式`);
 
-  showHome.value = false
-  initialMessage.value = ''
-}
+  showHome.value = false;
+  initialMessage.value = "";
+};
 
 // ===== 词云、推荐、快捷开始数据 =====
-const wordCloud = ref([])
-const recommendations = ref([])
-const quickStarts = ref([])
-const showHome = ref(true)
-const initialMessage = ref('')
-const recommendModal = ref(false)
-const recommendLoading = ref(false)
-const recommendData = ref(null)
-const flippedCards = ref([])
+const wordCloud = ref([]);
+const recommendations = ref([]);
+const quickStarts = ref([]);
+const showHome = ref(true);
+const initialMessage = ref("");
+const recommendModal = ref(false);
+const recommendLoading = ref(false);
+const recommendData = ref(null);
+const flippedCards = ref([]);
 
 // ===== 历史对话 =====
-const chatHistory = ref([])
-const activeHistory = ref(-1)
+const chatHistory = ref([]);
+const activeHistory = ref(-1);
 
 const saveChatHistory = () => {
-  localStorage.setItem('chatHistoryList', JSON.stringify(chatHistory.value))
-}
+  localStorage.setItem("chatHistoryList", JSON.stringify(chatHistory.value));
+};
 
 const loadChatHistory = () => {
-  const saved = localStorage.getItem('chatHistoryList')
+  const saved = localStorage.getItem("chatHistoryList");
   if (saved) {
     try {
-      chatHistory.value = JSON.parse(saved)
-    } catch { chatHistory.value = [] }
+      chatHistory.value = JSON.parse(saved);
+    } catch {
+      chatHistory.value = [];
+    }
   }
-}
+};
 
 const getImage = (item) => {
   if (!item || !item.imageUrl) {
-    return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`
+    return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`;
   }
-  let url = String(item.imageUrl).trim()
-  if (url.includes(',')) {
-    url = url.split(',')[0].trim()
+  let url = String(item.imageUrl).trim();
+  if (url.includes(",")) {
+    url = url.split(",")[0].trim();
   }
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
   }
-  if (url.startsWith('/')) {
-    return url
+  if (url.startsWith("/")) {
+    return url;
   }
-  return `https://picsum.photos/seed/${item.id || Math.floor(Math.random() * 1000)}/500/320`
-}
+  return `https://picsum.photos/seed/${item.id || Math.floor(Math.random() * 1000)}/500/320`;
+};
 
 const getWordStyle = (idx) => {
-  const words = wordCloud.value
-  if (!words.length) return {}
-  const word = words[idx]
-  const total = words.length
+  const words = wordCloud.value;
+  if (!words.length) return {};
+  const word = words[idx];
+  const total = words.length;
 
-  const row = Math.floor(idx / 5)
-  const rows = Math.ceil(total / 5)
-  const progress = row / rows
+  const row = Math.floor(idx / 5);
+  const rows = Math.ceil(total / 5);
+  const progress = row / rows;
 
-  let widthFactor
+  let widthFactor;
   if (progress < 0.3) {
-    widthFactor = 1 - progress * 0.25
+    widthFactor = 1 - progress * 0.25;
   } else if (progress < 0.7) {
-    widthFactor = 0.925 - (progress - 0.3) * 0.7
+    widthFactor = 0.925 - (progress - 0.3) * 0.7;
   } else {
-    widthFactor = 0.645 - (progress - 0.7) * 1.3
+    widthFactor = 0.645 - (progress - 0.7) * 1.3;
   }
-  widthFactor = Math.max(0.2, widthFactor)
+  widthFactor = Math.max(0.2, widthFactor);
 
-  const posInRow = idx % 5
-  const itemsInRow = Math.min(5, total - row * 5)
-  const offset = (5 - itemsInRow) / 2
+  const posInRow = idx % 5;
+  const itemsInRow = Math.min(5, total - row * 5);
+  const offset = (5 - itemsInRow) / 2;
 
-  const left = ((offset + posInRow + 0.5) / 5) * 100 * widthFactor + (1 - widthFactor) * 50
-  const top = progress * 75 + 8
+  const left =
+    ((offset + posInRow + 0.5) / 5) * 100 * widthFactor +
+    (1 - widthFactor) * 50;
+  const top = progress * 75 + 8;
 
-  const colors = ['#e67e22', '#d35400', '#f39c12', '#f1c40f', '#e74c3c', '#27ae60', '#2980b9', '#8e44ad']
-  const color = colors[idx % colors.length]
-  const weight = 14 + (idx % 4) * 4
+  const colors = [
+    "#e67e22",
+    "#d35400",
+    "#f39c12",
+    "#f1c40f",
+    "#e74c3c",
+    "#27ae60",
+    "#2980b9",
+    "#8e44ad",
+  ];
+  const color = colors[idx % colors.length];
+  const weight = 14 + (idx % 4) * 4;
 
   return {
-    left: left + '%',
-    top: top + '%',
-    fontSize: weight + 'px',
+    left: left + "%",
+    top: top + "%",
+    fontSize: weight + "px",
     color: color,
-    transform: `translateX(-50%) rotate(${(idx % 3 - 1) * 6}deg)`
-  }
-}
+    transform: `translateX(-50%) rotate(${((idx % 3) - 1) * 6}deg)`,
+  };
+};
 
 const loadWordCloud = async () => {
   try {
-    const res = await axios.get('/api/ai/word-cloud')
-    wordCloud.value = res.data.data
+    const res = await axios.get("/api/ai/word-cloud");
+    wordCloud.value = res.data.data;
   } catch (e) {
-    console.error('加载词云失败:', e)
+    console.error("加载词云失败:", e);
   }
-}
+};
 
 const loadRecommendations = async () => {
   try {
-    const res = await axios.get('/api/ai/recommendations')
-    recommendations.value = res.data.data
+    const res = await axios.get("/api/ai/recommendations");
+    recommendations.value = res.data.data;
   } catch (e) {
-    console.error('加载推荐失败:', e)
+    console.error("加载推荐失败:", e);
   }
-}
+};
 
 const loadQuickStarts = async () => {
   try {
-    const res = await axios.get('/api/ai/quick-starts')
-    quickStarts.value = res.data.data
+    const res = await axios.get("/api/ai/quick-starts");
+    quickStarts.value = res.data.data;
   } catch (e) {
-    console.error('加载快速开始失败:', e)
+    console.error("加载快速开始失败:", e);
   }
-}
+};
 
 const handleWordClick = async (keyword) => {
-  recommendLoading.value = true
-  recommendModal.value = true
-  recommendData.value = null
+  recommendLoading.value = true;
+  recommendModal.value = true;
+  recommendData.value = null;
   try {
-    const res = await axios.post('/api/ai/recommend-by-keyword', { keyword })
-    const data = res.data.data
-    recommendData.value = data
+    const res = await axios.post("/api/ai/recommend-by-keyword", { keyword });
+    const data = res.data.data;
+    recommendData.value = data;
   } catch (e) {
-    console.error('AI 推荐失败:', e)
-    ElMessage.error('推荐失败，请重试')
-    recommendModal.value = false
+    console.error("AI 推荐失败:", e);
+    ElMessage.error("推荐失败，请重试");
+    recommendModal.value = false;
   } finally {
-    recommendLoading.value = false
+    recommendLoading.value = false;
   }
-}
+};
 
 const toggleCard = (id) => {
-  const idx = flippedCards.value.indexOf(id)
+  const idx = flippedCards.value.indexOf(id);
   if (idx > -1) {
-    flippedCards.value.splice(idx, 1)
+    flippedCards.value.splice(idx, 1);
   } else {
-    flippedCards.value.push(id)
+    flippedCards.value.push(id);
   }
-}
+};
 
 const goDetail = (id) => {
-  router.push(`/restaurant/${id}`)
-}
+  router.push(`/restaurant/${id}`);
+};
+
+const refreshRecommendations = async () => {
+  flippedCards.value = [];
+  await loadRecommendations();
+  ElMessage.success("已为您重新推荐");
+};
 
 // ===== 快速开始 =====
 const sendQuickStart = (suggestion) => {
   // ✅ 先切换到美食推荐模式
-  selectedBot.value = 'recommend'
-  initialMessage.value = suggestion
-  showHome.value = false
-}
+  selectedBot.value = "recommend";
+  initialMessage.value = suggestion;
+  showHome.value = false;
+};
 
 // ===== 加载历史对话 =====
 const selectHistory = (idx) => {
-  const history = chatHistory.value[idx]
+  const history = chatHistory.value[idx];
   if (!history || !history.messages || history.messages.length === 0) {
-    ElMessage.warning('该历史记录为空')
-    return
+    ElMessage.warning("该历史记录为空");
+    return;
   }
 
-  activeHistory.value = idx
+  activeHistory.value = idx;
 
   if (chatBoxRef.value && chatBoxRef.value.loadHistoryMessages) {
-    chatBoxRef.value.loadHistoryMessages(history.messages)
+    chatBoxRef.value.loadHistoryMessages(history.messages);
   }
 
-  showHome.value = false
-  initialMessage.value = ''
-}
+  showHome.value = false;
+  initialMessage.value = "";
+};
 
 const clearHistory = () => {
-  chatHistory.value = []
-  activeHistory.value = -1
-  localStorage.removeItem('chatHistoryList')
-  ElMessage.success('历史记录已清空')
-}
+  chatHistory.value = [];
+  activeHistory.value = -1;
+  localStorage.removeItem("chatHistoryList");
+  ElMessage.success("历史记录已清空");
+};
 
 // ===== 开启新对话 =====
 const newChat = () => {
   // 保存当前对话
-  if (chatBoxRef.value && chatBoxRef.value.messages && chatBoxRef.value.messages.length > 0) {
-    const messages = chatBoxRef.value.messages
-    const title = messages[0]?.content?.slice(0, 30) || '新对话'
-    const id = Date.now()
-    chatHistory.value.unshift({ id, title, messages: JSON.parse(JSON.stringify(messages)) })
-    if (chatHistory.value.length > 20) chatHistory.value = chatHistory.value.slice(0, 20)
-    saveChatHistory()
+  if (
+    chatBoxRef.value &&
+    chatBoxRef.value.messages &&
+    chatBoxRef.value.messages.length > 0
+  ) {
+    const messages = chatBoxRef.value.messages;
+    const title = messages[0]?.content?.slice(0, 30) || "新对话";
+    const id = Date.now();
+    chatHistory.value.unshift({
+      id,
+      title,
+      messages: JSON.parse(JSON.stringify(messages)),
+    });
+    if (chatHistory.value.length > 20)
+      chatHistory.value = chatHistory.value.slice(0, 20);
+    saveChatHistory();
   }
 
   // 切换到美食推荐
-  selectedBot.value = 'recommend'
+  selectedBot.value = "recommend";
 
   // 清空聊天框
   if (chatBoxRef.value && chatBoxRef.value.clearMessages) {
-    chatBoxRef.value.clearMessages()
+    chatBoxRef.value.clearMessages();
   }
 
-  showHome.value = false
-  activeHistory.value = -1
-  initialMessage.value = ''
-  ElMessage.success('已开启新对话，当前模式：美食推荐')
-}
+  showHome.value = false;
+  activeHistory.value = -1;
+  initialMessage.value = "";
+  ElMessage.success("已开启新对话，当前模式：美食推荐");
+};
 
 onMounted(() => {
-  loadChatHistory()
-  loadWordCloud()
-  loadRecommendations()
-  loadQuickStarts()
-})
+  loadChatHistory();
+  loadWordCloud();
+  loadRecommendations();
+  loadQuickStarts();
+});
 </script>
 
 <style scoped>
@@ -674,9 +746,29 @@ onMounted(() => {
   font-size: 18px;
   color: #d35400;
 }
+.section-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .section-tip {
   font-size: 12px;
   color: #999;
+}
+.refresh-btn {
+  background: rgba(230, 126, 34, 0.1);
+  color: #e67e22;
+  border: 1px solid #e67e22;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.refresh-btn:hover {
+  background: #e67e22;
+  color: white;
 }
 .word-cloud-section {
   padding: 10px 0 15px;
@@ -691,7 +783,11 @@ onMounted(() => {
   position: relative;
   width: 100%;
   height: 200px;
-  background: radial-gradient(ellipse at 50% 85%, rgba(243, 156, 18, 0.15) 0%, transparent 70%);
+  background: radial-gradient(
+    ellipse at 50% 85%,
+    rgba(243, 156, 18, 0.15) 0%,
+    transparent 70%
+  );
   border-radius: 50% 50% 40% 40% / 45% 45% 55% 55%;
   overflow: hidden;
   box-shadow: inset 0 0 40px rgba(243, 156, 18, 0.1);
@@ -720,7 +816,11 @@ onMounted(() => {
   transform: translateX(-50%);
   width: 80px;
   height: 12px;
-  background: linear-gradient(135deg, rgba(243, 156, 18, 0.25), rgba(211, 84, 0, 0.25));
+  background: linear-gradient(
+    135deg,
+    rgba(243, 156, 18, 0.25),
+    rgba(211, 84, 0, 0.25)
+  );
   border-radius: 0 0 20px 20px;
 }
 .quick-start-section {
@@ -953,7 +1053,9 @@ onMounted(() => {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 .recommend-detail {
   display: flex;
