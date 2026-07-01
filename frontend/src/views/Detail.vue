@@ -137,6 +137,48 @@
         </div>
       </div>
 
+      <!-- ===== 下单区域 ===== -->
+      <div class="order-section">
+        <h3>🛒 立即下单</h3>
+        <el-card class="order-form-card" shadow="never">
+          <div class="order-input-group">
+            <el-input-number
+              v-model="orderAmount"
+              :min="0.01"
+              :max="99999"
+              :step="0.01"
+              :precision="2"
+              class="amount-input"
+              placeholder="请输入支付金额"
+            />
+            <span class="amount-label">¥</span>
+          </div>
+          <el-input
+            v-model="orderRemark"
+            placeholder="备注（选填）"
+            class="remark-input"
+          />
+          <div class="order-buttons">
+            <el-button
+              class="order-btn"
+              type="primary"
+              @click="submitOrder"
+              :loading="orderSubmitting"
+              :disabled="orderAmount <= 0"
+            >
+              {{ orderSubmitting ? '下单中...' : '确认下单' }}
+            </el-button>
+            <el-button
+              class="reserve-btn"
+              type="success"
+              @click="openReserveDialog"
+            >
+              预约餐厅
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+
       <!-- ===== 反馈区域 ===== -->
       <div class="feedback-section">
         <h3>📮 向商家反馈 <span class="feedback-count-badge">{{ feedbacks.length }}</span></h3>
@@ -201,6 +243,53 @@
       <el-skeleton :rows="10" animated />
     </div>
   </div>
+
+  <!-- ===== 预约弹窗 ===== -->
+  <el-dialog title="预约餐厅" v-model="reserveVisible" width="500px">
+    <el-form :model="reserveForm" label-width="100px" :rules="reserveRules" ref="reserveFormRef">
+      <el-form-item label="预约日期" prop="date">
+        <el-date-picker
+          v-model="reserveForm.date"
+          type="date"
+          placeholder="请选择预约日期"
+          :min-date="new Date()"
+        />
+      </el-form-item>
+      <el-form-item label="预约时间" prop="time">
+        <el-time-picker
+          v-model="reserveForm.time"
+          placeholder="请选择预约时间"
+          :picker-options="{ selectableRange: '10:00:00 - 22:00:00' }"
+        />
+      </el-form-item>
+      <el-form-item label="人数" prop="people">
+        <el-input-number
+          v-model="reserveForm.people"
+          :min="1"
+          :max="20"
+          placeholder="请输入人数"
+        />
+      </el-form-item>
+      <el-form-item label="联系人" prop="name">
+        <el-input v-model="reserveForm.name" placeholder="请输入联系人姓名" />
+      </el-form-item>
+      <el-form-item label="联系电话" prop="phone">
+        <el-input v-model="reserveForm.phone" placeholder="请输入联系电话" />
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input
+          v-model="reserveForm.remark"
+          type="textarea"
+          :rows="3"
+          placeholder="特殊要求（选填）"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="reserveVisible = false">取消</el-button>
+      <el-button type="primary" @click="submitReserve" :loading="reserveSubmitting">确认预约</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -211,7 +300,8 @@ import {
   ElButton, ElRate, ElTag, ElRow, ElCol,
   ElCard, ElInput, ElEmpty, ElSkeleton,
   ElCarousel, ElCarouselItem, ElIcon, ElProgress,
-  ElMessage
+  ElMessage, ElDialog, ElForm, ElFormItem,
+  ElInputNumber, ElDatePicker, ElTimePicker
 } from 'element-plus'
 import { ArrowLeft, Star, StarFilled } from '@element-plus/icons-vue'
 
@@ -231,6 +321,29 @@ const feedbackRating = ref(0)
 const feedbackContent = ref('')
 const feedbackUserName = ref('')
 const feedbackSubmitting = ref(false)
+
+const orderAmount = ref(0)
+const orderRemark = ref('')
+const orderSubmitting = ref(false)
+
+const reserveVisible = ref(false)
+const reserveSubmitting = ref(false)
+const reserveFormRef = ref()
+const reserveForm = ref({
+  date: '',
+  time: '',
+  people: 1,
+  name: '',
+  phone: '',
+  remark: ''
+})
+const reserveRules = {
+  date: [{ required: true, message: '请选择预约日期', trigger: 'change' }],
+  time: [{ required: true, message: '请选择预约时间', trigger: 'change' }],
+  people: [{ required: true, message: '请输入人数', trigger: 'blur' }],
+  name: [{ required: true, message: '请输入联系人姓名', trigger: 'blur' }],
+  phone: [{ required: true, message: '请输入联系电话', trigger: 'blur' }]
+}
 
 // ===== 餐厅图片（从 image_url 解析多张图片） =====
 const restaurantImages = computed(() => {
@@ -408,6 +521,84 @@ const submitFeedback = async () => {
     ElMessage.error('提交失败，请重试')
   } finally {
     feedbackSubmitting.value = false
+  }
+}
+
+// ===== 提交订单 =====
+const submitOrder = async () => {
+  if (orderAmount.value <= 0) {
+    ElMessage.warning('请输入有效的支付金额')
+    return
+  }
+  orderSubmitting.value = true
+  try {
+    const res = await axios.post('/orders/create', null, {
+      params: {
+        restaurantId: restaurantId.value,
+        totalAmount: orderAmount.value,
+        remark: orderRemark.value.trim()
+      }
+    })
+    if (res.data.code === 200) {
+      ElMessage.success(`下单成功！订单号：${res.data.data.orderNo}`)
+      orderAmount.value = 0
+      orderRemark.value = ''
+    } else {
+      ElMessage.error(res.data.message || '下单失败')
+    }
+  } catch (error) {
+    if (error.response?.data?.message === '请先登录') {
+      ElMessage.warning('请先登录后再下单')
+      router.push('/login')
+    } else {
+      ElMessage.error('下单失败，请重试')
+    }
+  } finally {
+    orderSubmitting.value = false
+  }
+}
+
+// ===== 打开预约弹窗 =====
+const openReserveDialog = () => {
+  reserveVisible.value = true
+}
+
+// ===== 提交预约 =====
+const submitReserve = async () => {
+  if (!reserveFormRef.value) return
+  await reserveFormRef.value.validate()
+  reserveSubmitting.value = true
+  try {
+    const dateStr = reserveForm.value.date ? new Date(reserveForm.value.date).toISOString().split('T')[0] : ''
+    const timeStr = reserveForm.value.time ? new Date(reserveForm.value.time).toTimeString().slice(0, 8) : ''
+    const response = await axios.post('/reservations/create', {
+      restaurantId: restaurant.value.id,
+      reserveDate: dateStr,
+      reserveTime: timeStr,
+      peopleCount: reserveForm.value.people,
+      contactName: reserveForm.value.name,
+      contactPhone: reserveForm.value.phone,
+      remark: reserveForm.value.remark
+    })
+    if (response.data.code === 200) {
+      ElMessage.success('预约成功！商家会尽快确认您的预约')
+      reserveVisible.value = false
+      reserveForm.value = {
+        date: '',
+        time: '',
+        people: 1,
+        name: '',
+        phone: '',
+        remark: ''
+      }
+    } else {
+      ElMessage.error(response.data.message || '预约失败')
+    }
+  } catch (error) {
+    console.error('预约请求失败:', error)
+    ElMessage.error('预约失败，请重试')
+  } finally {
+    reserveSubmitting.value = false
   }
 }
 
@@ -640,6 +831,72 @@ onMounted(() => {
   margin: 6px 0 0 0;
   color: #555;
   line-height: 1.6;
+}
+
+/* ===== 下单区域 ===== */
+.order-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0ebe6;
+}
+.order-section h3 {
+  margin: 0 0 16px 0;
+  color: #2c3e50;
+}
+
+.order-form-card {
+  background: #fff5f0;
+  border: 1px solid #ffe4d4;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  padding: 20px;
+}
+
+.order-input-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.amount-input {
+  flex: 1;
+}
+
+.amount-label {
+  font-size: 24px;
+  font-weight: 700;
+  color: #e67e22;
+}
+
+.remark-input {
+  margin-bottom: 16px;
+}
+
+.order-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.order-btn {
+  flex: 1;
+  background: #e67e22;
+  border-color: #e67e22;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.order-btn:hover {
+  background: #d35400;
+  border-color: #d35400;
+}
+
+.reserve-btn {
+  flex: 1;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 /* ===== 反馈区域 ===== */

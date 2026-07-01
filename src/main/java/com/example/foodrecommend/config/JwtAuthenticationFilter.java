@@ -32,15 +32,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
-            username = jwtUtils.getUsernameFromToken(token);
+            try {
+                username = jwtUtils.getUsernameFromToken(token);
+            } catch (Exception e) {
+                username = null;
+            }
         }
 
-        if (username != null && jwtUtils.validateToken(token)) {
-            User user = userService.findByUsername(username);
-            if (user != null) {
-                // 将用户信息存入请求属性，供后续使用
-                request.setAttribute("userId", user.getId());
-                request.setAttribute("username", user.getUsername());
+        if (username != null) {
+            try {
+                if (jwtUtils.validateToken(token)) {
+                    User user = userService.findByUsername(username);
+                    if (user != null) {
+                        request.setAttribute("userId", user.getId());
+                        request.setAttribute("username", user.getUsername());
+                    }
+                }
+            } catch (Exception e) {
+                // token验证失败，继续放行
             }
         }
         chain.doFilter(request, response);
