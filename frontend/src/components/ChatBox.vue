@@ -386,7 +386,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 样式不变（略）—— 保持原样即可 */
 .chat-box {
   display: flex;
   flex-direction: column;

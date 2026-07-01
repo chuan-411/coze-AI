@@ -181,7 +181,7 @@
 
       <!-- ===== 反馈区域 ===== -->
       <div class="feedback-section">
-        <h3>📮 向商家反馈 <span class="feedback-count-badge">{{ feedbacks.length }}</span></h3>
+        <h3>📮 向商家反馈</h3>
 
         <!-- 提交反馈 -->
         <el-card class="feedback-form-card" shadow="never">
@@ -213,28 +213,6 @@
             {{ feedbackSubmitting ? '提交中...' : '提交反馈' }}
           </el-button>
         </el-card>
-
-        <!-- 反馈列表 -->
-        <div class="feedbacks-list">
-          <div v-if="feedbacks.length === 0" class="empty">
-            <el-empty description="暂无反馈，快来提交第一条吧！" />
-          </div>
-          <div v-for="item in feedbacks" :key="item.id" class="feedback-item">
-            <div class="feedback-header">
-              <div class="feedback-user-info">
-                <span class="feedback-user">{{ item.userName || '匿名用户' }}</span>
-                <el-rate v-if="item.rating" :model-value="item.rating" disabled :colors="['#f39c12', '#f39c12', '#f39c12']" />
-              </div>
-              <span class="feedback-time">{{ formatTime(item.createTime) }}</span>
-            </div>
-            <p class="feedback-content">{{ item.content }}</p>
-            <div v-if="item.reply" class="feedback-reply">
-              <span class="reply-label">商家回复：</span>
-              <span class="reply-content">{{ item.reply }}</span>
-              <span class="reply-time">{{ formatTime(item.replyTime) }}</span>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
 

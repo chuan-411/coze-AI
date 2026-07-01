@@ -677,6 +677,7 @@ onMounted(() => {
   flex-direction: column;
   background: #fff;
   min-width: 0;
+  height: calc(100vh - 60px);
 }
 .chat-header {
   display: flex;
@@ -728,6 +729,7 @@ onMounted(() => {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 .chat-home {
   height: 100%;

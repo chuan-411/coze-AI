@@ -33,30 +33,27 @@
             <el-button type="primary" @click="saveProfile">保存设置</el-button>
           </el-form-item>
         </el-form>
+
+        <div class="favorites-section">
+          <h3>❤️ 我的收藏</h3>
+          <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:60px;"></div>
+          <div v-else-if="favorites.length === 0" class="empty">暂无收藏</div>
+          <div v-else>
+            <div v-for="item in favorites.slice(0, 5)" :key="item.id" class="favorites-item">
+              <div class="favorites-info" @click="goToRestaurant(item.id)">
+                <span class="favorites-name">{{ item.name }}</span>
+                <span class="favorites-tag">{{ item.city }}</span>
+              </div>
+              <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
+            </div>
+            <div v-if="favorites.length > 5" class="more-link" @click="showFavoritesDialog = true">查看全部 →</div>
+          </div>
+        </div>
       </el-card>
     </div>
 
     <div class="profile-right">
       <div class="content-grid">
-        <el-card class="content-card" shadow="hover">
-          <div class="card-header">
-            <h3>❤️ 我的收藏</h3>
-            <span class="card-count">{{ favorites.length }}</span>
-          </div>
-          <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:60px;"></div>
-          <div v-else-if="favorites.length === 0" class="empty">暂无收藏</div>
-          <div v-else class="card-content">
-            <div v-for="item in favorites.slice(0, 5)" :key="item.id" class="list-item">
-              <div class="item-info" @click="goToRestaurant(item.id)">
-                <span class="item-name">{{ item.name }}</span>
-                <span class="item-tag">{{ item.city }}</span>
-              </div>
-              <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
-            </div>
-            <div v-if="favorites.length > 5" class="more-link" @click="goToRoute('/favorites')">查看全部 →</div>
-          </div>
-        </el-card>
-
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>💬 我的评论</h3>
@@ -67,12 +64,12 @@
           <div v-else class="card-content">
             <div v-for="item in reviews.slice(0, 5)" :key="item.id" class="list-item">
               <div class="item-info">
-                <span class="item-name">{{ item.restaurantName || '餐厅' }}</span>
+                <span class="item-name">{{ item.restaurantName || '餐厅名' }}</span>
                 <el-rate v-model="item.rating" disabled size="small" />
               </div>
               <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
             </div>
-            <div v-if="reviews.length > 5" class="more-link" @click="goToRoute('/reviews')">查看全部 →</div>
+            <div v-if="reviews.length > 5" class="more-link" @click="showReviewsDialog = true">查看全部 →</div>
           </div>
         </el-card>
 
@@ -86,7 +83,7 @@
           <div v-else class="card-content">
             <div v-for="item in orders.slice(0, 5)" :key="item.id" class="order-item">
               <div class="order-header">
-                <span class="order-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+                <span class="order-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
                 <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
               </div>
               <div class="order-info">
@@ -94,7 +91,7 @@
                 <span class="order-time">{{ formatTimeShort(item.createTime) }}</span>
               </div>
             </div>
-            <div v-if="orders.length > 5" class="more-link" @click="goToRoute('/orders')">查看全部 →</div>
+            <div v-if="orders.length > 5" class="more-link" @click="showOrdersDialog = true">查看全部 →</div>
           </div>
         </el-card>
 
@@ -114,10 +111,11 @@
             </div>
             <div v-for="item in userFeedbacks.slice(0, 3)" :key="'f-' + item.id" class="list-item">
               <div class="item-info">
-                <span class="item-name">{{ item.restaurantName || '餐厅' }}</span>
+                <span class="item-name">{{ item.restaurantName || '餐厅名' }}</span>
                 <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '未回复' }}</el-tag>
               </div>
             </div>
+            <div v-if="suggestions.length > 3 || userFeedbacks.length > 3" class="more-link" @click="showFeedbacksDialog = true">查看全部 →</div>
           </div>
         </el-card>
 
@@ -131,7 +129,7 @@
           <div v-else class="card-content">
             <div v-for="item in reservations.slice(0, 5)" :key="item.id" class="reservation-item">
               <div class="reservation-header">
-                <span class="reservation-restaurant">{{ item.restaurantName || '餐厅' }}</span>
+                <span class="reservation-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
                 <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
               </div>
               <div class="reservation-info">
@@ -140,7 +138,7 @@
               </div>
               <el-button type="danger" size="small" plain @click="cancelReservation(item.id)" v-if="item.status === 0 || item.status === 1">取消预约</el-button>
             </div>
-            <div v-if="reservations.length > 5" class="more-link" @click="goToRoute('/reservations')">查看全部 →</div>
+            <div v-if="reservations.length > 5" class="more-link" @click="showReservationsDialog = true">查看全部 →</div>
           </div>
         </el-card>
       </div>
@@ -188,12 +186,80 @@
       </div>
     </div>
   </div>
+
+  <el-dialog title="我的收藏" v-model="showFavoritesDialog" width="500px">
+    <div v-for="item in favorites" :key="item.id" class="dialog-item">
+      <div class="dialog-info" @click="goToRestaurant(item.id)">
+        <span class="dialog-name">{{ item.name }}</span>
+        <span class="dialog-tag">{{ item.city }}</span>
+      </div>
+      <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
+    </div>
+    <div v-if="favorites.length === 0" class="empty">暂无收藏</div>
+  </el-dialog>
+
+  <el-dialog title="我的评论" v-model="showReviewsDialog" width="500px">
+    <div v-for="item in reviews" :key="item.id" class="dialog-item">
+      <div class="dialog-info">
+        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
+        <el-rate v-model="item.rating" disabled size="small" />
+      </div>
+      <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
+    </div>
+    <div v-if="reviews.length === 0" class="empty">暂无评论</div>
+  </el-dialog>
+
+  <el-dialog title="我的订单" v-model="showOrdersDialog" width="600px">
+    <div v-for="item in orders" :key="item.id" class="dialog-order-item">
+      <div class="dialog-order-header">
+        <span class="dialog-order-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
+        <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
+      </div>
+      <div class="dialog-order-info">
+        <span class="dialog-order-amount">¥{{ formatMoney(item.totalAmount) }}</span>
+        <span class="dialog-order-time">{{ formatTime(item.createTime) }}</span>
+      </div>
+    </div>
+    <div v-if="orders.length === 0" class="empty">暂无订单</div>
+  </el-dialog>
+
+  <el-dialog title="我的反馈" v-model="showFeedbacksDialog" width="500px">
+    <div v-for="item in suggestions" :key="'s-' + item.id" class="dialog-item">
+      <div class="dialog-info">
+        <span class="dialog-name">{{ item.title }}</span>
+        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '待回复' }}</el-tag>
+      </div>
+      <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
+    </div>
+    <div v-for="item in userFeedbacks" :key="'f-' + item.id" class="dialog-item">
+      <div class="dialog-info">
+        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
+        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '未回复' }}</el-tag>
+      </div>
+      <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
+    </div>
+    <div v-if="suggestions.length === 0 && userFeedbacks.length === 0" class="empty">暂无反馈</div>
+  </el-dialog>
+
+  <el-dialog title="我的预约" v-model="showReservationsDialog" width="500px">
+    <div v-for="item in reservations" :key="item.id" class="dialog-item">
+      <div class="dialog-info">
+        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
+        <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
+      </div>
+      <div class="dialog-reservation-info">
+        <span>{{ formatDate(item.reserveDate) }} {{ item.reserveTime }} · {{ item.peopleCount }}人</span>
+      </div>
+      <el-button type="danger" size="small" plain @click="cancelReservation(item.id)" v-if="item.status === 0 || item.status === 1">取消预约</el-button>
+    </div>
+    <div v-if="reservations.length === 0" class="empty">暂无预约</div>
+  </el-dialog>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElDialog } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
@@ -215,6 +281,12 @@ const loadingSuggestions = ref(false)
 const loadingFeedbacks = ref(false)
 const loadingOrders = ref(false)
 const loadingReservations = ref(false)
+
+const showFavoritesDialog = ref(false)
+const showReviewsDialog = ref(false)
+const showOrdersDialog = ref(false)
+const showFeedbacksDialog = ref(false)
+const showReservationsDialog = ref(false)
 
 const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
 const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
@@ -881,7 +953,7 @@ onMounted(async () => {
 
 .content-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
 }
 
@@ -1190,5 +1262,137 @@ onMounted(async () => {
   .content-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.favorites-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.favorites-section h3 {
+  margin: 0 0 12px 0;
+  font-size: 15px;
+  color: #2c3e50;
+}
+
+.favorites-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.favorites-item:last-child {
+  border-bottom: none;
+}
+
+.favorites-info {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.favorites-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.favorites-tag {
+  font-size: 11px;
+  color: #999;
+}
+
+.dialog-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.dialog-item:last-child {
+  border-bottom: none;
+}
+
+.dialog-info {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.dialog-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-tag {
+  font-size: 12px;
+  color: #999;
+}
+
+.dialog-reply {
+  font-size: 13px;
+  color: #666;
+  margin-top: 8px;
+  padding: 8px;
+  background: #f8f9fa;
+  border-radius: 4px;
+}
+
+.dialog-order-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.dialog-order-item:last-child {
+  border-bottom: none;
+}
+
+.dialog-order-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.dialog-order-restaurant {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.dialog-order-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dialog-order-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e67e22;
+}
+
+.dialog-order-time {
+  font-size: 12px;
+  color: #999;
+}
+
+.dialog-reservation-info {
+  font-size: 13px;
+  color: #666;
+  margin-top: 4px;
 }
 </style>

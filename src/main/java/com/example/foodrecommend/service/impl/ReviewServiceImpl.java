@@ -78,7 +78,23 @@ public class ReviewServiceImpl implements ReviewService {
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Review::getUserId, userId)
                 .orderByDesc(Review::getCreateTime);
-        return reviewMapper.selectList(wrapper);
+        List<Review> reviews = reviewMapper.selectList(wrapper);
+        
+        if (!reviews.isEmpty()) {
+            List<Long> restaurantIds = reviews.stream()
+                    .map(Review::getRestaurantId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+            Map<Long, String> restaurantMap = restaurants.stream()
+                    .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+            
+            reviews.forEach(review -> {
+                review.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
+            });
+        }
+        
+        return reviews;
     }
 
     // ----- 管理员端方法 -----

@@ -36,4 +36,8 @@ public class Review {
     @TableField(exist = false)
     @Schema(description = "用户头像（关联字段）", example = "/uploads/avatars/1.jpg")
     private String userAvatar;
+
+    @TableField(exist = false)
+    @Schema(description = "餐厅名（关联字段）", example = "海底捞")
+    private String restaurantName;
 }

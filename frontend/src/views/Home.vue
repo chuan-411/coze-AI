@@ -24,7 +24,7 @@
     </div>
 
     <!-- ===== 🆕 通知公告 ===== -->
-    <div v-if="notices.length > 0" class="section-card notice-section">
+    <div v-if="latestNotice" class="section-card notice-section">
       <div class="section-header">
         <h2>📢 平台公告</h2>
         <span class="section-tip">最新动态 · 一手掌握</span>
@@ -32,17 +32,15 @@
       <div class="notice-scroll">
         <div
           class="notice-item"
-          v-for="notice in notices"
-          :key="notice.id"
-          @click="openNotice(notice)"
+          @click="openNotice(latestNotice)"
         >
-          <div class="notice-badge" :class="getNoticeBadge(notice)">新</div>
+          <div class="notice-badge" :class="getNoticeBadge(latestNotice)">新</div>
           <div class="notice-content">
-            <div class="notice-title">{{ notice.title }}</div>
-            <div class="notice-preview">{{ truncateContent(notice.content, 80) }}</div>
+            <div class="notice-title">{{ latestNotice.title }}</div>
+            <div class="notice-preview">{{ truncateContent(latestNotice.content, 80) }}</div>
             <div class="notice-meta">
-              <span class="notice-time">{{ formatTime(notice.createTime) }}</span>
-              <span v-if="notice.status === 1" class="notice-status published">已发布</span>
+              <span class="notice-time">{{ formatTime(latestNotice.createTime) }}</span>
+              <span v-if="latestNotice.status === 1" class="notice-status published">已发布</span>
               <span v-else class="notice-status draft">草稿</span>
             </div>
           </div>
@@ -312,6 +310,12 @@ const totalCities = ref(0)
 
 // ===== 通知公告 =====
 const notices = ref([])
+const latestNotice = computed(() => {
+  if (notices.value.length === 0) return null
+  return notices.value.reduce((latest, notice) => {
+    return !latest || (notice.createTime && notice.createTime > latest.createTime) ? notice : latest
+  }, null)
+})
 
 // ===== 菜品上新 =====
 const newDishes = ref([])
