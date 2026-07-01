@@ -302,6 +302,13 @@ const saveProfile = async () => {
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
     user.value.avatar = res.data
+    const userStr = localStorage.getItem('user')
+    if (userStr) {
+      const storedUser = JSON.parse(userStr)
+      storedUser.avatar = res.data
+      localStorage.setItem('user', JSON.stringify(storedUser))
+    }
+    window.dispatchEvent(new Event('user-updated'))
     ElMessage.success('头像更新成功')
   }
 }
