@@ -78,7 +78,15 @@
           <el-table-column prop="name" label="餐厅名" />
           <el-table-column prop="city" label="城市" />
           <el-table-column prop="avgPrice" label="人均" width="100" />
-          <el-table-column prop="category" label="菜系" />
+          <el-table-column label="关键词">
+            <template #default="{row}">
+              <div class="keywords-wrap">
+                <el-tag v-for="(kw, idx) in getKeywords(row)" :key="idx" size="small" type="primary" effect="plain">
+                  {{ kw }}
+                </el-tag>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column label="操作" width="200">
             <template #default="{row}">
               <el-button size="small" @click="editRestaurant(row)">编辑</el-button>
@@ -90,25 +98,25 @@
 
       <!-- 订单管理 -->
       <el-tab-pane label="订单管理" name="orders">
-        <el-table :data="orders" border style="width:100%">
-          <el-table-column prop="id" label="订单号" width="100" />
-          <el-table-column prop="userId" label="用户ID" />
-          <el-table-column prop="restaurantId" label="餐厅ID" />
-          <el-table-column prop="totalAmount" label="金额" width="100" />
-          <el-table-column label="状态" width="120">
-            <template #default="{row}">
-              <el-tag :type="getOrderStatusType(row.status)">
+        <div class="order-list">
+          <div class="order-card" v-for="row in orders" :key="row.id">
+            <div class="order-info">
+              <span class="order-id">ID: {{ row.id }}</span>
+              <span class="order-no">{{ row.orderNo }}</span>
+              <span class="order-user">用户: {{ row.username }}</span>
+              <span class="order-restaurant">餐厅: {{ row.restaurantName }}</span>
+              <span class="order-amount">¥{{ formatMoney(row.totalAmount) }}</span>
+              <el-tag :type="getOrderStatusType(row.status)" class="order-status">
                 {{ getOrderStatusText(row.status) }}
               </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="createTime" label="下单时间" width="180" />
-          <el-table-column label="操作" width="150">
-            <template #default="{row}">
+              <span class="order-time">{{ row.createTime }}</span>
+            </div>
+            <div class="order-actions">
               <el-button size="small" @click="updateOrderStatus(row)">修改状态</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+              <el-button size="small" type="danger" @click="deleteOrder(row)">删除</el-button>
+            </div>
+          </div>
+        </div>
       </el-tab-pane>
 
       <!-- 评论管理（显示用户名和餐厅名） -->
@@ -340,7 +348,7 @@ const editRestaurant = (row) => {
     address: { label: '地址', type: 'text' },
     city: { label: '城市', type: 'text' },
     avgPrice: { label: '人均', type: 'number' },
-    category: { label: '菜系', type: 'text' },
+    category: { label: '关键词', type: 'text', placeholder: '多个关键词用顿号分隔，如：川菜、火锅、麻辣' },
     description: { label: '描述', type: 'textarea' }
   }
   dialogApi.value = `admin/restaurants/${row.id}`
@@ -430,7 +438,7 @@ const openAddRestaurant = () => {
     address: { label: '地址', type: 'text' },
     city: { label: '城市', type: 'text' },
     avgPrice: { label: '人均', type: 'number' },
-    category: { label: '菜系', type: 'text' },
+    category: { label: '关键词', type: 'text', placeholder: '多个关键词用顿号分隔，如：川菜、火锅、麻辣' },
     description: { label: '描述', type: 'textarea' }
   }
   dialogApi.value = '/admin/restaurants'
@@ -446,6 +454,14 @@ const updateOrderStatus = (row) => {
   }
   dialogApi.value = `/admin/orders/${row.id}/status`
   dialogVisible.value = true
+}
+const deleteOrder = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除订单 "${row.orderNo}" 吗？`)
+    await axios.delete(`/admin/orders/${row.id}`)
+    ElMessage.success('已删除')
+    loadOrders()
+  } catch (e) { if (e !== 'cancel') ElMessage.error('删除失败') }
 }
 
 const deleteReview = async (row) => {
@@ -464,6 +480,26 @@ const getOrderStatusText = (status) => {
 const getOrderStatusType = (status) => {
   const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
   return map[status] || 'info'
+}
+const formatMoney = (value) => {
+  if (!value) return '0.00'
+  return Number(value).toFixed(2)
+}
+const getKeywords = (row) => {
+  const keywords = new Set()
+  if (row.category || row.cuisine) {
+    keywords.add(row.category || row.cuisine)
+  }
+  if (row.description) {
+    const match = row.description.match(/关键词：(.+)/)
+    if (match) {
+      match[1].split('、').forEach(k => {
+        const kw = k.trim()
+        if (kw) keywords.add(kw)
+      })
+    }
+  }
+  return Array.from(keywords).slice(0, 8)
 }
 
 // ===== 反馈管理相关 =====
@@ -529,4 +565,17 @@ onMounted(() => {
 .tab-header { margin-bottom: 12px; display: flex; justify-content: flex-end; }
 .reply-text { color: #3498db; font-weight: 500; }
 .no-reply { color: #aaa; font-style: italic; }
+.order-list { margin-top: 12px; }
+.order-card { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border: 1px solid #ebeef5; border-radius: 8px; margin-bottom: 12px; background: #fff; }
+.order-card:hover { border-color: #dcdfe6; background: #fafafa; }
+.order-info { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; flex: 1; }
+.order-id { font-size: 14px; color: #666; }
+.order-no { font-size: 14px; font-weight: 500; color: #333; }
+.order-user { font-size: 14px; color: #666; }
+.order-restaurant { font-size: 14px; color: #666; }
+.order-amount { font-size: 16px; font-weight: 600; color: #e67e22; }
+.order-status { flex-shrink: 0; }
+.order-time { font-size: 14px; color: #999; }
+.order-actions { display: flex; gap: 8px; flex-shrink: 0; margin-left: 16px; }
+.keywords-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
 </style>

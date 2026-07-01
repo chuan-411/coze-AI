@@ -18,11 +18,7 @@ public class FavoriteController {
     private FavoriteService favoriteService;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        if (userId == null) {
-            throw new RuntimeException("用户未登录");
-        }
-        return (Long) userId;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/{restaurantId}")
@@ -30,6 +26,9 @@ public class FavoriteController {
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         boolean result = favoriteService.addFavorite(userId, restaurantId);
         if (result) {
             return ApiResult.success("收藏成功", null);
@@ -43,6 +42,9 @@ public class FavoriteController {
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         boolean result = favoriteService.removeFavorite(userId, restaurantId);
         if (result) {
             return ApiResult.success("已取消收藏", null);
@@ -56,17 +58,22 @@ public class FavoriteController {
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         boolean favorited = favoriteService.isFavorited(userId, restaurantId);
         return ApiResult.success(favorited);
     }
 
-    // ✅ 正确写法：返回 Page<Restaurant>
     @GetMapping("/list")
     public ApiResult<Page<Restaurant>> getFavorites(
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
             @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Page<Restaurant> data = favoriteService.getUserFavorites(userId, pageNum, pageSize);
         return ApiResult.success(data);
     }

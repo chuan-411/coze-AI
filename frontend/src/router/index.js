@@ -9,6 +9,8 @@ import AdminDashboard from '../views/AdminDashboard.vue'
 import OwnerDashboard from '../views/OwnerDashboard.vue'
 import NoticeDetail from '../views/NoticeDetail.vue'
 import NoticeList from '../views/NoticeList.vue'
+import Favorites from '../views/Favorites.vue'
+import Reviews from '../views/Reviews.vue'
 
 const routes = [
   { path: '/', component: Home, meta: { requiresAuth: true } },
@@ -21,6 +23,18 @@ const routes = [
   { path: '/owner', component: OwnerDashboard, meta: { requiresAuth: true, roles: ['boss'] } },
   { path: '/notices', component: NoticeList, meta: { requiresAuth: true } },
   { path: '/notice/:id', component: NoticeDetail, meta: { requiresAuth: true } },
+  {
+    path: '/favorites',
+    name: 'Favorites',
+    component: Favorites,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/reviews',
+    name: 'Reviews',
+    component: Reviews,
+    meta: { requiresAuth: true }
+  }
 ]
 
 const router = createRouter({

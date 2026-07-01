@@ -20,11 +20,7 @@ public class ReviewController {
     private ReviewService reviewService;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        if (userId == null) {
-            throw new RuntimeException("用户未登录");
-        }
-        return (Long) userId;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping
@@ -34,6 +30,9 @@ public class ReviewController {
             @Parameter(description = "评论内容", example = "味道很好") @RequestParam(required = false) String comment,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         if (rating < 1 || rating > 5) {
             return ApiResult.error("评分必须在1-5之间");
         }
@@ -50,6 +49,9 @@ public class ReviewController {
             @Parameter(description = "评论ID", example = "1") @PathVariable Long reviewId,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         boolean result = reviewService.deleteReview(userId, reviewId);
         if (result) {
             return ApiResult.success("删除成功", null);

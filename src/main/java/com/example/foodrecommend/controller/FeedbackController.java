@@ -26,8 +26,7 @@ public class FeedbackController {
     private RestaurantMapper restaurantMapper;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        return userId != null ? (Long) userId : null;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/submit")
@@ -45,8 +44,11 @@ public class FeedbackController {
             return ApiResult.error("评分必须在1-5之间");
         }
 
+        Long userId = getUserId(request);
+        // userId 可以为 null，允许匿名提交
+
         Feedback feedback = new Feedback();
-        feedback.setUserId(getUserId(request));
+        feedback.setUserId(userId);
         feedback.setUserName(userName);
         feedback.setRestaurantId(restaurantId);
         feedback.setContent(content);
@@ -83,7 +85,7 @@ public class FeedbackController {
     public ApiResult<List<Map<String, Object>>> getUserFeedbacks(HttpServletRequest request) {
         Long userId = getUserId(request);
         if (userId == null) {
-            return ApiResult.error("用户未登录");
+            return ApiResult.error("请先登录");
         }
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);

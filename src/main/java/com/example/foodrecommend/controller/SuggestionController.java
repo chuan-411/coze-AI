@@ -19,8 +19,7 @@ public class SuggestionController {
     private SuggestionMapper suggestionMapper;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        return userId != null ? (Long) userId : null;
+        return (Long) request.getAttribute("userId");
     }
 
     @PostMapping("/submit")
@@ -39,8 +38,10 @@ public class SuggestionController {
             return ApiResult.error("请输入建议内容");
         }
 
+        Long userId = getUserId(request); // 可以为 null
+
         Suggestion suggestion = new Suggestion();
-        suggestion.setUserId(getUserId(request));
+        suggestion.setUserId(userId);
         suggestion.setUserName(userName);
         suggestion.setUserEmail(userEmail);
         suggestion.setType(type);
@@ -66,10 +67,11 @@ public class SuggestionController {
     @GetMapping("/my")
     public ApiResult<List<Suggestion>> getMySuggestions(HttpServletRequest request) {
         Long userId = getUserId(request);
-        QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
-        if (userId != null) {
-            wrapper.eq("user_id", userId);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
         }
+        QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
+        wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
         return ApiResult.success(suggestionMapper.selectList(wrapper));
     }

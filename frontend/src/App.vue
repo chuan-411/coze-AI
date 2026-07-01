@@ -50,7 +50,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 
@@ -60,17 +60,7 @@ const router = useRouter();
 const route = useRoute();
 const user = ref(null);
 
-// ✅ 从 localStorage 获取当前用户角色
-const userRole = computed(() => {
-  const userStr = localStorage.getItem("user");
-  if (userStr) {
-    try {
-      return JSON.parse(userStr).role;
-    } catch {}
-  }
-  return null;
-});
-
+const userRole = computed(() => user.value?.role || null);
 const isLoggedIn = computed(() => !!localStorage.getItem("token"));
 const activeMenu = computed(() => route.path);
 
@@ -89,13 +79,26 @@ const logout = () => {
   }, 300);
 };
 
-onMounted(() => {
+const loadUser = () => {
   const userStr = localStorage.getItem("user");
   if (userStr) {
     try {
       user.value = JSON.parse(userStr);
     } catch {}
   }
+};
+
+const handleUserUpdated = () => {
+  loadUser();
+};
+
+onMounted(() => {
+  loadUser();
+  window.addEventListener("user-updated", handleUserUpdated);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("user-updated", handleUserUpdated);
 });
 </script>
 

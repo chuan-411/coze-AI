@@ -4,14 +4,15 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.OrderMapper;
+import com.example.foodrecommend.dao.ReservationMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
 import com.example.foodrecommend.entity.Order;
+import com.example.foodrecommend.entity.Reservation;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.RestaurantService;
-import com.example.foodrecommend.utils.JwtUtils;
-import io.swagger.v3.oas.annotations.Parameter;  // 已导入
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,9 +36,6 @@ public class OwnerController {
     private RestaurantService restaurantService;
 
     @Autowired
-    private JwtUtils jwtUtils;
-
-    @Autowired
     private RestaurantMapper restaurantMapper;
 
     @Autowired
@@ -46,18 +44,32 @@ public class OwnerController {
     @Autowired
     private OrderMapper orderMapper;
 
-    // ✅ 获取当前商家的所有店铺（列表）
+    @Autowired
+    private ReservationMapper reservationMapper;
+
+    @Autowired
+    private com.example.foodrecommend.dao.UserMapper userMapper;
+
+    private Long getUserId(HttpServletRequest request) {
+        return (Long) request.getAttribute("userId");
+    }
+
     @GetMapping("/restaurants")
     public ApiResult<List<Restaurant>> getMyRestaurants(HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         return ApiResult.success(restaurants);
     }
 
-    // ✅ 获取单个店铺详情
     @GetMapping("/restaurant/{id}")
     public ApiResult<Restaurant> getRestaurantById(@PathVariable Long id, HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Restaurant restaurant = restaurantService.findById(id);
         if (restaurant == null) {
             return ApiResult.error("店铺不存在");
@@ -68,24 +80,28 @@ public class OwnerController {
         return ApiResult.success(restaurant);
     }
 
-    // ✅ 创建店铺
     @PostMapping("/restaurant")
     public ApiResult<String> createRestaurant(
             @RequestBody Restaurant restaurant,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         restaurant.setUserId(userId);
         restaurantService.create(restaurant);
         return ApiResult.success("店铺创建成功");
     }
 
-    // ✅ 更新店铺
     @PutMapping("/restaurant/{id}")
     public ApiResult<String> updateRestaurant(
             @PathVariable Long id,
             @RequestBody Restaurant restaurant,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Restaurant exist = restaurantService.findById(id);
         if (exist == null) {
             return ApiResult.error("店铺不存在");
@@ -99,10 +115,12 @@ public class OwnerController {
         return ApiResult.success("店铺更新成功");
     }
 
-    // ✅ 删除店铺
     @DeleteMapping("/restaurant/{id}")
     public ApiResult<String> deleteRestaurant(@PathVariable Long id, HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Restaurant restaurant = restaurantService.findById(id);
         if (restaurant == null) {
             return ApiResult.error("店铺不存在");
@@ -114,16 +132,9 @@ public class OwnerController {
         return ApiResult.success("店铺删除成功");
     }
 
-    private Long getUserIdFromToken(HttpServletRequest request) {
-        String token = request.getHeader("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
-        }
-        return jwtUtils.getUserIdFromToken(token);
-    }
-
     @GetMapping("/unbound")
     public ApiResult<List<Restaurant>> getUnboundRestaurants(HttpServletRequest request) {
+        // 此接口无需用户ID，但可以保留
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
         wrapper.isNull("user_id");
         wrapper.orderByDesc("create_time");
@@ -132,7 +143,10 @@ public class OwnerController {
 
     @PostMapping("/bind/{restaurantId}")
     public ApiResult<String> bindRestaurant(@PathVariable Long restaurantId, HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Restaurant restaurant = restaurantMapper.selectById(restaurantId);
         if (restaurant == null) {
             return ApiResult.error("店铺不存在");
@@ -147,7 +161,10 @@ public class OwnerController {
 
     @GetMapping("/feedbacks")
     public ApiResult<List<Map<String, Object>>> getMyFeedbacks(HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
             return ApiResult.success(List.of());
@@ -178,13 +195,15 @@ public class OwnerController {
         return ApiResult.success(result);
     }
 
-    // ===== 修改1：replyFeedback 增加 @Parameter =====
     @PutMapping("/feedback/{id}/reply")
     public ApiResult<String> replyFeedback(
             @PathVariable Long id,
             @Parameter(description = "回复内容", example = "感谢反馈，我们会改进") @RequestParam String reply,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         Feedback feedback = feedbackMapper.selectById(id);
         if (feedback == null) {
             return ApiResult.error("反馈不存在");
@@ -199,12 +218,96 @@ public class OwnerController {
         return ApiResult.success("回复成功");
     }
 
+    @GetMapping("/reservations")
+    public ApiResult<List<Map<String, Object>>> getMyReservations(HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        List<Restaurant> restaurants = restaurantService.findByUserId(userId);
+        if (restaurants.isEmpty()) {
+            return ApiResult.success(List.of());
+        }
+        List<Long> restaurantIds = restaurants.stream()
+                .map(Restaurant::getId)
+                .collect(Collectors.toList());
+        QueryWrapper<Reservation> wrapper = new QueryWrapper<>();
+        wrapper.in("restaurant_id", restaurantIds);
+        wrapper.orderByDesc("create_time");
+        List<Reservation> reservations = reservationMapper.selectList(wrapper);
+
+        List<Long> userIds = reservations.stream()
+                .map(Reservation::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<Long, String> userNameMap = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            List<com.example.foodrecommend.entity.User> users = userMapper.selectBatchIds(userIds);
+            users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
+        }
+
+        List<Map<String, Object>> result = reservations.stream().map(r -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", r.getId());
+            map.put("reserveNo", r.getReserveNo());
+            map.put("userId", r.getUserId());
+            map.put("username", userNameMap.get(r.getUserId()));
+            map.put("restaurantId", r.getRestaurantId());
+            map.put("reserveDate", r.getReserveDate());
+            map.put("reserveTime", r.getReserveTime());
+            map.put("peopleCount", r.getPeopleCount());
+            map.put("contactName", r.getContactName());
+            map.put("contactPhone", r.getContactPhone());
+            map.put("remark", r.getRemark());
+            map.put("status", r.getStatus());
+            map.put("statusText", getReservationStatusText(r.getStatus()));
+            map.put("createTime", r.getCreateTime());
+            return map;
+        }).collect(Collectors.toList());
+        return ApiResult.success(result);
+    }
+
+    @PutMapping("/reservation/{id}/status")
+    public ApiResult<String> updateReservationStatus(@PathVariable Long id, @RequestParam Integer status, HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        Reservation reservation = reservationMapper.selectById(id);
+        if (reservation == null) {
+            return ApiResult.error("预约不存在");
+        }
+        Restaurant restaurant = restaurantMapper.selectById(reservation.getRestaurantId());
+        if (restaurant == null || !userId.equals(restaurant.getUserId())) {
+            return ApiResult.error("无权修改此预约");
+        }
+        if (status < 0 || status > 3) {
+            return ApiResult.error("无效的预约状态");
+        }
+        reservation.setStatus(status);
+        reservation.setUpdateTime(LocalDateTime.now());
+        reservationMapper.updateById(reservation);
+        return ApiResult.success("预约状态更新成功");
+    }
+
+    private String getReservationStatusText(Integer status) {
+        switch (status) {
+            case 0: return "待确认";
+            case 1: return "已确认";
+            case 2: return "已完成";
+            case 3: return "已取消";
+            default: return "未知";
+        }
+    }
+
     @GetMapping("/stats/overview")
     public ApiResult<Map<String, Object>> getStatsOverview(HttpServletRequest request) {
-        // ... 原有代码不变（省略，与之前完全相同）
-        // 因长度原因，此处省略，但实际替换时请保留原方法体
-        // 为了完整性，下面给出完整方法体（从原始代码复制）
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
             Map<String, Object> empty = new HashMap<>();
@@ -284,12 +387,14 @@ public class OwnerController {
         return ApiResult.success(result);
     }
 
-    // ===== 修改2：getRevenueTrend 增加 @Parameter =====
     @GetMapping("/stats/revenue-trend")
     public ApiResult<Map<String, Object>> getRevenueTrend(
             @Parameter(description = "周期：day/week/month", example = "day") @RequestParam(defaultValue = "day") String period,
             HttpServletRequest request) {
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
             Map<String, Object> empty = new LinkedHashMap<>();
@@ -366,9 +471,10 @@ public class OwnerController {
 
     @GetMapping("/stats/top-dishes")
     public ApiResult<List<Map<String, Object>>> getTopDishes(HttpServletRequest request) {
-        // ... 原有代码不变（省略，与之前完全相同）
-        // 为确保完整性，实际替换时请保留原方法体
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         List<Map<String, Object>> result = new ArrayList<>();
 
@@ -402,9 +508,10 @@ public class OwnerController {
 
     @GetMapping("/stats/order-trend")
     public ApiResult<Map<String, Object>> getOrderTrend(HttpServletRequest request) {
-        // ... 原有代码不变（省略，与之前完全相同）
-        // 实际替换时请保留原方法体
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
             Map<String, Object> empty = new LinkedHashMap<>();
@@ -451,8 +558,10 @@ public class OwnerController {
 
     @GetMapping("/stats/customer-stats")
     public ApiResult<Map<String, Object>> getCustomerStats(HttpServletRequest request) {
-        // ... 原有代码不变（省略，与之前完全相同）
-        Long userId = getUserIdFromToken(request);
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Restaurant> restaurants = restaurantService.findByUserId(userId);
         if (restaurants.isEmpty()) {
             Map<String, Object> empty = new LinkedHashMap<>();

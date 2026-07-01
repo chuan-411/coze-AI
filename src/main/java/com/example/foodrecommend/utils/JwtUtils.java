@@ -3,6 +3,8 @@ package com.example.foodrecommend.utils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,8 @@ import java.util.Map;
 @Component
 public class JwtUtils {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtUtils.class);
+
     @Value("${jwt.secret}")
     private String secret;
 
@@ -26,58 +30,57 @@ public class JwtUtils {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    // ✅ 生成 token（包含 username、role、userId）
     public String generateToken(String username, String role, Long userId) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("username", username);
         claims.put("role", role);
         claims.put("userId", userId);
-        return Jwts.builder()
+        String token = Jwts.builder()
                 .setClaims(claims)
                 .setSubject(username)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getSigningKey())
                 .compact();
+        log.info("生成 Token，userId={}", userId);
+        return token;
     }
 
-    // ✅ 从 token 中获取用户名
     public String getUsernameFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.getSubject();
+        return getClaims(token).getSubject();
     }
 
-    // ✅ 从 token 中获取角色
     public String getRoleFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.get("role", String.class);
+        return getClaims(token).get("role", String.class);
     }
 
-    // ✅ 从 token 中获取 userId
     public Long getUserIdFromToken(String token) {
-        Claims claims = Jwts.parser()
+        if (token == null || token.isEmpty()) {
+            log.warn("Token 为空");
+            return null;
+        }
+        try {
+            Claims claims = getClaims(token);
+            Long userId = claims.get("userId", Long.class);
+            log.debug("从 Token 解析 userId={}", userId);
+            return userId;
+        } catch (Exception e) {
+            log.error("Token 解析失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private Claims getClaims(String token) {
+        return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return claims.get("userId", Long.class);
     }
 
-    // ✅ 验证 token 是否有效
     public boolean validateToken(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token);
+            getClaims(token);
             return true;
         } catch (Exception e) {
             return false;

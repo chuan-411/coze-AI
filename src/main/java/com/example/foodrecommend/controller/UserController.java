@@ -27,17 +27,19 @@ public class UserController {
     private ReviewService reviewService;
 
     private Long getUserId(HttpServletRequest request) {
-        Object userId = request.getAttribute("userId");
-        if (userId == null) {
-            throw new RuntimeException("用户未登录");
-        }
-        return (Long) userId;
+        return (Long) request.getAttribute("userId");
     }
 
     @GetMapping("/profile")
     public ApiResult<User> getProfile(HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         User user = userService.findById(userId);
+        if (user == null) {
+            return ApiResult.error("用户不存在");
+        }
         user.setPassword(null);
         return ApiResult.success(user);
     }
@@ -45,6 +47,9 @@ public class UserController {
     @PutMapping("/profile")
     public ApiResult<User> updateProfile(@RequestBody UserProfileUpdateRequest req, HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         User user = userService.updateUser(
                 userId,
                 req.getUsername(),
@@ -59,6 +64,9 @@ public class UserController {
     @PutMapping("/password")
     public ApiResult<String> updatePassword(@RequestBody PasswordUpdateRequest req, HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         boolean result = userService.updatePassword(userId, req.getOldPassword(), req.getNewPassword());
         if (result) {
             return ApiResult.success("密码修改成功", null);
@@ -70,6 +78,9 @@ public class UserController {
     @GetMapping("/reviews")
     public ApiResult<List<Review>> getUserReviews(HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         List<Review> reviews = reviewService.getUserReviews(userId);
         return ApiResult.success(reviews);
     }
@@ -79,6 +90,9 @@ public class UserController {
             @Parameter(description = "头像文件", required = true) @RequestParam("file") MultipartFile file,
             HttpServletRequest request) {
         Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
         try {
             String originalName = file.getOriginalFilename();
             String ext = originalName.substring(originalName.lastIndexOf("."));
