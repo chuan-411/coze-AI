@@ -14,20 +14,18 @@
           active-text-color="#e67e22"
           class="nav-menu"
         >
-          <el-menu-item index="/">首页</el-menu-item>
-          <el-menu-item index="/search">搜索</el-menu-item>
-          <el-menu-item index="/chat">AI助手</el-menu-item>
-          <el-menu-item index="/profile" v-if="isLoggedIn"
-            >个人中心</el-menu-item
-          >
-          <!-- ✅ 管理员入口 -->
-          <el-menu-item index="/admin" v-if="userRole === 'manager'"
-            >后台管理</el-menu-item
-          >
-          <!-- ✅ 企业用户入口 -->
-          <el-menu-item index="/owner" v-if="userRole === 'boss'"
-            >商家管理</el-menu-item
-          >
+          <template v-if="userRole === 'manager'">
+            <el-menu-item index="/admin">后台管理</el-menu-item>
+          </template>
+          <template v-else-if="userRole === 'boss'">
+            <el-menu-item index="/owner">商家管理</el-menu-item>
+          </template>
+          <template v-else>
+            <el-menu-item index="/">首页</el-menu-item>
+            <el-menu-item index="/search">搜索</el-menu-item>
+            <el-menu-item index="/chat">AI助手</el-menu-item>
+            <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
+          </template>
         </el-menu>
         <div class="user-section">
           <template v-if="isLoggedIn">
@@ -64,7 +62,15 @@ const userRole = computed(() => user.value?.role || null);
 const isLoggedIn = computed(() => !!localStorage.getItem("token"));
 const activeMenu = computed(() => route.path);
 
-const goHome = () => router.push("/");
+const goHome = () => {
+  if (userRole.value === 'manager') {
+    router.push("/admin");
+  } else if (userRole.value === 'boss') {
+    router.push("/owner");
+  } else {
+    router.push("/");
+  }
+};
 const goLogin = () => router.push("/login");
 const handleMenuSelect = (index) => router.push(index);
 

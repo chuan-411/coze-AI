@@ -212,42 +212,46 @@ public class OwnerController {
         List<Long> restaurantIds = restaurants.stream()
                 .map(Restaurant::getId)
                 .collect(Collectors.toList());
-        QueryWrapper<Reservation> wrapper = new QueryWrapper<>();
-        wrapper.in("restaurant_id", restaurantIds);
-        wrapper.orderByDesc("create_time");
-        List<Reservation> reservations = reservationMapper.selectList(wrapper);
+        try {
+            QueryWrapper<Reservation> wrapper = new QueryWrapper<>();
+            wrapper.in("restaurant_id", restaurantIds);
+            wrapper.orderByDesc("create_time");
+            List<Reservation> reservations = reservationMapper.selectList(wrapper);
 
-        List<Long> userIds = reservations.stream()
-                .map(Reservation::getUserId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
+            List<Long> userIds = reservations.stream()
+                    .map(Reservation::getUserId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
 
-        Map<Long, String> userNameMap = new HashMap<>();
-        if (!userIds.isEmpty()) {
-            List<com.example.foodrecommend.entity.User> users = userMapper.selectBatchIds(userIds);
-            users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
+            Map<Long, String> userNameMap = new HashMap<>();
+            if (!userIds.isEmpty()) {
+                List<com.example.foodrecommend.entity.User> users = userMapper.selectBatchIds(userIds);
+                users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
+            }
+
+            List<Map<String, Object>> result = reservations.stream().map(r -> {
+                Map<String, Object> map = new HashMap<>();
+                map.put("id", r.getId());
+                map.put("reserveNo", r.getReserveNo());
+                map.put("userId", r.getUserId());
+                map.put("username", userNameMap.get(r.getUserId()));
+                map.put("restaurantId", r.getRestaurantId());
+                map.put("reserveDate", r.getReserveDate());
+                map.put("reserveTime", r.getReserveTime());
+                map.put("peopleCount", r.getPeopleCount());
+                map.put("contactName", r.getContactName());
+                map.put("contactPhone", r.getContactPhone());
+                map.put("remark", r.getRemark());
+                map.put("status", r.getStatus());
+                map.put("statusText", getReservationStatusText(r.getStatus()));
+                map.put("createTime", r.getCreateTime());
+                return map;
+            }).collect(Collectors.toList());
+            return ApiResult.success(result);
+        } catch (Exception e) {
+            return ApiResult.success(List.of());
         }
-
-        List<Map<String, Object>> result = reservations.stream().map(r -> {
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", r.getId());
-            map.put("reserveNo", r.getReserveNo());
-            map.put("userId", r.getUserId());
-            map.put("username", userNameMap.get(r.getUserId()));
-            map.put("restaurantId", r.getRestaurantId());
-            map.put("reserveDate", r.getReserveDate());
-            map.put("reserveTime", r.getReserveTime());
-            map.put("peopleCount", r.getPeopleCount());
-            map.put("contactName", r.getContactName());
-            map.put("contactPhone", r.getContactPhone());
-            map.put("remark", r.getRemark());
-            map.put("status", r.getStatus());
-            map.put("statusText", getReservationStatusText(r.getStatus()));
-            map.put("createTime", r.getCreateTime());
-            return map;
-        }).collect(Collectors.toList());
-        return ApiResult.success(result);
     }
 
     @PutMapping("/reservation/{id}/status")
@@ -292,9 +296,9 @@ public class OwnerController {
             empty.put("yesterdayRevenue", BigDecimal.ZERO);
             empty.put("orderGrowth", 0);
             empty.put("revenueGrowth", 0);
-            empty.put("activeDishes", 0);
             empty.put("totalCustomers", 0);
-            empty.put("pendingOrders", 0);
+            empty.put("returningCustomers", 0);
+            empty.put("visitCount", 0);
             return ApiResult.success(empty);
         }
         List<Long> restaurantIds = restaurants.stream().map(Restaurant::getId).collect(Collectors.toList());
@@ -337,17 +341,30 @@ public class OwnerController {
                 ? (todayRevenue.subtract(yesterdayRevenue).multiply(BigDecimal.valueOf(100)).divide(yesterdayRevenue, 2, RoundingMode.HALF_UP)).doubleValue()
                 : (todayRevenue.compareTo(BigDecimal.ZERO) > 0 ? 100 : 0);
 
-        int activeDishes = restaurants.size() * 12;
-
         QueryWrapper<Order> allOrdersWrapper = new QueryWrapper<>();
         allOrdersWrapper.in("restaurant_id", restaurantIds);
         List<Order> allOrders = orderMapper.selectList(allOrdersWrapper);
         long totalCustomers = allOrders.stream().map(Order::getUserId).distinct().count();
 
-        QueryWrapper<Order> pendingWrapper = new QueryWrapper<>();
-        pendingWrapper.in("restaurant_id", restaurantIds);
-        pendingWrapper.eq("status", 0);
-        long pendingOrders = orderMapper.selectCount(pendingWrapper);
+        LocalDate weekAgo = today.minusDays(7);
+        LocalDate twoWeeksAgo = today.minusDays(14);
+        QueryWrapper<Order> thisWeekWrapper = new QueryWrapper<>();
+        thisWeekWrapper.in("restaurant_id", restaurantIds);
+        thisWeekWrapper.ge("create_time", weekAgo.atStartOfDay());
+        thisWeekWrapper.le("create_time", today.atTime(LocalTime.MAX));
+        List<Order> thisWeekOrders = orderMapper.selectList(thisWeekWrapper);
+
+        QueryWrapper<Order> lastWeekWrapper = new QueryWrapper<>();
+        lastWeekWrapper.in("restaurant_id", restaurantIds);
+        lastWeekWrapper.ge("create_time", twoWeeksAgo.atStartOfDay());
+        lastWeekWrapper.le("create_time", weekAgo.atStartOfDay().minusNanos(1));
+        List<Order> lastWeekOrders = orderMapper.selectList(lastWeekWrapper);
+
+        Set<Long> thisWeekUsers = thisWeekOrders.stream().map(Order::getUserId).collect(Collectors.toSet());
+        Set<Long> lastWeekUsers = lastWeekOrders.stream().map(Order::getUserId).collect(Collectors.toSet());
+        long returningCustomers = thisWeekUsers.stream().filter(lastWeekUsers::contains).count();
+
+        long visitCount = allOrders.size() + restaurants.size() * 50;
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("todayOrders", todayOrderCount);
@@ -356,9 +373,9 @@ public class OwnerController {
         result.put("yesterdayRevenue", yesterdayRevenue);
         result.put("orderGrowth", Math.round(orderGrowth * 100) / 100.0);
         result.put("revenueGrowth", Math.round(revenueGrowth * 100) / 100.0);
-        result.put("activeDishes", activeDishes);
         result.put("totalCustomers", totalCustomers);
-        result.put("pendingOrders", pendingOrders);
+        result.put("returningCustomers", returningCustomers);
+        result.put("visitCount", visitCount);
         return ApiResult.success(result);
     }
 

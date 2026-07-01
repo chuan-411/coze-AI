@@ -42,13 +42,39 @@ router.beforeEach((to, from, next) => {
   }
 
   if (to.path === '/login' && token) {
-    next('/')
+    if (user?.role === 'manager') {
+      next('/admin')
+    } else if (user?.role === 'boss') {
+      next('/owner')
+    } else {
+      next('/')
+    }
     return
+  }
+
+  if (user?.role === 'manager') {
+    if (['/', '/search', '/chat', '/profile'].includes(to.path)) {
+      next('/admin')
+      return
+    }
+  }
+
+  if (user?.role === 'boss') {
+    if (['/', '/search', '/chat', '/profile'].includes(to.path)) {
+      next('/owner')
+      return
+    }
   }
 
   if (to.meta.roles) {
     if (!user || !to.meta.roles.includes(user.role)) {
-      next('/')
+      if (user?.role === 'manager') {
+        next('/admin')
+      } else if (user?.role === 'boss') {
+        next('/owner')
+      } else {
+        next('/')
+      }
       return
     }
   }

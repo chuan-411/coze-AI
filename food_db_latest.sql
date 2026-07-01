@@ -344,6 +344,43 @@ INSERT INTO `restaurant` VALUES (7,'粤味轩','广州市天河区体育西路10
 UNLOCK TABLES;
 
 --
+-- Table structure for table `reservation`
+--
+
+DROP TABLE IF EXISTS `reservation`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `reservation` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '预约ID',
+  `reserve_no` varchar(32) NOT NULL COMMENT '预约编号',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `restaurant_id` bigint NOT NULL COMMENT '餐厅ID',
+  `reserve_date` datetime NOT NULL COMMENT '预约日期',
+  `reserve_time` varchar(32) NOT NULL COMMENT '预约时间',
+  `people_count` int DEFAULT '0' COMMENT '用餐人数',
+  `contact_name` varchar(64) DEFAULT NULL COMMENT '联系人姓名',
+  `contact_phone` varchar(32) DEFAULT NULL COMMENT '联系人电话',
+  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
+  `status` tinyint DEFAULT '0' COMMENT '状态：0-待确认 1-已确认 2-已完成 3-已取消',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_restaurant_id` (`restaurant_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='预约表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+LOCK TABLES `reservation` WRITE;
+/*!40000 ALTER TABLE `reservation` DISABLE KEYS */;
+INSERT INTO `reservation` VALUES 
+(1,'RSV202607010001',1,6,'2026-07-02 12:00:00','12:00',2,'张三','13800138001','靠窗座位',0,'2026-07-01 10:00:00','2026-07-01 10:00:00'),
+(2,'RSV202607010002',2,6,'2026-07-02 18:00:00','18:00',4,'李四','13800138002','生日聚会',1,'2026-07-01 11:00:00','2026-07-01 11:30:00'),
+(3,'RSV202607010003',3,6,'2026-07-03 12:00:00','12:00',2,'王五','13800138003','',2,'2026-07-01 09:00:00','2026-07-01 10:00:00'),
+(4,'RSV202607010004',4,6,'2026-07-01 19:00:00','19:00',6,'赵六','13800138004','家庭聚餐',0,'2026-07-01 14:00:00','2026-07-01 14:00:00');
+/*!40000 ALTER TABLE `reservation` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `review`
 --
 

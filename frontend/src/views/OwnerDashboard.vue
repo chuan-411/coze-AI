@@ -1,76 +1,5 @@
 <template>
   <div class="owner-dashboard">
-    <div class="stats-row" v-if="activeTab !== 'stats'">
-      <el-row :gutter="16">
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card">
-            <div class="stat-icon">📋</div>
-            <div class="stat-content">
-              <span class="stat-num">{{ statsOverview.todayOrders || 0 }}</span>
-              <span class="stat-label">今日订单</span>
-            </div>
-            <div class="stat-trend" :class="statsOverview.orderGrowth >= 0 ? 'up' : 'down'">
-              <span>{{ statsOverview.orderGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.orderGrowth || 0) }}%</span>
-              <span class="trend-label">较昨日</span>
-            </div>
-          </el-card>
-        </el-col>
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card revenue">
-            <div class="stat-icon">💰</div>
-            <div class="stat-content">
-              <span class="stat-num">¥{{ formatMoney(statsOverview.todayRevenue) }}</span>
-              <span class="stat-label">今日营收</span>
-            </div>
-            <div class="stat-trend" :class="statsOverview.revenueGrowth >= 0 ? 'up' : 'down'">
-              <span>{{ statsOverview.revenueGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.revenueGrowth || 0) }}%</span>
-              <span class="trend-label">较昨日</span>
-            </div>
-          </el-card>
-        </el-col>
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card">
-            <div class="stat-icon">🍲</div>
-            <div class="stat-content">
-              <span class="stat-num">{{ statsOverview.activeDishes || 0 }}</span>
-              <span class="stat-label">在售菜品</span>
-            </div>
-            <div class="stat-desc">菜品数量</div>
-          </el-card>
-        </el-col>
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card">
-            <div class="stat-icon">👥</div>
-            <div class="stat-content">
-              <span class="stat-num">{{ statsOverview.totalCustomers || 0 }}</span>
-              <span class="stat-label">累计顾客</span>
-            </div>
-            <div class="stat-desc">注册顾客</div>
-          </el-card>
-        </el-col>
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card pending">
-            <div class="stat-icon">⏳</div>
-            <div class="stat-content">
-              <span class="stat-num">{{ statsOverview.pendingOrders || 0 }}</span>
-              <span class="stat-label">待处理订单</span>
-            </div>
-            <div class="stat-desc">待确认订单</div>
-          </el-card>
-        </el-col>
-        <el-col :span="4">
-          <el-card shadow="hover" class="stat-card">
-            <div class="stat-icon">📊</div>
-            <div class="stat-content">
-              <span class="stat-num">¥{{ formatMoney(customerStats.avgOrderValue) }}</span>
-              <span class="stat-label">客单价</span>
-            </div>
-            <div class="stat-desc">平均订单金额</div>
-          </el-card>
-        </el-col>
-      </el-row>
-    </div>
-
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
       <el-tab-pane label="我的店铺" name="restaurants">
         <div class="toolbar">
@@ -154,10 +83,10 @@
         </div>
         <div v-if="loadingFeedbacks" v-loading="loadingFeedbacks" style="min-height: 200px;"></div>
         <el-table v-else :data="filteredFeedbacks" border style="width:100%">
-          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="id" label="ID" width="50" />
           <el-table-column prop="restaurantName" label="店铺" width="150" />
           <el-table-column prop="userName" label="用户" width="100" />
-          <el-table-column prop="rating" label="评分" width="80">
+          <el-table-column prop="rating" label="评分" width="150">
             <template #default="{row}">
               <el-rate v-model="row.rating" disabled size="small" show-score text-color="#ff9900" score-template="{value}分" />
             </template>
@@ -170,7 +99,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="createTime" label="提交时间" width="180" />
-          <el-table-column label="操作" width="120">
+          <el-table-column label="操作" width="80">
             <template #default="{row}">
               <el-button size="small" @click="openReplyDialog(row)">回复</el-button>
             </template>
@@ -224,6 +153,76 @@
       </el-tab-pane>
 
       <el-tab-pane label="数据报表" name="stats">
+        <div class="stats-row">
+          <el-row :gutter="16">
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card">
+                <div class="stat-icon">📋</div>
+                <div class="stat-content">
+                  <span class="stat-num">{{ statsOverview.todayOrders || 0 }}</span>
+                  <span class="stat-label">今日订单</span>
+                </div>
+                <div class="stat-trend" :class="statsOverview.orderGrowth >= 0 ? 'up' : 'down'">
+                  <span>{{ statsOverview.orderGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.orderGrowth || 0) }}%</span>
+                  <span class="trend-label">较昨日</span>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card revenue">
+                <div class="stat-icon">💰</div>
+                <div class="stat-content">
+                  <span class="stat-num">¥{{ formatMoney(statsOverview.todayRevenue) }}</span>
+                  <span class="stat-label">今日营收</span>
+                </div>
+                <div class="stat-trend" :class="statsOverview.revenueGrowth >= 0 ? 'up' : 'down'">
+                  <span>{{ statsOverview.revenueGrowth >= 0 ? '↑' : '↓' }} {{ Math.abs(statsOverview.revenueGrowth || 0) }}%</span>
+                  <span class="trend-label">较昨日</span>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-content">
+                  <span class="stat-num">{{ statsOverview.totalCustomers || 0 }}</span>
+                  <span class="stat-label">累计顾客</span>
+                </div>
+                <div class="stat-desc">注册顾客</div>
+              </el-card>
+            </el-col>
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card">
+                <div class="stat-icon">💝</div>
+                <div class="stat-content">
+                  <span class="stat-num">{{ statsOverview.returningCustomers || 0 }}</span>
+                  <span class="stat-label">回头客数</span>
+                </div>
+                <div class="stat-desc">本周回访顾客</div>
+              </el-card>
+            </el-col>
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card">
+                <div class="stat-icon">👁️</div>
+                <div class="stat-content">
+                  <span class="stat-num">{{ statsOverview.visitCount || 0 }}</span>
+                  <span class="stat-label">店铺访问量</span>
+                </div>
+                <div class="stat-desc">访问店铺流量</div>
+              </el-card>
+            </el-col>
+            <el-col :span="4">
+              <el-card shadow="hover" class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-content">
+                  <span class="stat-num">¥{{ formatMoney(customerStats.avgOrderValue) }}</span>
+                  <span class="stat-label">客单价</span>
+                </div>
+                <div class="stat-desc">平均订单金额</div>
+              </el-card>
+            </el-col>
+          </el-row>
+        </div>
         <div class="stats-container">
           <div class="chart-row">
             <el-card class="chart-card" shadow="hover">
@@ -243,52 +242,6 @@
                 <h3>📊 订单趋势</h3>
               </div>
               <div ref="orderChartRef" class="chart-container" v-loading="loadingOrder"></div>
-            </el-card>
-          </div>
-
-          <div class="chart-row">
-            <el-card class="chart-card" shadow="hover">
-              <div class="chart-header">
-                <h3>🏆 热销菜品排行</h3>
-              </div>
-              <div class="top-dishes-list" v-loading="loadingTopDishes">
-                <div class="dish-item" v-for="item in topDishes" :key="item.rank">
-                  <div class="dish-rank" :class="'rank-' + item.rank">{{ item.rank }}</div>
-                  <div class="dish-info">
-                    <div class="dish-name">{{ item.name }}</div>
-                    <div class="dish-restaurant">{{ item.restaurant }}</div>
-                  </div>
-                  <div class="dish-stats">
-                    <div class="dish-sales">销量: {{ item.sales }}</div>
-                    <div class="dish-revenue">营收: ¥{{ formatMoney(item.revenue) }}</div>
-                  </div>
-                </div>
-                <el-empty v-if="!loadingTopDishes && topDishes.length === 0" description="暂无菜品数据" />
-              </div>
-            </el-card>
-
-            <el-card class="chart-card" shadow="hover">
-              <div class="chart-header">
-                <h3>👥 客单价统计</h3>
-              </div>
-              <div class="customer-stats-grid">
-                <div class="stat-box">
-                  <div class="stat-value">¥{{ formatMoney(customerStats.avgOrderValue) }}</div>
-                  <div class="stat-name">平均客单价</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-value">{{ customerStats.newCustomers || 0 }}</div>
-                  <div class="stat-name">新顾客数</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-value">{{ customerStats.returningCustomers || 0 }}</div>
-                  <div class="stat-name">回头客数</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-value">{{ customerStats.avgVisitFrequency || 0 }}</div>
-                  <div class="stat-name">平均到访次数</div>
-                </div>
-              </div>
             </el-card>
           </div>
         </div>
@@ -402,9 +355,9 @@ const statsOverview = reactive({
   yesterdayRevenue: 0,
   orderGrowth: 0,
   revenueGrowth: 0,
-  activeDishes: 0,
   totalCustomers: 0,
-  pendingOrders: 0
+  returningCustomers: 0,
+  visitCount: 0
 })
 
 const customerStats = reactive({
@@ -414,14 +367,12 @@ const customerStats = reactive({
   avgOrderValue: 0
 })
 
-const topDishes = ref([])
 const revenuePeriod = ref('day')
 const revenueTrend = ref({ labels: [], data: [] })
 const orderTrendData = ref({ labels: [], orderCount: [], avgOrderValue: [] })
 
 const loadingRevenue = ref(false)
 const loadingOrder = ref(false)
-const loadingTopDishes = ref(false)
 
 const revenueChartRef = ref(null)
 const orderChartRef = ref(null)
@@ -509,17 +460,6 @@ const loadRevenueTrend = async () => {
   finally { loadingRevenue.value = false }
 }
 
-const loadTopDishes = async () => {
-  loadingTopDishes.value = true
-  try {
-    const res = await axios.get('owner/stats/top-dishes')
-    if (res.data.code === 200) {
-      topDishes.value = res.data.data || []
-    }
-  } catch (error) { console.error('加载热销菜品失败', error) }
-  finally { loadingTopDishes.value = false }
-}
-
 const loadOrderTrend = async () => {
   loadingOrder.value = true
   try {
@@ -602,7 +542,6 @@ const handleTabClick = (tab) => {
   if (tab.props.name === 'stats') {
     loadRevenueTrend()
     loadOrderTrend()
-    loadTopDishes()
     loadCustomerStats()
   }
 }
@@ -809,7 +748,6 @@ onMounted(() => {
 .stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 8px; transition: transform 0.2s; }
 .stat-card:hover { transform: translateY(-2px); }
 .stat-card.revenue { border-left: 4px solid #e67e22; }
-.stat-card.pending { border-left: 4px solid #f39c12; }
 .stat-icon { font-size: 28px; }
 .stat-content { flex: 1; }
 .stat-num { display: block; font-size: 24px; font-weight: 700; color: #333; }
@@ -827,22 +765,4 @@ onMounted(() => {
 .chart-header h3 { margin: 0; font-size: 16px; }
 .chart-container { height: 280px; }
 
-.top-dishes-list { max-height: 320px; overflow-y: auto; }
-.dish-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
-.dish-item:last-child { border-bottom: none; }
-.dish-rank { width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 14px; margin-right: 12px; background: #f5f5f5; color: #666; }
-.dish-rank.rank-1 { background: #e67e22; color: #fff; }
-.dish-rank.rank-2 { background: #95a5a6; color: #fff; }
-.dish-rank.rank-3 { background: #d35400; color: #fff; }
-.dish-info { flex: 1; }
-.dish-name { font-weight: 500; font-size: 14px; }
-.dish-restaurant { font-size: 12px; color: #999; }
-.dish-stats { text-align: right; }
-.dish-sales { font-size: 13px; color: #666; }
-.dish-revenue { font-size: 14px; font-weight: 600; color: #e67e22; }
-
-.customer-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.stat-box { text-align: center; padding: 20px; background: #fafafa; border-radius: 8px; }
-.stat-value { font-size: 28px; font-weight: 700; color: #e67e22; }
-.stat-name { font-size: 13px; color: #888; margin-top: 4px; }
 </style>
