@@ -27,7 +27,7 @@ public class AuthController {
     @PostMapping("/register")
     public ApiResult<User> register(@RequestBody RegisterRequest req) {
         try {
-            User user = userService.register(req.getUsername(), req.getPassword(), req.getEmail());
+            User user = userService.register(req.getUsername(), req.getPassword(), req.getEmail(), req.getRole());
             user.setPassword(null);
             return ApiResult.success("注册成功", user);
         } catch (RuntimeException e) {

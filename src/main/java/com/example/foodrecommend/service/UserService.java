@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface UserService {
 
-    User register(String username, String password, String email);
+    User register(String username, String password, String email, String role);
 
     User login(String username, String password);
 

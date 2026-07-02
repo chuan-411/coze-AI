@@ -14,4 +14,7 @@ public class RegisterRequest {
 
     @Schema(description = "邮箱", example = "user@example.com")
     private String email;
+
+    @Schema(description = "角色", example = "user")
+    private String role;
 }

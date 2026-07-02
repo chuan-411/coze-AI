@@ -32,17 +32,29 @@ public class UserServiceImpl implements UserService {
     private static final String SALT = "food_recommend_salt";
 
     @Override
-    public User register(String username, String password, String email) {
+    public User register(String username, String password, String email, String role) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username);
         if (userMapper.selectOne(wrapper) != null) {
             throw new RuntimeException("用户名已存在");
         }
+        String userRole = (role != null && !role.isEmpty()) ? role : "user";
+        User deletedUser = userMapper.findDeletedByUsername(username);
+        if (deletedUser != null) {
+            String encryptedPassword = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
+            userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, LocalDateTime.now());
+            deletedUser.setPassword(encryptedPassword);
+            deletedUser.setEmail(email);
+            deletedUser.setRole(userRole);
+            deletedUser.setIsDeleted(0);
+            deletedUser.setUpdateTime(LocalDateTime.now());
+            return deletedUser;
+        }
         User user = new User();
         user.setUsername(username);
         user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
         user.setEmail(email);
-        user.setRole("user"); // 默认普通用户
+        user.setRole(userRole);
         user.setIsDeleted(0);
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
@@ -150,13 +162,34 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new RuntimeException("用户不存在");
         }
+        if ("manager".equals(user.getRole()) && !"manager".equals(role)) {
+            QueryWrapper<User> wrapper = new QueryWrapper<>();
+            wrapper.eq("role", "manager")
+                    .eq("is_deleted", 0);
+            long adminCount = userMapper.selectCount(wrapper);
+            if (adminCount <= 1) {
+                throw new RuntimeException("无法移除最后一个管理员的角色");
+            }
+        }
         user.setRole(role);
         userMapper.updateById(user);
     }
 
     @Override
     public void deleteUser(Long userId) {
-        // 逻辑删除：将 is_deleted 设为 1（MyBatis-Plus 会自动处理）
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        if ("manager".equals(user.getRole())) {
+            QueryWrapper<User> wrapper = new QueryWrapper<>();
+            wrapper.eq("role", "manager")
+                    .eq("is_deleted", 0);
+            long adminCount = userMapper.selectCount(wrapper);
+            if (adminCount <= 1) {
+                throw new RuntimeException("无法删除最后一个管理员");
+            }
+        }
         userMapper.deleteById(userId);
     }
     @Override
