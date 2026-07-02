@@ -254,7 +254,7 @@ const functions = ref([
 ]);
 
 // ===== 当前选中的智能体 =====
-const selectedBot = ref("recommend");
+const selectedBot = ref("");
 const currentBotLabel = computed(() => {
   const map = {
     recommend: "美食推荐",
@@ -267,16 +267,20 @@ const currentBotLabel = computed(() => {
 
 // ===== 切换智能体并进入聊天界面 =====
 const selectBot = (value) => {
-  if (selectedBot.value === value && !showHome.value) return;
-  selectedBot.value = value;
+  if (selectedBot.value === value) {
+    selectedBot.value = "";
+    ElMessage.info("已取消快捷功能选择");
+  } else {
+    selectedBot.value = value;
 
-  const botNames = {
-    recommend: "美食推荐",
-    route: "路线规划",
-    budget: "预算测算",
-    avoidPit: "避雷测评",
-  };
-  ElMessage.success(`已切换到「${botNames[value]}」模式`);
+    const botNames = {
+      recommend: "美食推荐",
+      route: "路线规划",
+      budget: "预算测算",
+      avoidPit: "避雷测评",
+    };
+    ElMessage.success(`已切换到「${botNames[value]}」模式`);
+  }
 
   showHome.value = false;
   initialMessage.value = "";
@@ -497,8 +501,8 @@ const newChat = () => {
     saveChatHistory();
   }
 
-  // 切换到美食推荐
-  selectedBot.value = "recommend";
+  // 不选择任何快捷功能
+  selectedBot.value = "";
 
   // 清空聊天框
   if (chatBoxRef.value && chatBoxRef.value.clearMessages) {
@@ -508,7 +512,7 @@ const newChat = () => {
   showHome.value = false;
   activeHistory.value = -1;
   initialMessage.value = "";
-  ElMessage.success("已开启新对话，当前模式：美食推荐");
+  ElMessage.success("已开启新对话");
 };
 
 onMounted(() => {

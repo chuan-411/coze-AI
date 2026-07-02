@@ -2,23 +2,231 @@
   <div class="chat-box">
     <div v-if="isLoading" class="loading-bar">
       <div class="loading-progress"></div>
-      <span class="loading-text">AI 思考中...</span>
     </div>
 
-    <div class="messages" ref="messagesContainer">
-      <div v-if="messages.length === 0" class="welcome">
-        <p>👋 你好！我是你的智能美食助手</p>
-        <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
-        <div class="preset-questions">
-          <el-tag
-            v-for="q in presetQuestions"
-            :key="q"
-            class="preset-tag"
-            @click="askPresetQuestion(q)"
-          >{{ q }}</el-tag>
+    <div class="chat-content-inner">
+      <div v-if="props.botType === 'recommend'" class="quick-filters">
+        <div class="filter-section">
+          <span class="filter-label">📍 城市</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="city in cityOptions"
+              :key="city"
+              class="filter-tag"
+              :class="{ active: selectedCity === city }"
+              @click="selectCity(city)"
+            >{{ city }}</el-tag>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">🍽️ 菜系</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="cuisine in cuisineOptions"
+              :key="cuisine"
+              class="filter-tag"
+              :class="{ active: selectedCuisine === cuisine }"
+              @click="selectCuisine(cuisine)"
+            >{{ cuisine }}</el-tag>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">😋 口味</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="taste in tasteOptions"
+              :key="taste"
+              class="filter-tag"
+              :class="{ active: selectedTaste === taste }"
+              @click="selectTaste(taste)"
+            >{{ taste }}</el-tag>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">💰 价格</span>
+            <div class="filter-tags">
+              <el-tag
+                v-for="price in priceOptions"
+                :key="price.value"
+                class="filter-tag"
+                :class="{ active: selectedPrice === price.value }"
+                @click="selectPrice(price.value)"
+              >{{ price.label }}</el-tag>
+            </div>
+          </div>
+          <div class="recommend-btn-wrapper">
+            <el-button type="primary" @click="quickRecommend" :disabled="isLoading">
+              🎯 开始推荐
+            </el-button>
+            <el-button @click="resetFilters" v-if="hasSelectedFilters">
+              🔄 重置
+            </el-button>
+          </div>
+        </div>
+
+      <div v-if="props.botType === 'route'" class="quick-filters">
+        <div class="filter-section">
+          <span class="filter-label">🚀 出发地</span>
+          <div class="route-input-wrapper">
+            <el-input
+              v-model="routeOrigin"
+              placeholder="请输入出发地"
+              class="route-input"
+              clearable
+            />
+            <div class="route-tags">
+              <el-tag
+                v-for="city in cityOptions"
+                :key="'origin-' + city"
+                class="filter-tag"
+                @click="routeOrigin = city"
+              >{{ city }}</el-tag>
+            </div>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">🎯 目的地</span>
+          <div class="route-input-wrapper">
+            <el-input
+              v-model="routeDestination"
+              placeholder="请输入目的地"
+              class="route-input"
+              clearable
+            />
+            <div class="route-tags">
+              <el-tag
+                v-for="city in cityOptions"
+                :key="'dest-' + city"
+                class="filter-tag"
+                @click="routeDestination = city"
+              >{{ city }}</el-tag>
+            </div>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">🚗 出行方式</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="mode in transportOptions"
+              :key="mode.value"
+              class="filter-tag"
+              :class="{ active: selectedTransport === mode.value }"
+              @click="selectTransport(mode.value)"
+            >{{ mode.label }}</el-tag>
+          </div>
+        </div>
+        <div class="recommend-btn-wrapper">
+          <el-button type="primary" @click="quickRoute" :disabled="isLoading">
+            🗺️ 生成路线
+          </el-button>
+          <el-button @click="resetRoute" v-if="hasRouteInput">
+            🔄 重置
+          </el-button>
         </div>
       </div>
-      <div v-else>
+
+      <div v-if="props.botType === 'budget'" class="quick-filters">
+        <div class="filter-section">
+          <span class="filter-label">🍽️ 餐厅名</span>
+          <div class="route-input-wrapper">
+            <el-input
+              v-model="budgetRestaurant"
+              placeholder="请输入餐厅名称"
+              class="route-input"
+              clearable
+            />
+            <div class="route-tags">
+              <el-tag
+                v-for="restaurant in restaurantOptions"
+                :key="restaurant"
+                class="filter-tag"
+                @click="budgetRestaurant = restaurant"
+              >{{ restaurant }}</el-tag>
+            </div>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">👥 用餐人数</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="num in peopleOptions"
+              :key="num.value"
+              class="filter-tag"
+              :class="{ active: selectedPeople === num.value }"
+              @click="selectPeople(num.value)"
+            >{{ num.label }}</el-tag>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">🎉 用餐用途</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="purpose in purposeOptions"
+              :key="purpose.value"
+              class="filter-tag"
+              :class="{ active: selectedPurpose === purpose.value }"
+              @click="selectPurpose(purpose.value)"
+            >{{ purpose.label }}</el-tag>
+          </div>
+        </div>
+        <div class="recommend-btn-wrapper">
+          <el-button type="primary" @click="quickBudget" :disabled="isLoading">
+            💰 计算预算
+          </el-button>
+          <el-button @click="resetBudget" v-if="hasBudgetInput">
+            🔄 重置
+          </el-button>
+        </div>
+      </div>
+
+      <div v-if="props.botType === 'avoidPit'" class="quick-filters">
+        <div class="filter-section">
+          <span class="filter-label">📍 选择地区</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="city in cityOptions"
+              :key="city"
+              class="filter-tag"
+              :class="{ active: selectedAvoidCity === city }"
+              @click="selectAvoidCity(city)"
+            >{{ city }}</el-tag>
+          </div>
+        </div>
+        <div class="filter-section">
+          <span class="filter-label">⚠️ 避雷类型</span>
+          <div class="filter-tags">
+            <el-tag
+              v-for="type in avoidTypes"
+              :key="type.value"
+              class="filter-tag"
+              :class="{ active: selectedAvoidType === type.value }"
+              @click="selectAvoidType(type.value)"
+            >{{ type.label }}</el-tag>
+          </div>
+        </div>
+        <div class="recommend-btn-wrapper">
+          <el-button type="primary" @click="quickAvoidPit" :disabled="isLoading">
+            ⚠️ 查看避雷
+          </el-button>
+          <el-button @click="resetAvoidPit" v-if="hasAvoidInput">
+            🔄 重置
+          </el-button>
+        </div>
+      </div>
+
+      <div class="messages" ref="messagesContainer">
+        <div v-if="messages.length === 0" class="welcome">
+          <p>👋 你好！我是你的智能美食助手</p>
+          <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
+          <div class="preset-questions">
+            <el-tag
+              v-for="q in presetQuestions"
+              :key="q"
+              class="preset-tag"
+              @click="askPresetQuestion(q)"
+            >{{ q }}</el-tag>
+          </div>
+        </div>
         <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
           <div class="bubble" v-html="formatContent(msg.content)"></div>
         </div>
@@ -99,6 +307,413 @@ const isLoading = ref(false)
 const messagesContainer = ref(null)
 let initialMessageSent = false
 let isStreaming = false
+
+// ===== 快捷筛选选项 =====
+const cityOptions = ref(['北京', '上海', '广州', '成都', '杭州', '西安', '长沙', '深圳'])
+const cuisineOptions = ref(['川菜', '粤菜', '北京菜', '火锅', '日料', '浙菜', '湘菜', '西北菜', '西餐'])
+const tasteOptions = ref(['麻辣', '清淡', '酸甜', '鲜香', '咸香', '酱香', '香辣', '原汁原味'])
+const priceOptions = ref([
+  { label: '¥ 50以下', value: 'low', min: null, max: 50 },
+  { label: '¥ 50-100', value: 'mid-low', min: 50, max: 100 },
+  { label: '¥ 100-200', value: 'mid', min: 100, max: 200 },
+  { label: '¥ 200以上', value: 'high', min: 200, max: null }
+])
+
+const selectedCity = ref('')
+const selectedCuisine = ref('')
+const selectedTaste = ref('')
+const selectedPrice = ref('')
+
+const hasSelectedFilters = computed(() => {
+  return selectedCity.value || selectedCuisine.value || selectedTaste.value || selectedPrice.value
+})
+
+const selectCity = (city) => {
+  selectedCity.value = selectedCity.value === city ? '' : city
+}
+
+const selectCuisine = (cuisine) => {
+  selectedCuisine.value = selectedCuisine.value === cuisine ? '' : cuisine
+}
+
+const selectTaste = (taste) => {
+  selectedTaste.value = selectedTaste.value === taste ? '' : taste
+}
+
+const selectPrice = (price) => {
+  selectedPrice.value = selectedPrice.value === price ? '' : price
+}
+
+const resetFilters = () => {
+  selectedCity.value = ''
+  selectedCuisine.value = ''
+  selectedTaste.value = ''
+  selectedPrice.value = ''
+}
+
+const quickRecommend = async () => {
+  isLoading.value = true
+  
+  const priceRange = priceOptions.value.find(p => p.value === selectedPrice.value)
+  const params = new URLSearchParams()
+  if (selectedCity.value) params.append('city', selectedCity.value)
+  if (selectedCuisine.value) params.append('cuisine', selectedCuisine.value)
+  if (selectedTaste.value) params.append('taste', selectedTaste.value)
+  if (priceRange?.min) params.append('minPrice', priceRange.min)
+  if (priceRange?.max) params.append('maxPrice', priceRange.max)
+
+  try {
+    const response = await fetch(`/api/restaurants/quick-recommend?${params.toString()}`)
+    const data = await response.json()
+    
+    if (data.code === 200 && data.data && data.data.length > 0) {
+      const restaurants = data.data
+      let reply = `根据你的筛选条件，为你推荐以下餐厅：\n\n`
+      
+      restaurants.forEach((r, index) => {
+        reply += `${index + 1}. **${r.name}**\n`
+        reply += `   - 📍 城市：${r.city}\n`
+        reply += `   - 🍽️ 菜系：${r.cuisine}\n`
+        reply += `   - ⭐ 评分：${r.rating || '暂无'}\n`
+        reply += `   - 💰 人均：¥${r.avgPrice || '暂无'}\n`
+        reply += `   - 📌 地址：${r.address || '暂无'}\n\n`
+      })
+      
+      reply += `你可以继续问我：还有其他推荐吗？这家餐厅有什么特色菜？或者直接点击上面的餐厅查看详情。`
+      
+      messages.value.push({ role: 'user', content: getFilterSummary() })
+      messages.value.push({ role: 'ai', content: reply })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    } else {
+      messages.value.push({ role: 'user', content: getFilterSummary() })
+      messages.value.push({ role: 'ai', content: '抱歉，没有找到符合条件的餐厅，请尝试调整筛选条件。' })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    }
+  } catch (error) {
+    console.error('快捷推荐失败:', error)
+    messages.value.push({ role: 'user', content: getFilterSummary() })
+    messages.value.push({ role: 'ai', content: '推荐服务暂时不可用，请稍后重试。' })
+    localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+  } finally {
+    isLoading.value = false
+    nextTick(scrollToBottom)
+  }
+}
+
+const getFilterSummary = () => {
+  const parts = []
+  if (selectedCity.value) parts.push(`城市：${selectedCity.value}`)
+  if (selectedCuisine.value) parts.push(`菜系：${selectedCuisine.value}`)
+  if (selectedTaste.value) parts.push(`口味：${selectedTaste.value}`)
+  if (selectedPrice.value) {
+    const price = priceOptions.value.find(p => p.value === selectedPrice.value)
+    if (price) parts.push(`价格：${price.label}`)
+  }
+  return `推荐条件：${parts.join('，')}`
+}
+
+// ===== 路线规划快捷选项 =====
+const transportOptions = ref([
+  { label: '🚗 自驾', value: 'driving' },
+  { label: '🚌 公共交通', value: 'transit' },
+  { label: '🚶 步行', value: 'walking' },
+  { label: '🚲 骑行', value: 'cycling' }
+])
+
+const routeOrigin = ref('')
+const routeDestination = ref('')
+const selectedTransport = ref('')
+
+const hasRouteInput = computed(() => {
+  return routeOrigin.value || routeDestination.value || selectedTransport.value
+})
+
+const selectTransport = (mode) => {
+  selectedTransport.value = selectedTransport.value === mode ? '' : mode
+}
+
+const resetRoute = () => {
+  routeOrigin.value = ''
+  routeDestination.value = ''
+  selectedTransport.value = ''
+}
+
+const quickRoute = async () => {
+  if (!routeOrigin.value.trim() || !routeDestination.value.trim()) {
+    ElMessage.warning('请输入出发地和目的地')
+    return
+  }
+  
+  isLoading.value = true
+  
+  const params = new URLSearchParams()
+  params.append('origin', routeOrigin.value)
+  params.append('destination', routeDestination.value)
+  if (selectedTransport.value) {
+    params.append('mode', selectedTransport.value)
+  }
+
+  try {
+    const response = await fetch(`/api/route/plan?${params.toString()}`)
+    const data = await response.json()
+    
+    if (data.code === 200 && data.data) {
+      const route = data.data
+      let reply = `根据你的需求，为你规划以下路线：\n\n`
+      
+      reply += `**路线概览**\n`
+      reply += `🚀 出发地：${route.origin || routeOrigin.value}\n`
+      reply += `🎯 目的地：${route.destination || routeDestination.value}\n`
+      reply += `🚗 出行方式：${route.modeLabel || getTransportLabel(selectedTransport.value)}\n`
+      if (route.distance) reply += `📏 距离：${route.distance}\n`
+      if (route.duration) reply += `⏱️ 预计时间：${route.duration}\n\n`
+      
+      if (route.steps && route.steps.length > 0) {
+        reply += `**详细路线**\n`
+        route.steps.forEach((step, index) => {
+          reply += `${index + 1}. ${step.direction || ''} ${step.instruction || ''}\n`
+          if (step.distance) reply += `   距离：${step.distance}\n`
+          if (step.duration) reply += `   时间：${step.duration}\n\n`
+        })
+      } else if (route.description) {
+        reply += `**路线说明**\n${route.description}\n\n`
+      }
+      
+      reply += `你可以继续问我：还有其他路线吗？沿途有什么美食推荐？或者需要导航？`
+      
+      messages.value.push({ role: 'user', content: getRouteSummary() })
+      messages.value.push({ role: 'ai', content: reply })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    } else {
+      messages.value.push({ role: 'user', content: getRouteSummary() })
+      messages.value.push({ role: 'ai', content: '抱歉，无法规划该路线，请尝试调整出发地和目的地。' })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    }
+  } catch (error) {
+    console.error('路线规划失败:', error)
+    messages.value.push({ role: 'user', content: getRouteSummary() })
+    messages.value.push({ role: 'ai', content: '路线规划服务暂时不可用，请稍后重试。' })
+    localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+  } finally {
+    isLoading.value = false
+    nextTick(scrollToBottom)
+  }
+}
+
+const getRouteSummary = () => {
+  const transportLabel = getTransportLabel(selectedTransport.value)
+  return `路线规划：${routeOrigin.value} → ${routeDestination.value} ${transportLabel ? '，' + transportLabel : ''}`
+}
+
+const getTransportLabel = (mode) => {
+  const transport = transportOptions.value.find(t => t.value === mode)
+  return transport ? transport.label : ''
+}
+
+// ===== 预算测算快捷选项 =====
+const restaurantOptions = ref([
+  '海底捞火锅', '全聚德烤鸭', '四季民福烤鸭店', '粤味轩', '老四川火锅', 
+  '川味观', '樱之味日料', '杭帮菜馆', '湘味人家', '潮汕牛肉火锅'
+])
+
+const peopleOptions = ref([
+  { label: '👤 1人', value: 1 },
+  { label: '👥 2人', value: 2 },
+  { label: '👨‍👩‍👧 3-4人', value: 4 },
+  { label: '👨‍👩‍👧‍👦 5-6人', value: 6 },
+  { label: '👨‍👩‍👧‍👦‍👦 7-10人', value: 10 },
+  { label: '👥 10人以上', value: 15 }
+])
+
+const purposeOptions = ref([
+  { label: '🍱 日常用餐', value: 'daily' },
+  { label: '🎂 生日聚会', value: 'birthday' },
+  { label: '💼 商务宴请', value: 'business' },
+  { label: '❤️ 情侣约会', value: 'date' },
+  { label: '👨‍👩‍👧 家庭聚餐', value: 'family' },
+  { label: '🎉 朋友聚会', value: 'friends' }
+])
+
+const budgetRestaurant = ref('')
+const selectedPeople = ref('')
+const selectedPurpose = ref('')
+
+const hasBudgetInput = computed(() => {
+  return budgetRestaurant.value || selectedPeople || selectedPurpose.value
+})
+
+const selectPeople = (num) => {
+  selectedPeople.value = selectedPeople.value === num ? '' : num
+}
+
+const selectPurpose = (purpose) => {
+  selectedPurpose.value = selectedPurpose.value === purpose ? '' : purpose
+}
+
+const resetBudget = () => {
+  budgetRestaurant.value = ''
+  selectedPeople.value = ''
+  selectedPurpose.value = ''
+}
+
+const quickBudget = async () => {
+  if (!budgetRestaurant.value.trim()) {
+    ElMessage.warning('请输入餐厅名称')
+    return
+  }
+  
+  isLoading.value = true
+  
+  const params = new URLSearchParams()
+  params.append('restaurant', budgetRestaurant.value)
+  if (selectedPeople.value) params.append('people', selectedPeople.value)
+  if (selectedPurpose.value) params.append('purpose', selectedPurpose.value)
+
+  try {
+    const response = await fetch(`/api/budget/calculate?${params.toString()}`)
+    const data = await response.json()
+    
+    if (data.code === 200 && data.data) {
+      const budget = data.data
+      let reply = `根据你的需求，为你计算以下预算：\n\n`
+      
+      reply += `**预算概览**\n`
+      reply += `🍽️ 餐厅：${budget.restaurant || budgetRestaurant.value}\n`
+      if (budget.avgPrice) reply += `💰 人均消费：¥${budget.avgPrice}\n`
+      if (selectedPeople.value) reply += `👥 用餐人数：${selectedPeople.value}人\n`
+      if (selectedPurpose.value) {
+        const purpose = purposeOptions.value.find(p => p.value === selectedPurpose.value)
+        reply += `🎉 用餐用途：${purpose ? purpose.label : selectedPurpose.value}\n`
+      }
+      if (budget.totalBudget) reply += `💵 预计总预算：¥${budget.totalBudget}\n\n`
+      
+      if (budget.detail) {
+        reply += `**费用明细**\n`
+        budget.detail.forEach((item, index) => {
+          reply += `${index + 1}. ${item.name}：¥${item.amount}\n`
+        })
+        reply += '\n'
+      }
+      
+      if (budget.tips) {
+        reply += `**省钱小贴士**\n${budget.tips}\n\n`
+      }
+      
+      reply += `你可以继续问我：这家餐厅有什么优惠活动？还有其他价位相似的餐厅推荐吗？`
+      
+      messages.value.push({ role: 'user', content: getBudgetSummary() })
+      messages.value.push({ role: 'ai', content: reply })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    } else {
+      messages.value.push({ role: 'user', content: getBudgetSummary() })
+      messages.value.push({ role: 'ai', content: '抱歉，无法计算该餐厅的预算，请尝试其他餐厅。' })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    }
+  } catch (error) {
+    console.error('预算测算失败:', error)
+    messages.value.push({ role: 'user', content: getBudgetSummary() })
+    messages.value.push({ role: 'ai', content: '预算测算服务暂时不可用，请稍后重试。' })
+    localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+  } finally {
+    isLoading.value = false
+    nextTick(scrollToBottom)
+  }
+}
+
+const getBudgetSummary = () => {
+  const parts = [`餐厅：${budgetRestaurant.value}`]
+  if (selectedPeople.value) parts.push(`人数：${selectedPeople.value}人`)
+  if (selectedPurpose.value) {
+    const purpose = purposeOptions.value.find(p => p.value === selectedPurpose.value)
+    parts.push(`用途：${purpose ? purpose.label : selectedPurpose.value}`)
+  }
+  return `预算测算：${parts.join('，')}`
+}
+
+// ===== 避雷测评快捷选项 =====
+const avoidTypes = ref([
+  { label: '💸 价格虚高', value: 'price' },
+  { label: '🍝 菜品难吃', value: 'food' },
+  { label: '😠 服务差', value: 'service' },
+  { label: '🐭 卫生差', value: 'hygiene' },
+  { label: '⏰ 排队久', value: 'queue' },
+  { label: '🎭 名不符实', value: 'fake' }
+])
+
+const selectedAvoidCity = ref('')
+const selectedAvoidType = ref('')
+
+const hasAvoidInput = computed(() => {
+  return selectedAvoidCity.value || selectedAvoidType.value
+})
+
+const selectAvoidCity = (city) => {
+  selectedAvoidCity.value = selectedAvoidCity.value === city ? '' : city
+}
+
+const selectAvoidType = (type) => {
+  selectedAvoidType.value = selectedAvoidType.value === type ? '' : type
+}
+
+const resetAvoidPit = () => {
+  selectedAvoidCity.value = ''
+  selectedAvoidType.value = ''
+}
+
+const quickAvoidPit = async () => {
+  if (!selectedAvoidCity.value) {
+    ElMessage.warning('请选择地区')
+    return
+  }
+  
+  isLoading.value = true
+  
+  const params = new URLSearchParams()
+  params.append('city', selectedAvoidCity.value)
+  if (selectedAvoidType.value) params.append('type', selectedAvoidType.value)
+
+  try {
+    const response = await fetch(`/api/avoid-pit/list?${params.toString()}`)
+    const data = await response.json()
+    
+    if (data.code === 200 && data.data && data.data.length > 0) {
+      const avoidList = data.data
+      let reply = `根据你的需求，以下是${selectedAvoidCity.value}的避雷餐厅列表：\n\n`
+      
+      avoidList.forEach((item, index) => {
+        reply += `${index + 1}. **${item.name}**\n`
+        reply += `   ⚠️ 避雷原因：${item.reason}\n`
+        if (item.score) reply += `   ⭐ 评分：${item.score}\n`
+        if (item.price) reply += `   💰 人均：¥${item.price}\n`
+        if (item.location) reply += `   📍 位置：${item.location}\n`
+        if (item.warning) reply += `   💡 警告：${item.warning}\n\n`
+      })
+      
+      reply += `你可以继续问我：这些餐厅具体哪里不好？附近有什么替代餐厅推荐？`
+      
+      messages.value.push({ role: 'user', content: getAvoidSummary() })
+      messages.value.push({ role: 'ai', content: reply })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    } else {
+      messages.value.push({ role: 'user', content: getAvoidSummary() })
+      messages.value.push({ role: 'ai', content: `恭喜！${selectedAvoidCity.value}没有找到明显的避雷餐厅，你可以放心用餐。` })
+      localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    }
+  } catch (error) {
+    console.error('避雷测评失败:', error)
+    messages.value.push({ role: 'user', content: getAvoidSummary() })
+    messages.value.push({ role: 'ai', content: '避雷测评服务暂时不可用，请稍后重试。' })
+    localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+  } finally {
+    isLoading.value = false
+    nextTick(scrollToBottom)
+  }
+}
+
+const getAvoidSummary = () => {
+  const type = avoidTypes.value.find(t => t.value === selectedAvoidType.value)
+  return `避雷测评：${selectedAvoidCity.value} ${type ? '，' + type.label : ''}`
+}
 
 const formatContent = (content) => {
   if (!content) return ''
@@ -396,6 +1011,14 @@ onMounted(() => {
   position: relative;
 }
 
+.chat-content-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .loading-bar {
   position: absolute;
   top: 0;
@@ -446,6 +1069,85 @@ onMounted(() => {
 }
 .welcome p { margin: 8px 0; }
 .hint { font-size: 13px; color: #999; }
+
+.quick-filters {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 20px 20px 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  text-align: left;
+}
+
+.filter-section {
+  margin-bottom: 12px;
+}
+
+.filter-section:last-of-type {
+  margin-bottom: 16px;
+}
+
+.filter-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-tag {
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #666;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.filter-tag:hover {
+  background: #fff3e0;
+  border-color: #e67e22;
+  color: #e67e22;
+}
+
+.filter-tag.active {
+  background: #e67e22;
+  border-color: #e67e22;
+  color: #fff;
+}
+
+.recommend-btn-wrapper {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed #e8e8e8;
+}
+
+.route-input-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.route-input {
+  width: 100%;
+}
+
+.route-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .preset-questions {
   display: flex;
   flex-wrap: wrap;

@@ -308,4 +308,49 @@ public class RestaurantController {
         data.put("cuisines", cuisines);
         return ApiResult.success(data);
     }
+
+    // --- 快捷推荐接口（支持城市、菜系、口味、价格筛选）---
+    @GetMapping("/quick-recommend")
+    public ApiResult<List<Map<String, Object>>> quickRecommend(
+            @Parameter(description = "城市", example = "北京") @RequestParam(required = false) String city,
+            @Parameter(description = "菜系", example = "川菜") @RequestParam(required = false) String cuisine,
+            @Parameter(description = "口味关键词", example = "麻辣") @RequestParam(required = false) String taste,
+            @Parameter(description = "最低价格", example = "50") @RequestParam(required = false) BigDecimal minPrice,
+            @Parameter(description = "最高价格", example = "200") @RequestParam(required = false) BigDecimal maxPrice) {
+
+        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        if (StringUtils.hasText(city)) {
+            wrapper.eq("city", city);
+        }
+        if (StringUtils.hasText(cuisine)) {
+            wrapper.eq("category", cuisine);
+        }
+        if (StringUtils.hasText(taste)) {
+            wrapper.like("description", taste);
+        }
+        if (minPrice != null) {
+            wrapper.ge("avg_price", minPrice);
+        }
+        if (maxPrice != null) {
+            wrapper.le("avg_price", maxPrice);
+        }
+        wrapper.orderByDesc("rating");
+
+        List<Restaurant> list = restaurantMapper.selectList(wrapper);
+        List<Map<String, Object>> result = list.stream().map(r -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", r.getId());
+            item.put("name", r.getName());
+            item.put("city", r.getCity());
+            item.put("cuisine", r.getCuisine());
+            item.put("avgPrice", r.getAvgPrice());
+            item.put("rating", r.getRating());
+            item.put("imageUrl", r.getImageUrl());
+            item.put("address", r.getAddress());
+            item.put("description", r.getDescription());
+            return item;
+        }).limit(10).collect(Collectors.toList());
+
+        return ApiResult.success(result);
+    }
 }
