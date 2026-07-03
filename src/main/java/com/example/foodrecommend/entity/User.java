@@ -17,7 +17,7 @@ public class User {
     private String username;
 
     @Schema(description = "加密密码", example = "******", accessMode = Schema.AccessMode.READ_ONLY)
-    private String password;   // 加密后的密码
+    private String password;
 
     @Schema(description = "邮箱", example = "admin@example.com")
     private String email;
@@ -31,8 +31,12 @@ public class User {
     @Schema(description = "偏好菜系", example = "川菜")
     private String preferCuisine;
 
-    @Schema(description = "角色", example = "manager")
+    @Schema(description = "角色", example = "user")
     private String role;
+
+    // 新增审核状态
+    @Schema(description = "审核状态: pending-待审核, approved-已通过, rejected-已拒绝", example = "pending")
+    private String auditStatus;
 
     @TableLogic
     @Schema(description = "是否删除（0-正常，1-删除）", example = "0")

@@ -22,6 +22,13 @@
         <el-form-item v-if="!isLogin" prop="email">
           <el-input v-model="form.email" placeholder="邮箱（选填）" prefix-icon="Message" />
         </el-form-item>
+        <!-- 新增角色选择，仅注册时显示 -->
+        <el-form-item v-if="!isLogin" prop="role">
+          <el-select v-model="form.role" placeholder="选择账号类型" style="width:100%">
+            <el-option label="个人账号" value="user" />
+            <el-option label="商家账号" value="boss" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
             {{ isLogin ? '登录' : '注册' }}
@@ -52,7 +59,8 @@ const form = reactive({
   username: '',
   password: '',
   confirmPassword: '',
-  email: ''
+  email: '',
+  role: 'user' // 默认个人账号
 })
 
 const validateConfirm = (rule, value, callback) => {
@@ -70,13 +78,15 @@ const rules = {
     { required: true, message: '请再次输入密码', trigger: 'blur' },
     { validator: validateConfirm, trigger: 'blur' }
   ],
-  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }]
+  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }],
+  role: [{ required: true, message: '请选择账号类型', trigger: 'change' }] // 新增角色校验
 }
 
 const toggleMode = () => {
   isLogin.value = !isLogin.value
   form.confirmPassword = ''
   form.email = ''
+  form.role = 'user' // 切换时重置为默认
   formRef.value?.clearValidate()
 }
 
@@ -86,19 +96,17 @@ const submit = async () => {
   loading.value = true
   try {
     const url = isLogin.value ? '/auth/login' : '/auth/register'
+    // 注册时携带 role
     const payload = isLogin.value
       ? { username: form.username, password: form.password }
-      : { username: form.username, password: form.password, email: form.email }
+      : { username: form.username, password: form.password, email: form.email, role: form.role }
     const res = await axios.post(url, payload)
     if (res.data.code === 200) {
       if (isLogin.value) {
-        // ✅ 从 userInfo 中获取用户信息（与后端 LoginResponse 对应）
         const { token, userInfo } = res.data.data
         localStorage.setItem('token', token)
         localStorage.setItem('user', JSON.stringify(userInfo))
         ElMessage.success('登录成功')
-
-        // ✅ 根据角色跳转
         const role = userInfo?.role || 'user'
         switch (role) {
           case 'manager':
@@ -119,6 +127,7 @@ const submit = async () => {
         form.password = ''
         form.confirmPassword = ''
         form.email = ''
+        form.role = 'user'
       }
     } else {
       ElMessage.error(res.data.message || '操作失败')

@@ -14,7 +14,9 @@ import com.example.foodrecommend.service.OrderService;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.service.ReviewService;
 import com.example.foodrecommend.service.UserService;
+import com.example.foodrecommend.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.example.foodrecommend.entity.Notice;
@@ -45,28 +47,79 @@ public class AdminController {
     private UserMapper userMapper;
     @Autowired
     private RestaurantMapper restaurantMapper;
-
-    // ===== 用户管理 =====
+    @Autowired
+    private JwtUtils jwtUtils;  // 新增注入，用于解析 Token
+    // ===== 获取当前登录用户ID（从请求头 Authorization 中解析） =====
+    private Long getCurrentUserId(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new RuntimeException("未登录或Token无效");
+        }
+        String token = authHeader.substring(7);
+        Long userId = jwtUtils.getUserIdFromToken(token);
+        if (userId == null) {
+            throw new RuntimeException("Token解析失败");
+        }
+        return userId;
+    }
+    // ===== 用户管理（修改：支持审核状态筛选） =====
     @GetMapping("/users")
-    public ApiResult<List<User>> listUsers() {
-        List<User> users = userService.listAll();
+    public ApiResult<List<User>> listUsers(
+            @RequestParam(required = false) String status) {
+        List<User> users;
+        if (status != null && !status.isEmpty()) {
+            // 使用正确的方法名，并传入分页参数（page=1, size=999）
+            users = userService.listUsersByAuditStatus(status, 1, 999);
+        } else {
+            users = userService.listAll();
+        }
         users.forEach(user -> user.setPassword(null));
         return ApiResult.success(users);
     }
-
+    // ✅ 新增审核接口
+    @PutMapping("/users/{id}/audit")
+    public ApiResult<String> auditUser(
+            @PathVariable Long id,
+            @RequestParam String status) {   // 期望值：approved 或 rejected
+        userService.updateAuditStatus(id, status);
+        return ApiResult.success("审核操作成功");
+    }
+    // ===== 更新用户角色（增加自我保护） =====
     @PutMapping("/users/{id}/role")
     public ApiResult<String> updateUserRole(
             @Parameter(description = "用户ID", example = "1") @PathVariable Long id,
-            @Parameter(description = "新角色", example = "manager") @RequestParam String role) {
-        User user = userService.findById(id);
-        if (user == null) return ApiResult.error("用户不存在");
+            @Parameter(description = "新角色", example = "manager") @RequestParam String role,
+            HttpServletRequest request) {
+        // 获取当前登录的管理员ID
+        Long currentUserId = getCurrentUserId(request);
+
+        // 检查是否在修改自己的角色
+        if (currentUserId.equals(id)) {
+            User currentUser = userService.findById(id);
+            if (currentUser == null) {
+                return ApiResult.error("用户不存在");
+            }
+            // 如果自己是管理员，且试图将自己改为非管理员，则拒绝
+            if ("manager".equals(currentUser.getRole()) && !"manager".equals(role)) {
+                return ApiResult.error("不能将自己的管理员角色降级");
+            }
+            // 允许将自己改成管理员（无意义）或其他操作，但上述条件已限制
+        }
+
+        // 调用原有逻辑（已包含“最后一个管理员不能降级”的全局校验）
         userService.updateUserRole(id, role);
         return ApiResult.success("角色更新成功");
     }
 
+    // ===== 删除用户（增加自我保护） =====
     @DeleteMapping("/users/{id}")
     public ApiResult<String> deleteUser(
-            @Parameter(description = "用户ID", example = "1") @PathVariable Long id) {
+            @Parameter(description = "用户ID", example = "1") @PathVariable Long id,
+            HttpServletRequest request) {
+        Long currentUserId = getCurrentUserId(request);
+        if (currentUserId.equals(id)) {
+            return ApiResult.error("不能删除自己");
+        }
         userService.deleteUser(id);
         return ApiResult.success("删除成功");
     }
@@ -120,31 +173,31 @@ public class AdminController {
     @GetMapping("/orders")
     public ApiResult<List<Map<String, Object>>> listOrders() {
         List<Order> orders = orderMapper.selectList(null);
-        
+
         List<Long> userIds = orders.stream()
                 .map(Order::getUserId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        
+
         List<Long> restaurantIds = orders.stream()
                 .map(Order::getRestaurantId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        
+
         Map<Long, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
             List<User> users = userMapper.selectBatchIds(userIds);
             users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
         }
-        
+
         Map<Long, String> restaurantNameMap = new HashMap<>();
         if (!restaurantIds.isEmpty()) {
             List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
             restaurants.forEach(r -> restaurantNameMap.put(r.getId(), r.getName()));
         }
-        
+
         List<Map<String, Object>> result = orders.stream().map(order -> {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", order.getId());
@@ -159,7 +212,7 @@ public class AdminController {
             map.put("updateTime", order.getUpdateTime());
             return map;
         }).collect(Collectors.toList());
-        
+
         return ApiResult.success(result);
     }
 

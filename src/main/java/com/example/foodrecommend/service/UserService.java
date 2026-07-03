@@ -30,4 +30,7 @@ public interface UserService {
 
     void deleteUser(Long userId);                    // 软删除用户
     long count();  // 统计用户总数
+    void updateAuditStatus(Long userId, String status);
+    List<User> listUsersByAuditStatus(String auditStatus, int page, int size);
+
 }

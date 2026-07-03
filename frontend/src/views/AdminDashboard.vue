@@ -71,21 +71,55 @@
               </el-tag>
             </template>
           </el-table-column>
+          <!-- 新增审核状态列 -->
+          <el-table-column label="审核状态" width="120">
+            <template #default="{ row }">
+              <el-tag
+                :type="
+                  row.auditStatus === 'approved'
+                    ? 'success'
+                    : row.auditStatus === 'rejected'
+                      ? 'danger'
+                      : 'warning'
+                "
+              >
+                {{
+                  row.auditStatus === "approved"
+                    ? "已通过"
+                    : row.auditStatus === "rejected"
+                      ? "已拒绝"
+                      : "待审核"
+                }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
           <el-table-column label="操作" width="250">
             <template #default="{ row }">
+            <!-- 审核操作（仅当状态为 pending 时显示） -->
+              <template v-if="row.auditStatus === 'pending'">
+                <el-button type="success" size="small" @click="auditUser(row, 'approved')">通过</el-button>
+                <el-button type="danger" size="small" @click="auditUser(row, 'rejected')" >拒绝</el-button>
+              </template>
+              <!-- 角色下拉：禁止当前用户操作自己 -->
               <el-select
                 v-model="row.role"
                 size="small"
                 @change="updateRole(row)"
-                style="width: 100px"
+                style="width: 100px; margin-left: 4px"
+                :disabled="row.id === currentUserId"   <!-- 禁用自己 -->
               >
                 <el-option label="普通用户" value="user" />
                 <el-option label="企业用户" value="boss" />
                 <el-option label="管理员" value="manager" />
               </el-select>
-              <el-button type="danger" size="small" @click="deleteUser(row)"
-                >删除</el-button
-              >
+              <!-- 删除按钮：禁止删除自己 -->
+              <el-button
+                type="danger"
+                size="small"
+                @click="deleteUser(row)"
+                :disabled="row.id === currentUserId"
+              >删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -364,6 +398,9 @@ const reviews = ref([]);
 const notices = ref([]);
 const suggestions = ref([]);
 const suggestionStatusFilter = ref("");
+const userStatusFilter = ref(""); // 新增筛选
+const userInfo = JSON.parse(localStorage.getItem('user') || '{}')
+const currentUserId = computed(() => userInfo?.id)
 
 const stats = reactive({ users: 0, restaurants: 0, orders: 0, reviews: 0 });
 
@@ -383,11 +420,18 @@ const replyLoading = ref(false);
 const replyForm = ref({ reply: "" });
 const currentSuggestion = ref(null);
 
-// ===== 加载数据 =====
+// ===== 加载数据（修改 loadUsers 支持筛选） =====
 const loadUsers = async () => {
   try {
-    const res = await axios.get("admin/users");
-    if (res.data.code === 200) users.value = res.data.data || [];
+    const params = userStatusFilter.value ? { status: userStatusFilter.value } : {};
+    const res = await axios.get("admin/users", { params });
+    if (res.data.code === 200) {
+      // 确保每个用户都有 auditStatus 字段，若后端未返回则默认 pending
+      users.value = (res.data.data || []).map(u => ({
+        ...u,
+        auditStatus: u.auditStatus || 'pending'
+      }));
+    }
   } catch (e) {
     console.error("加载用户失败", e);
   }
@@ -442,6 +486,27 @@ const loadStats = async () => {
 };
 
 // ===== 用户操作 =====
+// 审核用户
+const auditUser = async (row, status) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要${status === 'approved' ? '通过' : '拒绝'}用户 "${row.username}" 的审核吗？`,
+      '提示',
+      { type: 'warning' }
+    );
+    await axios.put(`admin/users/${row.id}/audit`, null, {
+      params: { status } // 后端接口根据此参数更新审核状态
+    });
+    ElMessage.success(`已${status === 'approved' ? '通过' : '拒绝'}审核`);
+    loadUsers(); // 刷新列表
+  } catch (e) {
+    if (e !== 'cancel') {
+      const msg = e?.response?.data?.message || '操作失败';
+      ElMessage.error(msg);
+    }
+  }
+};
+
 const updateRole = async (row) => {
   try {
     await axios.put(`admin/users/${row.id}/role?role=${row.role}`);

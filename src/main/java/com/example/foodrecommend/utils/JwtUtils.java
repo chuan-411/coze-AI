@@ -3,6 +3,7 @@ package com.example.foodrecommend.utils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +33,7 @@ public class JwtUtils {
 
     public String generateToken(String username, String role, Long userId) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("username", username);
+        claims.put(getUsername(), username);
         claims.put("role", role);
         claims.put("userId", userId);
         String token = Jwts.builder()
@@ -44,6 +45,11 @@ public class JwtUtils {
                 .compact();
         log.info("生成 Token，userId={}", userId);
         return token;
+    }
+
+    @Nonnull
+    private static String getUsername() {
+        return "username";
     }
 
     public String getUsernameFromToken(String token) {

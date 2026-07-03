@@ -1,6 +1,7 @@
 package com.example.foodrecommend.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -12,6 +13,7 @@ import com.example.foodrecommend.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
+import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -31,6 +33,7 @@ public class UserServiceImpl implements UserService {
 
     private static final String SALT = "food_recommend_salt";
 
+    // ================== 注册（添加默认审核状态） ==================
     @Override
     public User register(String username, String password, String email, String role) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
@@ -42,11 +45,13 @@ public class UserServiceImpl implements UserService {
         User deletedUser = userMapper.findDeletedByUsername(username);
         if (deletedUser != null) {
             String encryptedPassword = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
+            // 恢复账号时，重置审核状态为 pending（需新注册审核）
             userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, LocalDateTime.now());
             deletedUser.setPassword(encryptedPassword);
             deletedUser.setEmail(email);
             deletedUser.setRole(userRole);
             deletedUser.setIsDeleted(0);
+            deletedUser.setAuditStatus("pending");   // 新增
             deletedUser.setUpdateTime(LocalDateTime.now());
             return deletedUser;
         }
@@ -55,6 +60,7 @@ public class UserServiceImpl implements UserService {
         user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
         user.setEmail(email);
         user.setRole(userRole);
+        user.setAuditStatus("pending");   // 默认待审核
         user.setIsDeleted(0);
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
@@ -62,11 +68,12 @@ public class UserServiceImpl implements UserService {
         return user;
     }
 
+    // ================== 登录增加审核状态检查 ==================
     @Override
     public User login(String username, String password) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username)
-                .eq("is_deleted", 0); // 排除已删除的用户
+                .eq("is_deleted", 0);
         User user = userMapper.selectOne(wrapper);
         if (user == null) {
             throw new RuntimeException("用户不存在");
@@ -75,9 +82,14 @@ public class UserServiceImpl implements UserService {
         if (!encrypted.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
+        // 检查审核状态
+        if (!"approved".equals(user.getAuditStatus())) {
+            throw new RuntimeException("账号尚未通过审核，请联系管理员");
+        }
         return user;
     }
 
+    // ================== 原有方法（保持不变） ==================
     @Override
     public User findByUsername(String username) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
@@ -150,11 +162,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public List<User> listAll() {
-        // MyBatis-Plus 逻辑删除自动过滤 is_deleted=1 的记录
         return userMapper.selectList(null);
     }
-
-    // ----- 管理员功能实现 -----
 
     @Override
     public void updateUserRole(Long userId, String role) {
@@ -192,9 +201,39 @@ public class UserServiceImpl implements UserService {
         }
         userMapper.deleteById(userId);
     }
+
     @Override
     public long count() {
         return userMapper.selectCount(null);
     }
 
+    // ================== 新增审核相关方法实现 ==================
+    @Override
+    public void updateAuditStatus(Long userId, String status) {
+        if (!"approved".equals(status) && !"rejected".equals(status)) {
+            throw new RuntimeException("审核状态值必须为 approved 或 rejected");
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        user.setAuditStatus(status);
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
+    }
+
+    @Override
+    public List<User> listUsersByAuditStatus(String auditStatus, int page, int size) {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(auditStatus)) {
+            wrapper.eq("audit_status", auditStatus);
+        }
+        // 按创建时间降序
+        wrapper.orderByDesc("create_time");
+        // 分页
+        Page<User> pageObj = new Page<>(page, size);
+        Page<User> result = userMapper.selectPage(pageObj, wrapper);
+        return result.getRecords();
+    }
 }
