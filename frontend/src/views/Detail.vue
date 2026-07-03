@@ -67,6 +67,20 @@
             <span class="price-text">¥{{ restaurant.avgPrice || 0 }}</span>
           </div>
         </el-col>
+        <el-col :xs="24" :sm="12">
+          <div class="info-item">
+            <span class="label">⏰ 营业状态</span>
+            <el-tag :type="restaurant.businessStatus === 1 ? 'success' : 'danger'" size="default">
+              {{ restaurant.businessStatus === 1 ? '营业中' : '休息中' }}
+            </el-tag>
+          </div>
+        </el-col>
+        <el-col :xs="24" :sm="12">
+          <div class="info-item">
+            <span class="label">🕐 营业时间</span>
+            <span>{{ restaurant.openTime || '--:--' }} - {{ restaurant.closeTime || '--:--' }}</span>
+          </div>
+        </el-col>
         <el-col :span="24">
           <div class="info-item">
             <span class="label">📝 简介</span>

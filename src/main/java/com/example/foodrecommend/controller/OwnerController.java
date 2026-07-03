@@ -132,6 +132,48 @@ public class OwnerController {
         return ApiResult.success("店铺删除成功");
     }
 
+    @PutMapping("/restaurant/{id}/status")
+    public ApiResult<String> toggleBusinessStatus(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        Restaurant restaurant = restaurantService.findById(id);
+        if (restaurant == null) {
+            return ApiResult.error("店铺不存在");
+        }
+        if (!restaurant.getUserId().equals(userId)) {
+            return ApiResult.error("无权修改此店铺");
+        }
+        Integer currentStatus = restaurant.getBusinessStatus();
+        restaurant.setBusinessStatus(currentStatus == null || currentStatus == 0 ? 1 : 0);
+        restaurantMapper.updateById(restaurant);
+        return ApiResult.success(restaurant.getBusinessStatus() == 1 ? "店铺已开启营业" : "店铺已关闭营业");
+    }
+
+    @PutMapping("/restaurant/{id}/hours")
+    public ApiResult<String> updateBusinessHours(
+            @PathVariable Long id,
+            @RequestParam String openTime,
+            @RequestParam String closeTime,
+            HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        Restaurant restaurant = restaurantService.findById(id);
+        if (restaurant == null) {
+            return ApiResult.error("店铺不存在");
+        }
+        if (!restaurant.getUserId().equals(userId)) {
+            return ApiResult.error("无权修改此店铺");
+        }
+        restaurant.setOpenTime(openTime);
+        restaurant.setCloseTime(closeTime);
+        restaurantMapper.updateById(restaurant);
+        return ApiResult.success("营业时间更新成功");
+    }
+
     @GetMapping("/unbound")
     public ApiResult<List<Restaurant>> getUnboundRestaurants(HttpServletRequest request) {
         // 此接口无需用户ID，但可以保留

@@ -15,6 +15,7 @@ public class TableInitRunner implements CommandLineRunner {
     public void run(String... args) throws Exception {
         createSuggestionTable();
         createFeedbackTable();
+        addRestaurantBusinessStatusColumns();
         System.out.println("===== 建议表和反馈表初始化完成 =====");
     }
 
@@ -64,6 +65,33 @@ public class TableInitRunner implements CommandLineRunner {
             jdbcTemplate.execute(sql);
         } catch (Exception e) {
             System.out.println("索引 " + indexName + " 已存在或创建失败: " + e.getMessage());
+        }
+    }
+
+    private void addRestaurantBusinessStatusColumns() {
+        try {
+            addColumnIfNotExists("restaurant", "business_status", "INT DEFAULT 1 COMMENT '营业状态：0-休息中，1-营业中'");
+            addColumnIfNotExists("restaurant", "open_time", "VARCHAR(20) DEFAULT '10:00:00' COMMENT '开始营业时间'");
+            addColumnIfNotExists("restaurant", "close_time", "VARCHAR(20) DEFAULT '22:00:00' COMMENT '结束营业时间'");
+            System.out.println("===== restaurant表营业状态字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("restaurant表字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void addColumnIfNotExists(String tableName, String columnName, String columnDefinition) {
+        try {
+            String checkSql = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
+            Integer count = jdbcTemplate.queryForObject(checkSql, Integer.class, tableName, columnName);
+            if (count == null || count == 0) {
+                String addSql = "ALTER TABLE `" + tableName + "` ADD COLUMN `" + columnName + "` " + columnDefinition;
+                jdbcTemplate.execute(addSql);
+                System.out.println("字段 " + columnName + " 添加成功");
+            } else {
+                System.out.println("字段 " + columnName + " 已存在");
+            }
+        } catch (Exception e) {
+            System.out.println("添加字段 " + columnName + " 失败: " + e.getMessage());
         }
     }
 }

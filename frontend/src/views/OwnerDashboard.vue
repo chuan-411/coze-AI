@@ -15,15 +15,24 @@
                   <img :src="getFirstImage(item.imageUrl) || '/default-restaurant.jpg'" alt="店铺图片" @error="handleImageError" />
                 </div>
                 <div class="card-body">
-                  <h3>{{ item.name }}</h3>
+                  <div class="card-header">
+                    <h3>{{ item.name }}</h3>
+                    <el-tag :type="item.businessStatus === 1 ? 'success' : 'danger'" size="small">
+                      {{ item.businessStatus === 1 ? '营业中' : '休息中' }}
+                    </el-tag>
+                  </div>
                   <div class="info">
                     <span>📍 {{ item.city }}</span>
                     <span>💰 ¥{{ item.avgPrice }}</span>
                   </div>
                   <div class="info">
                     <span>🍽️ {{ item.cuisine || '特色美食' }}</span>
+                    <span v-if="item.openTime || item.closeTime">⏰ {{ item.openTime || '--:--' }} - {{ item.closeTime || '--:--' }}</span>
                   </div>
                   <div class="actions">
+                    <el-button size="small" :type="item.businessStatus === 1 ? 'danger' : 'success'" @click="toggleStatus(item)">
+                      {{ item.businessStatus === 1 ? '打烊' : '营业' }}
+                    </el-button>
                     <el-button size="small" type="primary" @click="editRestaurant(item)">编辑</el-button>
                     <el-button size="small" type="danger" @click="deleteRestaurant(item.id)">删除</el-button>
                   </div>
@@ -664,6 +673,16 @@ const deleteRestaurant = async (id) => {
   } catch (error) { if (error !== 'cancel') ElMessage.error('删除失败') }
 }
 
+const toggleStatus = async (item) => {
+  try {
+    const res = await axios.put(`owner/restaurant/${item.id}/status`)
+    if (res.data.code === 200) {
+      ElMessage.success(res.data.message)
+      loadRestaurants()
+    } else { ElMessage.error(res.data.message || '操作失败') }
+  } catch (error) { ElMessage.error('操作失败') }
+}
+
 const bindRestaurant = async (id) => {
   bindingId.value = id
   try {
@@ -737,7 +756,8 @@ onMounted(() => {
 .card-image { height: 160px; overflow: hidden; border-radius: 8px 8px 0 0; background: #f5f0eb; }
 .card-image img { width: 100%; height: 100%; object-fit: cover; }
 .card-body { padding: 12px; }
-.card-body h3 { margin: 0 0 8px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.card-header h3 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; margin-right: 8px; }
 .card-body .info { display: flex; gap: 12px; font-size: 13px; color: #666; margin-bottom: 4px; }
 .actions { margin-top: 10px; display: flex; gap: 8px; }
 .upload-tip { font-size: 12px; color: #999; margin-top: 4px; }

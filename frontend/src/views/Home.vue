@@ -214,7 +214,12 @@
               <span class="map-shop-idx">{{ shop.index }}</span>
               <img :src="getImage(shop)" :alt="shop.name" class="map-shop-img" />
               <div class="map-shop-info">
-                <div class="map-shop-name">{{ shop.name }}</div>
+                <div class="map-shop-header">
+                  <span class="map-shop-name">{{ shop.name }}</span>
+                  <el-tag :type="shop.businessStatus === 1 ? 'success' : 'danger'" size="small">
+                    {{ shop.businessStatus === 1 ? '营业中' : '休息中' }}
+                  </el-tag>
+                </div>
                 <div class="map-shop-meta">
                   <el-tag size="small" type="warning">{{ shop.cuisine }}</el-tag>
                   <span class="map-shop-rating">★ {{ shop.rating }}</span>
@@ -1352,6 +1357,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
   border: 2px solid transparent;
   transition: 0.2s;
+}
+.map-shop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 4px;
 }
 .map-shop-card:hover,
 .map-shop-card.active {

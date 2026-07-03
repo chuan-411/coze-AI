@@ -45,4 +45,13 @@ public class Restaurant {
 
     @Schema(description = "关联店主用户ID", example = "1")
     private Long userId;
+
+    @Schema(description = "营业状态：0-休息中，1-营业中", example = "1")
+    private Integer businessStatus;
+
+    @Schema(description = "开始营业时间", example = "10:00:00")
+    private String openTime;
+
+    @Schema(description = "结束营业时间", example = "22:00:00")
+    private String closeTime;
 }
