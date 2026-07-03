@@ -132,6 +132,26 @@ public class OwnerController {
         return ApiResult.success("店铺删除成功");
     }
 
+    @PutMapping("/restaurant/{id}/unbind")
+    public ApiResult<String> unbindRestaurant(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        Restaurant restaurant = restaurantService.findById(id);
+        if (restaurant == null) {
+            return ApiResult.error("店铺不存在");
+        }
+        if (!restaurant.getUserId().equals(userId)) {
+            return ApiResult.error("无权解绑此店铺");
+        }
+        com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Restaurant> wrapper = 
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<>();
+        wrapper.eq(Restaurant::getId, id).set(Restaurant::getUserId, null);
+        restaurantMapper.update(null, wrapper);
+        return ApiResult.success("解绑成功，店铺已解除绑定");
+    }
+
     @PutMapping("/restaurant/{id}/status")
     public ApiResult<String> toggleBusinessStatus(@PathVariable Long id, HttpServletRequest request) {
         Long userId = getUserId(request);

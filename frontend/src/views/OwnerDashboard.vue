@@ -34,6 +34,7 @@
                       {{ item.businessStatus === 1 ? '打烊' : '营业' }}
                     </el-button>
                     <el-button size="small" type="primary" @click="editRestaurant(item)">编辑</el-button>
+                    <el-button size="small" type="warning" @click="unbindRestaurant(item.id)">解绑</el-button>
                     <el-button size="small" type="danger" @click="deleteRestaurant(item.id)">删除</el-button>
                   </div>
                 </div>
@@ -662,9 +663,20 @@ const saveRestaurant = async () => {
   finally { saving.value = false }
 }
 
+const unbindRestaurant = async (id) => {
+  try {
+    await ElMessageBox.confirm('确定要解绑此店铺吗？解绑后店铺仍会保留在平台上，其他商家可以绑定。', '警告', { type: 'warning' })
+    const res = await axios.put(`owner/restaurant/${id}/unbind`)
+    if (res.data.code === 200) {
+      ElMessage.success('解绑成功')
+      loadRestaurants()
+    } else { ElMessage.error(res.data.message || '解绑失败') }
+  } catch (error) { if (error !== 'cancel') ElMessage.error('解绑失败') }
+}
+
 const deleteRestaurant = async (id) => {
   try {
-    await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销！', '警告', { type: 'warning' })
+    await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销，店铺将从平台永久删除！', '危险', { type: 'error', confirmButtonText: '确定删除', cancelButtonText: '取消' })
     const res = await axios.delete(`owner/restaurant/${id}`)
     if (res.data.code === 200) {
       ElMessage.success('店铺已删除')
