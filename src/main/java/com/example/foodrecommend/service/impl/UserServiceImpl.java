@@ -21,40 +21,78 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
+/**
+ * 用户服务实现类
+ *
+ * 实现 UserService 接口中定义的所有用户管理功能，包括：
+ * - 用户注册（含审核状态管理、账号恢复）
+ * - 用户登录（含密码校验、审核状态检查）
+ * - 用户信息查询与更新
+ * - 密码修改（含旧密码验证）
+ * - 头像更新
+ * - 用户评论查询
+ * - 管理员后台功能（用户列表、角色变更、删除、审核）
+ *
+ */
 @Service
 public class UserServiceImpl implements UserService {
+    // ======================== 依赖注入 ========================
 
+    /**
+     * 用户数据访问对象
+     */
     @Autowired
     private UserMapper userMapper;
-
+    /**
+     * 评论数据访问对象
+     */
     @Autowired
     private ReviewMapper reviewMapper;
-
+    /**
+     * 密码加密盐值（固定字符串）
+     * 用于 MD5 哈希时增加安全性，防止彩虹表攻击。
+     */
     private static final String SALT = "food_recommend_salt";
 
-    // ================== 注册（添加默认审核状态） ==================
+    // ======================== 用户基本操作 ========================
+
+    /**
+     * 用户注册（含账号恢复和审核状态管理）
+     *
+     * @param username 用户名（唯一）
+     * @param password 明文密码
+     * @param email    电子邮箱
+     * @param role     角色（若为空则默认 "user"）
+     * @return 注册成功的用户对象（密码加密，未脱敏）
+     * @throws RuntimeException 若用户名已存在（未被删除）
+     */
     @Override
     public User register(String username, String password, String email, String role) {
+        //1.检查用户名是否已被使用（包括未删除的用户）
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username);
         if (userMapper.selectOne(wrapper) != null) {
             throw new RuntimeException("用户名已存在");
         }
+        //确定用户角色，若未指定则使用默认角色 "user"
         String userRole = (role != null && !role.isEmpty()) ? role : "user";
+        //2.尝试恢复已删除的账号
         User deletedUser = userMapper.findDeletedByUsername(username);
         if (deletedUser != null) {
+            //加密新密码
             String encryptedPassword = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
             // 恢复账号时，重置审核状态为 pending（需新注册审核）
             userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, LocalDateTime.now());
+            //更新内存对象
             deletedUser.setPassword(encryptedPassword);
             deletedUser.setEmail(email);
             deletedUser.setRole(userRole);
             deletedUser.setIsDeleted(0);
-            deletedUser.setAuditStatus("pending");   // 新增
+            deletedUser.setAuditStatus("pending");
             deletedUser.setUpdateTime(LocalDateTime.now());
             return deletedUser;
         }
+        //3.创建新用户
         User user = new User();
         user.setUsername(username);
         user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
@@ -68,9 +106,17 @@ public class UserServiceImpl implements UserService {
         return user;
     }
 
-    // ================== 登录增加审核状态检查 ==================
+    /**
+     * 用户登录（含密码校验和审核状态检查）
+     *
+     * @param username 用户名
+     * @param password 明文密码
+     * @return 登录成功的用户对象
+     * @throws RuntimeException 若用户不存在、密码错误或审核未通过
+     */
     @Override
     public User login(String username, String password) {
+        //1.查询用户
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username)
                 .eq("is_deleted", 0);
@@ -78,18 +124,24 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new RuntimeException("用户不存在");
         }
+        //2.密码校验
         String encrypted = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
         if (!encrypted.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
-        // 检查审核状态
+        //3.检查审核状态
         if (!"approved".equals(user.getAuditStatus())) {
             throw new RuntimeException("账号尚未通过审核，请联系管理员");
         }
         return user;
     }
 
-    // ================== 原有方法（保持不变） ==================
+    /**
+     * 根据用户名查询用户（仅未删除用户）
+     *
+     * @param username 用户名
+     * @return 用户对象，若不存在则返回 null
+     */
     @Override
     public User findByUsername(String username) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
@@ -97,12 +149,27 @@ public class UserServiceImpl implements UserService {
                 .eq("is_deleted", 0);
         return userMapper.selectOne(wrapper);
     }
-
+    /**
+     * 根据 ID 查询用户（未做删除状态过滤，调用方需自行处理）
+     *
+     * @param id 用户 ID
+     * @return 用户对象，若不存在则返回 null
+     */
     @Override
     public User findById(Long id) {
         return userMapper.selectById(id);
     }
-
+    /**
+     * 更新用户基本信息（用户名、邮箱、偏好城市、偏好菜系）
+     *
+     * @param userId        用户 ID
+     * @param username      新用户名（可为 null）
+     * @param email         新邮箱（可为 null）
+     * @param preferCity    偏好城市（可为 null）
+     * @param preferCuisine 偏好菜系（可为 null）
+     * @return 更新后的用户对象
+     * @throws RuntimeException 若用户不存在
+     */
     @Override
     public User updateUser(Long userId, String username, String email, String preferCity, String preferCuisine) {
         User user = userMapper.selectById(userId);
@@ -124,23 +191,37 @@ public class UserServiceImpl implements UserService {
         userMapper.updateById(user);
         return user;
     }
-
+    /**
+     * 修改密码
+     *
+     * @param userId      用户 ID
+     * @param oldPassword 旧明文密码
+     * @param newPassword 新明文密码
+     * @return true 表示修改成功，false 表示旧密码错误或用户不存在
+     */
     @Override
     public boolean updatePassword(Long userId, String oldPassword, String newPassword) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             return false;
         }
+        //校验旧密码
         String encryptedOld = DigestUtils.md5DigestAsHex((oldPassword + SALT).getBytes(StandardCharsets.UTF_8));
         if (!encryptedOld.equals(user.getPassword())) {
             return false;
         }
+        //加密新密码并更新
         String encryptedNew = DigestUtils.md5DigestAsHex((newPassword + SALT).getBytes(StandardCharsets.UTF_8));
         user.setPassword(encryptedNew);
         userMapper.updateById(user);
         return true;
     }
-
+    /**
+     * 获取用户发表的评论列表（按创建时间倒序）
+     *
+     * @param userId 用户 ID
+     * @return 评论列表，若无则返回空列表
+     */
     @Override
     public List<Review> getUserReviews(Long userId) {
         QueryWrapper<Review> wrapper = new QueryWrapper<>();
@@ -148,7 +229,14 @@ public class UserServiceImpl implements UserService {
                 .orderByDesc("create_time");
         return reviewMapper.selectList(wrapper);
     }
-
+    /**
+     * 更新用户头像
+     *
+     * @param userId    用户 ID
+     * @param avatarUrl 头像图片的访问 URL
+     * @return 更新后的用户对象
+     * @throws RuntimeException 若用户不存在
+     */
     @Override
     public User updateAvatar(Long userId, String avatarUrl) {
         User user = userMapper.selectById(userId);
@@ -159,18 +247,31 @@ public class UserServiceImpl implements UserService {
         userMapper.updateById(user);
         return user;
     }
+    // ======================== 管理员功能 ========================
 
+    /**
+     * 获取所有用户列表（未做删除状态筛选，返回所有用户）
+     *
+     * @return 所有用户列表
+     */
     @Override
     public List<User> listAll() {
         return userMapper.selectList(null);
     }
-
+    /**
+     * 更新用户角色（管理员功能）
+     *
+     * @param userId 用户 ID
+     * @param role   新角色（如 "user"、"manager"、"boss"）
+     * @throws RuntimeException 若用户不存在或违反业务规则
+     */
     @Override
     public void updateUserRole(Long userId, String role) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new RuntimeException("用户不存在");
         }
+        // 如果当前用户是管理员，且目标角色不是管理员
         if ("manager".equals(user.getRole()) && !"manager".equals(role)) {
             QueryWrapper<User> wrapper = new QueryWrapper<>();
             wrapper.eq("role", "manager")
@@ -183,7 +284,12 @@ public class UserServiceImpl implements UserService {
         user.setRole(role);
         userMapper.updateById(user);
     }
-
+    /**
+     * 删除用户（管理员功能，物理删除）
+     *
+     * @param userId 用户 ID
+     * @throws RuntimeException 若用户不存在或试图删除最后一个管理员
+     */
     @Override
     public void deleteUser(Long userId) {
         User user = userMapper.selectById(userId);
@@ -201,13 +307,25 @@ public class UserServiceImpl implements UserService {
         }
         userMapper.deleteById(userId);
     }
-
+    /**
+     * 统计用户总数
+     *
+     * @return 用户总数
+     */
     @Override
     public long count() {
         return userMapper.selectCount(null);
     }
 
-    // ================== 新增审核相关方法实现 ==================
+    // ======================== 审核管理（管理员功能） ========================
+
+    /**
+     * 更新用户审核状态（管理员功能）
+     *
+     * @param userId 用户 ID
+     * @param status 审核状态（"approved" 或 "rejected"）
+     * @throws RuntimeException 若用户不存在或状态值非法
+     */
     @Override
     public void updateAuditStatus(Long userId, String status) {
         if (!"approved".equals(status) && !"rejected".equals(status)) {
@@ -221,7 +339,14 @@ public class UserServiceImpl implements UserService {
         user.setUpdateTime(LocalDateTime.now());
         userMapper.updateById(user);
     }
-
+    /**
+     * 按审核状态分页查询用户列表（管理员功能）
+     *
+     * @param auditStatus 审核状态（"pending"、"approved"、"rejected"），可为 null
+     * @param page        页码（从 1 开始）
+     * @param size        每页记录数
+     * @return 当前页的用户列表（不含已删除用户）
+     */
     @Override
     public List<User> listUsersByAuditStatus(String auditStatus, int page, int size) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
@@ -231,7 +356,7 @@ public class UserServiceImpl implements UserService {
         }
         // 按创建时间降序
         wrapper.orderByDesc("create_time");
-        // 分页
+        // 分页查询
         Page<User> pageObj = new Page<>(page, size);
         Page<User> result = userMapper.selectPage(pageObj, wrapper);
         return result.getRecords();

@@ -17,43 +17,61 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * 订单控制器
+ */
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
     @Autowired
-    private OrderMapper orderMapper;
+    private OrderMapper orderMapper;  //订单数据访问对象
 
     @Autowired
-    private RestaurantMapper restaurantMapper;
+    private RestaurantMapper restaurantMapper;  //餐厅数据访问对象
 
     @Autowired
-    private UserMapper userMapper;
+    private UserMapper userMapper;  //用户数据访问对象
 
+    /**
+     * 获取当前登录用户ID
+     * @param request HttpServletRequest对象，包含用户ID属性
+     * @return 用户ID，若未登录则返回null
+     */
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
     }
+    //接口1；创建订单
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @param totalAmount 订单总金额
+     * @param remark 订单备注
+     * @param request 获取当前用户ID
+     * @return ApiResult包装的Order对象，成功时包含订单详情，失败时包含错误信息
+     */
     @PostMapping("/create")
     public ApiResult<Order> createOrder(
             @RequestParam Long restaurantId,
             @RequestParam BigDecimal totalAmount,
             @RequestParam(required = false) String remark,
             HttpServletRequest request) {
+        //1.获取用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-
+        //2.验证餐厅是否存在
         Restaurant restaurant = restaurantMapper.selectById(restaurantId);
         if (restaurant == null) {
             return ApiResult.error("餐厅不存在");
         }
-
+        //3.验证订单金额合法性
         if (totalAmount == null || totalAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return ApiResult.error("订单金额必须大于0");
         }
-
+        //4.构建订单对象
         Order order = new Order();
         order.setOrderNo(generateOrderNo());
         order.setUserId(userId);
@@ -62,35 +80,42 @@ public class OrderController {
         order.setStatus(1);
         order.setCreateTime(LocalDateTime.now());
         order.setUpdateTime(LocalDateTime.now());
-
+        //5.插入数据库
         orderMapper.insert(order);
+        //6.返回成功结果
         return ApiResult.success(order);
     }
-
+    //接口2：获取当前用户订单列表
+    /**
+     *
+     * @param request HTTP请求
+     * @return ApiResult 包含订单信息列表（每个订单附带餐厅名称）
+     */
     @GetMapping("/my")
     public ApiResult<List<Map<String, Object>>> getMyOrders(HttpServletRequest request) {
+        //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-
+        //2.查询当前用户的所有订单，按创建时间倒序
         QueryWrapper<Order> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
         List<Order> orders = orderMapper.selectList(wrapper);
-
+        //3.提取所有不重复的餐厅ID
         List<Long> restaurantIds = orders.stream()
                 .map(Order::getRestaurantId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-
+        //4.批量查询餐厅
         Map<Long, String> restaurantNameMap = new HashMap<>();
         if (!restaurantIds.isEmpty()) {
             List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
             restaurants.forEach(r -> restaurantNameMap.put(r.getId(), r.getName()));
         }
-
+        //5.将订单对象转换为前端需要的Map结构（增加餐厅名称和状态文本）
         List<Map<String, Object>> result = orders.stream().map(order -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", order.getId());
@@ -107,26 +132,34 @@ public class OrderController {
 
         return ApiResult.success(result);
     }
+    //接口3：获取某个餐厅的所有订单（供餐厅管理员查看）
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @param request HTTP请求
+     * @return ApiResult 包含订单列表，每个订单附带下单用户名
+     */
     @GetMapping("/restaurant/{restaurantId}")
     public ApiResult<List<Map<String, Object>>> getRestaurantOrders(
             @PathVariable Long restaurantId,
             HttpServletRequest request) {
+        //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-
+        //2.验证餐厅是否存在
         Restaurant restaurant = restaurantMapper.selectById(restaurantId);
         if (restaurant == null) {
             return ApiResult.error("餐厅不存在");
         }
-
+        //3.查询餐厅所有订单
         QueryWrapper<Order> wrapper = new QueryWrapper<>();
         wrapper.eq("restaurant_id", restaurantId);
         wrapper.orderByDesc("create_time");
         List<Order> orders = orderMapper.selectList(wrapper);
-
+        //4.提取所有用户ID，批量查询用户名
         List<Long> userIds = orders.stream()
                 .map(Order::getUserId)
                 .filter(Objects::nonNull)
@@ -138,7 +171,7 @@ public class OrderController {
             List<User> users = userMapper.selectBatchIds(userIds);
             users.forEach(u -> userNameMap.put(u.getId(), u.getUsername()));
         }
-
+        //5.组装结果
         List<Map<String, Object>> result = orders.stream().map(order -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", order.getId());
@@ -155,25 +188,33 @@ public class OrderController {
 
         return ApiResult.success(result);
     }
+    //接口4：查询订单详情
 
+    /**
+     *
+     * @param id 订单ID
+     * @param request HTTP请求
+     * @return ApiResult 包含订单详情（含餐厅名称和地址）
+     */
     @GetMapping("/{id}")
     public ApiResult<Map<String, Object>> getOrderById(
             @PathVariable Long id,
             HttpServletRequest request) {
+        //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-
+        //2.查询订单
         Order order = orderMapper.selectById(id);
         if (order == null) {
             return ApiResult.error("订单不存在");
         }
-
+        //3.权限校验 - 只能看自己的订单
         if (!order.getUserId().equals(userId)) {
             return ApiResult.error("无权查看此订单");
         }
-
+        //4.查询餐厅信息
         Map<String, Object> result = new HashMap<>();
         result.put("id", order.getId());
         result.put("orderNo", order.getOrderNo());
@@ -194,30 +235,39 @@ public class OrderController {
 
         return ApiResult.success(result);
     }
+    //接口5：更新订单状态
 
+    /**
+     *
+     * @param id 订单ID
+     * @param status 新状态（0-待支付，1-已支付，2-已完成，3-已取消）
+     * @param request HTTP请求
+     * @return ApiResult 操作结果消息
+     */
     @PutMapping("/{id}/status")
     public ApiResult<String> updateOrderStatus(
             @PathVariable Long id,
             @RequestParam Integer status,
             HttpServletRequest request) {
+        //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-
+        //2.查询订单
         Order order = orderMapper.selectById(id);
         if (order == null) {
             return ApiResult.error("订单不存在");
         }
-
+        //3.权限校验
         if (!order.getUserId().equals(userId)) {
             return ApiResult.error("无权修改此订单");
         }
-
+        //4.校验状态码范围
         if (status < 0 || status > 3) {
             return ApiResult.error("无效的订单状态");
         }
-
+        //5.更新时间
         order.setStatus(status);
         order.setUpdateTime(LocalDateTime.now());
         orderMapper.updateById(order);
@@ -230,12 +280,12 @@ public class OrderController {
     }
 
     private String getStatusText(Integer status) {
-        switch (status) {
-            case 0: return "待支付";
-            case 1: return "已支付";
-            case 2: return "已完成";
-            case 3: return "已取消";
-            default: return "未知";
-        }
+        return switch (status) {
+            case 0 -> "待支付";
+            case 1 -> "已支付";
+            case 2 -> "已完成";
+            case 3 -> "已取消";
+            default -> "未知";
+        };
     }
 }

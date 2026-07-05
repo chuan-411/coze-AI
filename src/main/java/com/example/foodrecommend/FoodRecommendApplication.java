@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@MapperScan("com.example.foodrecommend.dao")  // 这一行是关键！
+@MapperScan("com.example.foodrecommend.dao")  // 扫描dao包下的所有Mapper接口
 public class FoodRecommendApplication {
     public static void main(String[] args) {
         SpringApplication.run(FoodRecommendApplication.class, args);

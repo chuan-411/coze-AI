@@ -7,8 +7,23 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+/**
+ * 权限拦截器（基于角色的访问控制）
+ * 1. 拦截 HTTP 请求，检查请求的目标方法或类上是否有 @RequireRole 注解
+ * 2. 如果有，则从请求头中提取 JWT Token，并解析出用户角色
+ * 3. 检查用户的角色是否与注解要求的角色匹配
+ * 4. 如果匹配，放行请求；否则返回 401（未登录）或 403（无权限）
+ * 5.比过滤器filter更晚执行
+ * ==================== 设计优势 ====================
+ * 1. 与 JwtAuthenticationFilter 职责分离：过滤器负责身份认证（你是谁），拦截器负责授权（你能做什么）
+ * 2. 基于注解的声明式权限控制，代码简洁，易于维护
+ * 3. 支持类级别和方法级别的权限控制，灵活度高
+ * 4. 返回标准的 HTTP 状态码（401/403），方便前端统一处理
+ */
 public class PermissionInterceptor implements HandlerInterceptor {
-
+    /**
+     * JWT工具类（通过构造注入）
+     */
     private final JwtUtils jwtUtils;
 
     public PermissionInterceptor(JwtUtils jwtUtils) {
@@ -35,7 +50,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        // 3. 从请求头获取 Token
+        // 3. 从请求头获取 Token，为了让拦截器更加独立（如果过滤器被移除），自己从请求头中获取Token
         String token = request.getHeader("Authorization");
         if (token == null || !token.startsWith("Bearer ")) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

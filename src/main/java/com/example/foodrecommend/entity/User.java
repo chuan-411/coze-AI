@@ -34,7 +34,6 @@ public class User {
     @Schema(description = "角色", example = "user")
     private String role;
 
-    // 新增审核状态
     @Schema(description = "审核状态: pending-待审核, approved-已通过, rejected-已拒绝", example = "pending")
     private String auditStatus;
 

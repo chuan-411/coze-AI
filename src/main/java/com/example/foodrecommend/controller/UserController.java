@@ -16,40 +16,73 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.util.List;
 
+/**
+ * 用户控制器
+ * ==================== 核心功能 ====================
+ * 1. 获取当前登录用户的个人信息
+ * 2. 更新用户的个人信息（用户名、邮箱、偏好城市、偏好菜系）
+ * 3. 修改用户密码（需要验证旧密码）
+ * 4. 获取当前用户的评论列表
+ * 5. 上传用户头像
+ */
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
-
+    /**
+     * 用户服务层
+     */
     @Autowired
     private UserService userService;
-
+    /**
+     * 评论服务层
+     */
     @Autowired
     private ReviewService reviewService;
-
+    //获取当前登录用户ID
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
     }
+    //接口1：获取用户个人信息
+    /**
+     * 获取当前登录用户的个人信息
+     * @param request HTTP 请求对象（用于获取用户ID）
+     * @return ApiResult<User> 包含用户信息（不含密码）
+     */
 
     @GetMapping("/profile")
     public ApiResult<User> getProfile(HttpServletRequest request) {
+        //1.获取当前登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
+            //未登录，返回401
             return ApiResult.error("请先登录");
         }
+        //2.查询用户信息
         User user = userService.findById(userId);
         if (user == null) {
             return ApiResult.error("用户不存在");
         }
+        //3.清除密码
         user.setPassword(null);
+        //4.返回用户信息
         return ApiResult.success(user);
     }
+    //接口2：更新用户个人信息
 
+    /**
+     *
+     * @param req 用户信息更新请求 DTO（包含用户名、邮箱、偏好城市、偏好菜系）
+     * @param request HTTP请求对象（获取userId）
+     * @return ApiResult<User> 包含更新后的用户信息
+     */
     @PutMapping("/profile")
     public ApiResult<User> updateProfile(@RequestBody UserProfileUpdateRequest req, HttpServletRequest request) {
+        //1.获取当前登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        //2.调用服务层更新用户信息
         User user = userService.updateUser(
                 userId,
                 req.getUsername(),
@@ -57,16 +90,27 @@ public class UserController {
                 req.getPreferCity(),
                 req.getPreferCuisine()
         );
+        //3.清除密码
         user.setPassword(null);
+        //4.返回更新后的用户信息
         return ApiResult.success("更新成功", user);
     }
+    //接口3：修改用户密码
 
+    /**
+     *
+     * @param req 密码更新请求 DTO(包含旧密码和新密码)
+     * @param request HTTP 请求对象 （获取userId）
+     * @return ApiResult<String> 成功或失败信息
+     */
     @PutMapping("/password")
     public ApiResult<String> updatePassword(@RequestBody PasswordUpdateRequest req, HttpServletRequest request) {
+        //1. 获取当前登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        //调用服务层修改密码
         boolean result = userService.updatePassword(userId, req.getOldPassword(), req.getNewPassword());
         if (result) {
             return ApiResult.success("密码修改成功", null);
@@ -74,41 +118,67 @@ public class UserController {
             return ApiResult.error("原密码错误");
         }
     }
+    //接口4：获取用户评论列表
 
+    /**
+     *
+     * @param request HTTP请求对象（获取userId）
+     * @return ApiResult<List<Review>> 评论列表
+     */
     @GetMapping("/reviews")
     public ApiResult<List<Review>> getUserReviews(HttpServletRequest request) {
+        //1. 获取当前登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        //2.查询用户的所有评论
         List<Review> reviews = reviewService.getUserReviews(userId);
+        //3.返回评论列表
         return ApiResult.success(reviews);
     }
+    //接口5：上传头像
 
+    /**
+     *
+     * @param file 上传的图片文件
+     * @param request HTTP请求对象（获取userId）
+     * @return ApiResult<String> 头像访问URL
+     */
     @PostMapping("/avatar")
     public ApiResult<String> uploadAvatar(
             @Parameter(description = "头像文件", required = true) @RequestParam("file") MultipartFile file,
             HttpServletRequest request) {
+        //1.获取登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
         try {
+            //2.获取原始文件名和扩展名
             String originalName = file.getOriginalFilename();
             String ext = originalName.substring(originalName.lastIndexOf("."));
+            //3.生成唯一文件名：userId + 时间戳 + 扩展名
             String fileName = userId + "_" + System.currentTimeMillis() + ext;
+            //4.构建上传目录路径
             String uploadPath = System.getProperty("user.dir") + "/uploads/avatars/";
+            //5.确保目录存在（不存在则递归创建）
             File dir = new File(uploadPath);
             if (!dir.exists()) {
                 dir.mkdirs();
             }
+            //6.创建目标文件对象
             File destFile = new File(uploadPath + fileName);
+            //7。将上传的文件保存到目标位置
             file.transferTo(destFile);
+            //8.构建访问URL（相对路径）
             String avatarUrl = "/uploads/avatars/" + fileName;
-
+            //9.更新数据库中的头像URL
             userService.updateAvatar(userId, avatarUrl);
+            //10.返回头像URL
             return ApiResult.success("上传成功", avatarUrl);
         } catch (Exception e) {
+            //捕获异常
             return ApiResult.error("上传失败: " + e.getMessage());
         }
     }

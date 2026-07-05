@@ -12,38 +12,65 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 评论控制器
+ * 提供餐厅评论的增、删、查及平均评分统计等 RESTful API。
+ * 添加和删除评论需要用户登录，查询评论和平均分可匿名访问。
+ */
 @RestController
 @RequestMapping("/api/reviews")
 public class ReviewController {
-
+    /**
+     * 评论业务服务层
+     */
     @Autowired
     private ReviewService reviewService;
-
+    //提取用户ID
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
     }
+    //接口1；添加评论
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @param rating 评分
+     * @param comment 评论内容
+     * @param request HTTP请求
+     * @return ApiResult<String> 操作结果消息
+     */
     @PostMapping
     public ApiResult<String> addReview(
             @Parameter(description = "餐厅ID", example = "1") @RequestParam Long restaurantId,
             @Parameter(description = "评分（1-5）", example = "4") @RequestParam Integer rating,
             @Parameter(description = "评论内容", example = "味道很好") @RequestParam(required = false) String comment,
             HttpServletRequest request) {
+        //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        //2.校验评分范围
         if (rating < 1 || rating > 5) {
             return ApiResult.error("评分必须在1-5之间");
         }
+        //3.执行业务
         boolean result = reviewService.addReview(userId, restaurantId, rating, comment);
+        //4.返回结果
         if (result) {
             return ApiResult.success("评论成功", null);
         } else {
             return ApiResult.error("评论失败");
         }
     }
+    //接口2：删除评论
 
+    /**
+     *
+     * @param reviewId 评论ID
+     * @param request HTTP请求
+     * @return ApiResult<String> 操作结果消息
+     */
     @DeleteMapping("/{reviewId}")
     public ApiResult<String> deleteReview(
             @Parameter(description = "评论ID", example = "1") @PathVariable Long reviewId,
@@ -59,13 +86,25 @@ public class ReviewController {
             return ApiResult.error("删除失败或无权删除");
         }
     }
+    //接口3：获取指定餐厅的所有评论列表
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @return ApiResult<List<Review>> 评论列表
+     */
     @GetMapping("/restaurant/{restaurantId}")
     public ApiResult<List<Review>> getReviews(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
         return ApiResult.success(reviewService.getReviewsByRestaurant(restaurantId));
     }
+    //接口4：获取指定餐厅的平均评分及评论总数
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @return ApiResult<Map<String,Object>> 包含平均分和评论数的 Map
+     */
     @GetMapping("/restaurant/{restaurantId}/avg")
     public ApiResult<Map<String,Object>> getAvgRating(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {

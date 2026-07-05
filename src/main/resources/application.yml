@@ -1,15 +1,18 @@
+# Spring框架全局配置
 spring:
+  # 数据库源配置
   datasource:
+    # JDBC连接url
     url: jdbc:mysql://localhost:3306/food_db?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&useUnicode=true
     username: root
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
-
+  # 文件上传配置
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
-
+  # JSON序列化配置
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
@@ -25,18 +28,21 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 server:
-  port: 8081
+  port: 8081  # 应用启动端口
 
 coze:
   api:
-    base-url: https://api.coze.cn
-    pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}
+    base-url: https://api.coze.cn   # Coze API的基础地址
+    pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}  # 用于身份验证
     bot:
+      # 不同功能的bot ID
       recommend: 7654845267112116251
       route: 7654873882366181410
       budget: 7654906720103481353
       avoid-pit: 7654914624433094719
-
+#JWT认证配置
 jwt:
-  secret: mySecretKeyForJwt2026FoodRecommendSystem32Bytes!
-  expiration: 86400000
+  # 签名密钥
+  secret: ${JWT_SECRET:mySecretKeyForJwt2026FoodRecommendSystem32Bytes!}
+  # 令牌过期时间
+  expiration: ${JWT_EXPIRATION:86400000}

@@ -10,33 +10,55 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * 收藏控制器
+ */
 @RestController
 @RequestMapping("/api/favorites")
 public class FavoriteController {
-
+    /**
+     * 收藏业务服务层
+     */
     @Autowired
     private FavoriteService favoriteService;
-
+    //私有辅助方法，获取当前登录的用户ID
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
     }
+    //接口1：添加收藏
 
+    /**
+     *
+     * @param restaurantId 餐厅 ID（路径变量）
+     * @param request HTTP 请求，用于获取当前用户 ID
+     * @return ApiResult<Void> 操作结果（成功或失败消息）
+     */
     @PostMapping("/{restaurantId}")
     public ApiResult<Void> addFavorite(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             HttpServletRequest request) {
+        //1.获取用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        //2.执行收藏操作
         boolean result = favoriteService.addFavorite(userId, restaurantId);
+        //3.根据结果返回响应
         if (result) {
             return ApiResult.success("收藏成功", null);
         } else {
             return ApiResult.error("已收藏或收藏失败");
         }
     }
+    //接口2：取消收藏
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @param request HTTP请求
+     * @return ApiResult<Void> 操作结果
+     */
     @DeleteMapping("/{restaurantId}")
     public ApiResult<Void> removeFavorite(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
@@ -52,7 +74,14 @@ public class FavoriteController {
             return ApiResult.error("取消收藏失败");
         }
     }
+    //接口3：检查当前用户是否已收藏指定餐厅
 
+    /**
+     *
+     * @param restaurantId 餐厅ID
+     * @param request HTTP请求
+     * @return ApiResult<Boolean> 收藏状态
+     */
     @GetMapping("/check/{restaurantId}")
     public ApiResult<Boolean> checkFavorite(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
@@ -64,7 +93,15 @@ public class FavoriteController {
         boolean favorited = favoriteService.isFavorited(userId, restaurantId);
         return ApiResult.success(favorited);
     }
+    //接口4：分页获取当前用户收藏的餐厅列表
 
+    /**
+     *
+     * @param pageNum 当前页面
+     * @param pageSize 每页记录数
+     * @param request HTTP请求
+     * @return ApiResult<Page<Restaurant>> 分页数据
+     */
     @GetMapping("/list")
     public ApiResult<Page<Restaurant>> getFavorites(
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
