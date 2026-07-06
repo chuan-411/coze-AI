@@ -5,11 +5,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.service.RecommendService;
 import com.example.foodrecommend.service.RestaurantService;
+import com.example.foodrecommend.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Parameter;   // ← 新增 import
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
@@ -35,6 +39,12 @@ public class RestaurantController {
      */
     @Autowired
     private RestaurantMapper restaurantMapper;
+
+    @Autowired
+    private RecommendService recommendService;
+
+    @Autowired
+    private JwtUtils jwtUtils;
 
     // 接口1：获取所有餐厅列表
 
@@ -468,5 +478,57 @@ public class RestaurantController {
         }).limit(10).collect(Collectors.toList());
 
         return ApiResult.success(result);
+    }
+
+    // 接口14：首页个性化推荐（使用新算法）
+    /**
+     * 获取首页个性化推荐
+     * 
+     * 根据用户登录状态返回不同的推荐结果：
+     * - 已登录：返回混合推荐结果（UserCF + ItemCF + 用户画像）
+     * - 未登录：返回热门推荐结果
+     * 
+     * @param request HTTP请求对象
+     * @param limit 推荐数量（默认10）
+     * @return ApiResult<List<Restaurant>> 推荐餐厅列表
+     */
+    @GetMapping("/recommend")
+    public ApiResult<List<Restaurant>> getRecommendations(
+            HttpServletRequest request,
+            @RequestParam(defaultValue = "10") int limit) {
+        Long userId = getUserIdFromRequest(request);
+        
+        try {
+            List<Restaurant> recommendations;
+            if (userId != null) {
+                recommendations = recommendService.hybridRecommend(userId, limit);
+            } else {
+                recommendations = recommendService.getHotRecommendations(limit);
+            }
+            return ApiResult.success(recommendations);
+        } catch (Exception e) {
+            return ApiResult.success(recommendService.getHotRecommendations(limit));
+        }
+    }
+
+    /**
+     * 从请求中获取用户ID
+     * 
+     * 通过解析JWT Token获取用户ID，如果Token无效或不存在则返回null
+     * 
+     * @param request HTTP请求对象
+     * @return 用户ID，如果未登录则返回null
+     */
+    private Long getUserIdFromRequest(HttpServletRequest request) {
+        String token = request.getHeader("Authorization");
+        if (token != null && token.startsWith("Bearer ")) {
+            token = token.substring(7);
+            try {
+                return jwtUtils.getUserIdFromToken(token);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return null;
     }
 }

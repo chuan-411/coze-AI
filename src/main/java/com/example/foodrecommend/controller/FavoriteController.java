@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.FavoriteService;
+import java.util.List;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -113,5 +114,40 @@ public class FavoriteController {
         }
         Page<Restaurant> data = favoriteService.getUserFavorites(userId, pageNum, pageSize);
         return ApiResult.success(data);
+    }
+
+    //接口5：获取当前用户收藏数量
+
+    /**
+     *
+     * @param request HTTP请求
+     * @return ApiResult<Integer> 收藏数量
+     */
+    @GetMapping("/count")
+    public ApiResult<Integer> getFavoriteCount(HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        int count = favoriteService.getUserFavoriteCount(userId);
+        return ApiResult.success(count);
+    }
+
+    @GetMapping("/batch-check")
+    public ApiResult<List<Long>> batchCheckFavorites(
+            @Parameter(description = "餐厅ID列表", example = "[1,2,3]") @RequestParam List<Long> restaurantIds,
+            HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        List<Long> favoritedIds = favoriteService.getUserFavoriteRestaurantIds(userId);
+        if (restaurantIds == null || restaurantIds.isEmpty()) {
+            return ApiResult.success(favoritedIds);
+        }
+        List<Long> result = restaurantIds.stream()
+                .filter(favoritedIds::contains)
+                .collect(java.util.stream.Collectors.toList());
+        return ApiResult.success(result);
     }
 }

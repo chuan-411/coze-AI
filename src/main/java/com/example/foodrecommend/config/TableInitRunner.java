@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-// 初始化建议表和反馈表
+
 @Component
 public class TableInitRunner implements CommandLineRunner {
 
@@ -13,10 +13,14 @@ public class TableInitRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        createSuggestionTable();   // 建议表
-        createFeedbackTable();   //反馈表
-        addRestaurantBusinessStatusColumns();   //向餐厅表添加营业状态相关的新字段
-        System.out.println("===== 建议表和反馈表初始化完成 =====");
+        createSuggestionTable();
+        createFeedbackTable();
+        addRestaurantBusinessStatusColumns();
+        addIsDeletedColumnToFavorite();
+        addAuditStatusColumnToUser();
+        fixAdminAndBossAuditStatus();
+        addIsDeletedColumnToAllTables();
+        System.out.println("===== 数据库初始化完成 =====");
     }
 
     private void createSuggestionTable() {
@@ -67,7 +71,7 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("索引 " + indexName + " 已存在或创建失败: " + e.getMessage());
         }
     }
-// 向餐厅表添加三个新字段（营业状态、开门时间、关门时间）
+
     private void addRestaurantBusinessStatusColumns() {
         try {
             addColumnIfNotExists("restaurant", "business_status", "INT DEFAULT 1 COMMENT '营业状态：0-休息中，1-营业中'");
@@ -78,7 +82,7 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("restaurant表字段添加失败或已存在: " + e.getMessage());
         }
     }
-// 安全的添加字段（如果字段不存在则添加，防止重复）
+
     private void addColumnIfNotExists(String tableName, String columnName, String columnDefinition) {
         try {
             String checkSql = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
@@ -92,6 +96,63 @@ public class TableInitRunner implements CommandLineRunner {
             }
         } catch (Exception e) {
             System.out.println("添加字段 " + columnName + " 失败: " + e.getMessage());
+        }
+    }
+
+    private void addIsDeletedColumnToFavorite() {
+        try {
+            addColumnIfNotExists("favorite", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            createIndexIfNotExists("favorite", "idx_favorite_user_id", "user_id");
+            createUniqueIndexIfNotExists("favorite", "uk_favorite_user_restaurant", "user_id, restaurant_id, is_deleted");
+            System.out.println("===== favorite表逻辑删除字段和索引添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("favorite表逻辑删除字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void createUniqueIndexIfNotExists(String tableName, String indexName, String columnName) {
+        try {
+            String sql = "CREATE UNIQUE INDEX IF NOT EXISTS `" + indexName + "` ON `" + tableName + "`(`" + columnName + "`)";
+            jdbcTemplate.execute(sql);
+            System.out.println("唯一索引 " + indexName + " 创建成功");
+        } catch (Exception e) {
+            System.out.println("唯一索引 " + indexName + " 已存在或创建失败: " + e.getMessage());
+        }
+    }
+
+    private void addAuditStatusColumnToUser() {
+        try {
+            addColumnIfNotExists("user", "audit_status", "VARCHAR(20) DEFAULT 'pending' COMMENT '审核状态: pending-待审核, approved-已通过, rejected-已拒绝'");
+            addColumnIfNotExists("user", "role", "VARCHAR(20) DEFAULT 'user' COMMENT '角色: user/boss/manager'");
+            addColumnIfNotExists("user", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            System.out.println("===== user表字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("user表字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void fixAdminAndBossAuditStatus() {
+        try {
+            String sql = "UPDATE user SET audit_status = 'approved' WHERE role IN ('manager', 'boss') AND audit_status = 'pending'";
+            int updated = jdbcTemplate.update(sql);
+            System.out.println("===== 修复了 " + updated + " 个管理员/商家账号的审核状态 =====");
+        } catch (Exception e) {
+            System.out.println("修复管理员/商家审核状态失败: " + e.getMessage());
+        }
+    }
+
+    private void addIsDeletedColumnToAllTables() {
+        try {
+            addColumnIfNotExists("notice", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("suggestion", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("feedback", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("reservation", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("orders", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("review", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("restaurant", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            System.out.println("===== 所有表逻辑删除字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("逻辑删除字段添加失败或已存在: " + e.getMessage());
         }
     }
 }

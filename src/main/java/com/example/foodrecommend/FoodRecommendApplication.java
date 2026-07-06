@@ -10,4 +10,4 @@ public class FoodRecommendApplication {
     public static void main(String[] args) {
         SpringApplication.run(FoodRecommendApplication.class, args);
     }
-}
+} 

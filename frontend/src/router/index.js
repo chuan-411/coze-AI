@@ -15,19 +15,19 @@
  * 4. 若路由明确要求特定角色（meta.roles），则校验当前用户角色是否匹配，
  *    不匹配则重定向至对应角色的首页。
  */
-import { createRouter, createWebHistory } from 'vue-router'
-import Home from '../views/Home.vue'
-import Login from '../views/Login.vue'
-import ChatView from '../views/ChatView.vue'
-import Profile from '../views/Profile.vue'
-import Search from '../views/Search.vue'
-import Detail from '../views/Detail.vue'
-import AdminDashboard from '../views/AdminDashboard.vue'
-import OwnerDashboard from '../views/OwnerDashboard.vue'
-import NoticeDetail from '../views/NoticeDetail.vue'
-import NoticeList from '../views/NoticeList.vue'
-import Favorites from '../views/Favorites.vue'
-import Reviews from '../views/Reviews.vue'
+import { createRouter, createWebHistory } from "vue-router";
+import Home from "../views/Home.vue";
+import Login from "../views/Login.vue";
+import ChatView from "../views/ChatView.vue";
+import Profile from "../views/Profile.vue";
+import Search from "../views/Search.vue";
+import Detail from "../views/Detail.vue";
+import AdminDashboard from "../views/AdminDashboard.vue";
+import OwnerDashboard from "../views/OwnerDashboard.vue";
+import NoticeDetail from "../views/NoticeDetail.vue";
+import NoticeList from "../views/NoticeList.vue";
+import Favorites from "../views/Favorites.vue";
+import Reviews from "../views/Reviews.vue";
 
 // ======================== 路由定义 ========================
 /**
@@ -39,34 +39,46 @@ import Reviews from '../views/Reviews.vue'
  * - meta: 元信息，用于权限控制
  */
 const routes = [
-  { path: '/', component: Home, meta: { requiresAuth: true } },
-  { path: '/search', component: Search, meta: { requiresAuth: true } },
-  { path: '/login', component: Login, meta: { requiresAuth: false } },
-  { path: '/chat', component: ChatView, meta: { requiresAuth: true } },
-  { path: '/profile', component: Profile, meta: { requiresAuth: true } },
-  { path: '/restaurant/:id', component: Detail, meta: { requiresAuth: true } },
-  { path: '/admin', component: AdminDashboard, meta: { requiresAuth: true, roles: ['manager'] } },
-  { path: '/owner', component: OwnerDashboard, meta: { requiresAuth: true, roles: ['boss'] } },
-  { path: '/notices', component: NoticeList, meta: { requiresAuth: true } },
-  { path: '/notice/:id', component: NoticeDetail, meta: { requiresAuth: true } },
+  { path: "/", component: Home, meta: { requiresAuth: false } },
+  { path: "/search", component: Search, meta: { requiresAuth: false } },
+  { path: "/login", component: Login, meta: { requiresAuth: false } },
+  { path: "/chat", component: ChatView, meta: { requiresAuth: false } },
+  { path: "/profile", component: Profile, meta: { requiresAuth: true } },
+  { path: "/restaurant/:id", component: Detail, meta: { requiresAuth: false } },
   {
-    path: '/favorites',
-    name: 'Favorites',
-    component: Favorites,
-    meta: { requiresAuth: true }
+    path: "/admin",
+    component: AdminDashboard,
+    meta: { requiresAuth: true, roles: ["manager"] },
   },
   {
-    path: '/reviews',
-    name: 'Reviews',
+    path: "/owner",
+    component: OwnerDashboard,
+    meta: { requiresAuth: true, roles: ["boss"] },
+  },
+  { path: "/notices", component: NoticeList, meta: { requiresAuth: false } },
+  {
+    path: "/notice/:id",
+    component: NoticeDetail,
+    meta: { requiresAuth: false },
+  },
+  {
+    path: "/favorites",
+    name: "Favorites",
+    component: Favorites,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/reviews",
+    name: "Reviews",
     component: Reviews,
-    meta: { requiresAuth: true }
-  }
-]
+    meta: { requiresAuth: true },
+  },
+];
 // ======================== 创建路由实例 ========================
 const router = createRouter({
   history: createWebHistory(),
-  routes
-})
+  routes,
+});
 // ======================== 全局前置守卫 ========================
 /**
  * 在每次路由跳转前执行，用于：
@@ -78,6 +90,7 @@ const router = createRouter({
  * @param {RouteLocationNormalized} from 当前正要离开的路由
  * @param {Function} next               控制跳转的回调函数
  */
+
 router.beforeEach((to, from, next) => {
   // ----- 1. 获取用户凭证和用户信息 -----
   const token = localStorage.getItem('token')   // 从 localStorage 获取 JWT Token
@@ -120,7 +133,6 @@ router.beforeEach((to, from, next) => {
   // ----- 6. 检查路由元信息中是否指定了允许的角色（roles） -----
   // 例如 /admin 路由 meta.roles = ['manager']
   if (to.meta.roles) {
-    // 如果用户未登录或角色不在允许列表中，则无权访问
     if (!user || !to.meta.roles.includes(user.role)) {
       // 根据用户角色重定向到其默认首页
       if (user?.role === 'manager') {

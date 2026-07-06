@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.SuggestionMapper;
 import com.example.foodrecommend.entity.Suggestion;
 import com.example.foodrecommend.model.ApiResult;
@@ -70,32 +71,45 @@ public class SuggestionController {
         suggestionMapper.insert(suggestion);
         return ApiResult.success("建议提交成功，感谢您的反馈！");
     }
-    //接口2：获取所有建议列表
+    //接口2：获取所有建议列表（分页）
 
     /**
-     *
+     * 获取所有建议列表（支持分页）
+     * 
      * @param status 可选状态筛选
-     * @return ApiResult<List<Suggestion>> 建议列表
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Suggestion>> 分页建议列表
      */
     @GetMapping("/list")
-    public ApiResult<List<Suggestion>> getSuggestions(
-            @Parameter(description = "状态筛选：pending/processed/rejected", example = "pending") @RequestParam(required = false) String status) {
+    public ApiResult<Page<Suggestion>> getSuggestions(
+            @Parameter(description = "状态筛选：pending/processed/rejected", example = "pending") @RequestParam(required = false) String status,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
         if (status != null && !status.isEmpty()) {
             wrapper.eq("status", status);
         }
         wrapper.orderByDesc("create_time");
-        return ApiResult.success(suggestionMapper.selectList(wrapper));
+        Page<Suggestion> page = new Page<>(pageNum, pageSize);
+        suggestionMapper.selectPage(page, wrapper);
+        return ApiResult.success(page);
     }
-    //接口3：获取当前登录用户提交的所有建议
+    //接口3：获取当前登录用户提交的所有建议（分页）
 
     /**
-     *
+     * 获取当前登录用户提交的所有建议（支持分页）
+     * 
      * @param request HTTP请求
-     * @return ApiResult<List<Suggestion>> 用户个人建议列表
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Suggestion>> 用户个人分页建议列表
      */
     @GetMapping("/my")
-    public ApiResult<List<Suggestion>> getMySuggestions(HttpServletRequest request) {
+    public ApiResult<Page<Suggestion>> getMySuggestions(
+            HttpServletRequest request,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
@@ -103,7 +117,9 @@ public class SuggestionController {
         QueryWrapper<Suggestion> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
-        return ApiResult.success(suggestionMapper.selectList(wrapper));
+        Page<Suggestion> page = new Page<>(pageNum, pageSize);
+        suggestionMapper.selectPage(page, wrapper);
+        return ApiResult.success(page);
     }
     //接口4：回复建议并可选更新状态
 

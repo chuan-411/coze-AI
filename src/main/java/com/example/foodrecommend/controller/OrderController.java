@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -8,6 +9,7 @@ import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -85,24 +87,33 @@ public class OrderController {
         //6.返回成功结果
         return ApiResult.success(order);
     }
-    //接口2：获取当前用户订单列表
+    //接口2：获取当前用户订单列表（分页）
     /**
-     *
+     * 获取当前用户订单列表（支持分页）
+     * 
      * @param request HTTP请求
-     * @return ApiResult 包含订单信息列表（每个订单附带餐厅名称）
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Map<String, Object>> 包含分页数据和餐厅名称的结果
      */
     @GetMapping("/my")
-    public ApiResult<List<Map<String, Object>>> getMyOrders(HttpServletRequest request) {
+    public ApiResult<Map<String, Object>> getMyOrders(
+            HttpServletRequest request,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        //2.查询当前用户的所有订单，按创建时间倒序
+        //2.分页查询当前用户的订单，按创建时间倒序
         QueryWrapper<Order> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
-        List<Order> orders = orderMapper.selectList(wrapper);
+        Page<Order> page = new Page<>(pageNum, pageSize);
+        orderMapper.selectPage(page, wrapper);
+        
+        List<Order> orders = page.getRecords();
         //3.提取所有不重复的餐厅ID
         List<Long> restaurantIds = orders.stream()
                 .map(Order::getRestaurantId)
@@ -116,7 +127,7 @@ public class OrderController {
             restaurants.forEach(r -> restaurantNameMap.put(r.getId(), r.getName()));
         }
         //5.将订单对象转换为前端需要的Map结构（增加餐厅名称和状态文本）
-        List<Map<String, Object>> result = orders.stream().map(order -> {
+        List<Map<String, Object>> resultList = orders.stream().map(order -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", order.getId());
             map.put("orderNo", order.getOrderNo());
@@ -129,6 +140,14 @@ public class OrderController {
             map.put("updateTime", order.getUpdateTime());
             return map;
         }).collect(Collectors.toList());
+
+        //6.组装分页结果
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", resultList);
+        result.put("total", page.getTotal());
+        result.put("current", page.getCurrent());
+        result.put("size", page.getSize());
+        result.put("pages", page.getPages());
 
         return ApiResult.success(result);
     }

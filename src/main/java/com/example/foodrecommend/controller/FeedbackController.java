@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
@@ -76,20 +77,27 @@ public class FeedbackController {
         feedbackMapper.insert(feedback);
         return ApiResult.success("反馈提交成功，商家会尽快回复您");
     }
-    //接口2：获取指定餐厅的所有反馈列表
+    //接口2：获取指定餐厅的所有反馈列表（分页）
 
     /**
-     *
+     * 获取指定餐厅的所有反馈列表（支持分页）
+     * 
      * @param restaurantId 餐厅ID
-     * @return ApiResult<List<Feedback>> 反馈列表（包含所有字段）
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Feedback>> 分页反馈列表
      */
     @GetMapping("/restaurant/{restaurantId}")
-    public ApiResult<List<Feedback>> getFeedbackByRestaurant(
-            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
+    public ApiResult<Page<Feedback>> getFeedbackByRestaurant(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("restaurant_id", restaurantId);
         wrapper.orderByDesc("create_time");
-        return ApiResult.success(feedbackMapper.selectList(wrapper));
+        Page<Feedback> page = new Page<>(pageNum, pageSize);
+        feedbackMapper.selectPage(page, wrapper);
+        return ApiResult.success(page);
     }
     //接口3：商家回复反馈
 
@@ -115,28 +123,39 @@ public class FeedbackController {
         feedbackMapper.updateById(feedback);
         return ApiResult.success("回复成功");
     }
-    //接口4：获取当前登录用户的所有历史反馈
+    //接口4：获取当前登录用户的所有历史反馈（分页）
 
     /**
-     *
+     * 获取当前登录用户的所有历史反馈（支持分页）
+     * 
      * @param request HTTP请求
-     * @return ApiResult<List<Map<String, Object>>> 反馈列表，包含餐厅名称
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Map<String, Object>> 包含分页数据和餐厅名称的结果
      */
     @GetMapping("/user")
-    public ApiResult<List<Map<String, Object>>> getUserFeedbacks(HttpServletRequest request) {
+    public ApiResult<Map<String, Object>> getUserFeedbacks(
+            HttpServletRequest request,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         //1.验证登录
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        //2.查询用户所有反馈
+        //2.分页查询用户反馈
         QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
-        List<Feedback> feedbacks = feedbackMapper.selectList(wrapper);
+        Page<Feedback> page = new Page<>(pageNum, pageSize);
+        feedbackMapper.selectPage(page, wrapper);
+        
+        List<Feedback> feedbacks = page.getRecords();
+        
         //3.提取所有餐厅ID，批量查询餐厅
         List<Long> restaurantIds = feedbacks.stream()
                 .map(Feedback::getRestaurantId)
+                .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
 
@@ -147,7 +166,7 @@ public class FeedbackController {
                     .collect(Collectors.toMap(Restaurant::getId, r -> r));
         }
         //4.组装结果
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<Map<String, Object>> resultList = new ArrayList<>();
         for (Feedback feedback : feedbacks) {
             Map<String, Object> map = new HashMap<>();
             map.put("id", feedback.getId());
@@ -161,8 +180,16 @@ public class FeedbackController {
             map.put("reply", feedback.getReply());
             map.put("createTime", feedback.getCreateTime());
             map.put("replyTime", feedback.getReplyTime());
-            result.add(map);
+            resultList.add(map);
         }
+
+        //5.组装分页结果
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", resultList);
+        result.put("total", page.getTotal());
+        result.put("current", page.getCurrent());
+        result.put("size", page.getSize());
+        result.put("pages", page.getPages());
 
         return ApiResult.success(result);
     }
