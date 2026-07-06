@@ -19,6 +19,7 @@ public class TableInitRunner implements CommandLineRunner {
         addIsDeletedColumnToFavorite();
         addAuditStatusColumnToUser();
         fixAdminAndBossAuditStatus();
+        addIsDeletedColumnToAllTables();
         System.out.println("===== 数据库初始化完成 =====");
     }
 
@@ -125,6 +126,21 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("===== 修复了 " + updated + " 个管理员/商家账号的审核状态 =====");
         } catch (Exception e) {
             System.out.println("修复管理员/商家审核状态失败: " + e.getMessage());
+        }
+    }
+
+    private void addIsDeletedColumnToAllTables() {
+        try {
+            addColumnIfNotExists("notice", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("suggestion", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("feedback", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("reservation", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("orders", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("review", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addColumnIfNotExists("restaurant", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            System.out.println("===== 所有表逻辑删除字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("逻辑删除字段添加失败或已存在: " + e.getMessage());
         }
     }
 }
