@@ -44,4 +44,8 @@ public class Suggestion {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     @Schema(description = "更新时间", example = "2026-07-01T12:00:00")
     private LocalDateTime updateTime;
+
+    @TableLogic
+    @Schema(description = "是否删除（0-正常，1-删除）", example = "0")
+    private Integer isDeleted;
 }

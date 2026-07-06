@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.ReservationMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -8,6 +9,7 @@ import com.example.foodrecommend.entity.Reservation;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -156,24 +158,33 @@ public class ReservationController {
             return ApiResult.error("预约失败：" + e.getMessage());
         }
     }
-    //接口2:获取当前用户的所有预约列表
+    //接口2:获取当前用户的所有预约列表（分页）
 
     /**
-     *
+     * 获取当前用户的所有预约列表（支持分页）
+     * 
      * @param request HTTP请求
-     * @return ApiResult<List<Map<String, Object>>> 包含预约信息及餐厅名称的列表
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Map<String, Object>> 包含分页数据和餐厅名称的结果
      */
     @GetMapping("/my")
-    public ApiResult<List<Map<String, Object>>> getMyReservations(HttpServletRequest request) {
+    public ApiResult<Map<String, Object>> getMyReservations(
+            HttpServletRequest request,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        //2.查询当前用户预约，按创建时间倒序
+        //2.分页查询当前用户预约，按创建时间倒序
         QueryWrapper<Reservation> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("create_time");
-        List<Reservation> reservations = reservationMapper.selectList(wrapper);
+        Page<Reservation> page = new Page<>(pageNum, pageSize);
+        reservationMapper.selectPage(page, wrapper);
+        
+        List<Reservation> reservations = page.getRecords();
         //3：提取所有餐厅ID，批量查询名称
         List<Long> restaurantIds = reservations.stream()
                 .map(Reservation::getRestaurantId)
@@ -187,7 +198,7 @@ public class ReservationController {
             restaurants.forEach(r -> restaurantNameMap.put(r.getId(), r.getName()));
         }
         // 4：转换为前端需要的 Map 结构，增加餐厅名称和状态文本
-        List<Map<String, Object>> result = reservations.stream().map(reservation -> {
+        List<Map<String, Object>> resultList = reservations.stream().map(reservation -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", reservation.getId());
             map.put("reserveNo", reservation.getReserveNo());
@@ -204,6 +215,14 @@ public class ReservationController {
             map.put("createTime", reservation.getCreateTime());
             return map;
         }).collect(Collectors.toList());
+
+        //5.组装分页结果
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", resultList);
+        result.put("total", page.getTotal());
+        result.put("current", page.getCurrent());
+        result.put("size", page.getSize());
+        result.put("pages", page.getPages());
 
         return ApiResult.success(result);
     }

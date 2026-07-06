@@ -1,5 +1,8 @@
 package com.example.foodrecommend.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.ReviewService;
@@ -25,6 +28,9 @@ public class ReviewController {
      */
     @Autowired
     private ReviewService reviewService;
+
+    @Autowired
+    private ReviewMapper reviewMapper;
     //提取用户ID
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
@@ -86,17 +92,27 @@ public class ReviewController {
             return ApiResult.error("删除失败或无权删除");
         }
     }
-    //接口3：获取指定餐厅的所有评论列表
+    //接口3：获取指定餐厅的所有评论列表（分页）
 
     /**
-     *
+     * 获取指定餐厅的所有评论列表（支持分页）
+     * 
      * @param restaurantId 餐厅ID
-     * @return ApiResult<List<Review>> 评论列表
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Review>> 分页评论列表
      */
     @GetMapping("/restaurant/{restaurantId}")
-    public ApiResult<List<Review>> getReviews(
-            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
-        return ApiResult.success(reviewService.getReviewsByRestaurant(restaurantId));
+    public ApiResult<Page<Review>> getReviews(
+            @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        QueryWrapper<Review> wrapper = new QueryWrapper<>();
+        wrapper.eq("restaurant_id", restaurantId);
+        wrapper.orderByDesc("create_time");
+        Page<Review> page = new Page<>(pageNum, pageSize);
+        reviewMapper.selectPage(page, wrapper);
+        return ApiResult.success(page);
     }
     //接口4：获取指定餐厅的平均评分及评论总数
 

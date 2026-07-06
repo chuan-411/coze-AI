@@ -1,8 +1,6 @@
 package com.example.foodrecommend.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import java.time.LocalDateTime;
 
@@ -23,4 +21,7 @@ public class Reservation {
     private Integer status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+
+    @TableLogic
+    private Integer isDeleted;
 }
