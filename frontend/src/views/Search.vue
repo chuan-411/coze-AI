@@ -90,7 +90,9 @@
             class="filter-chip"
             :class="{ active: priceRange && priceRange.label === range.label }"
             @click="selectPrice(range)"
-          >{{ range.label }}</button>
+          >
+            {{ range.label }}
+          </button>
         </div>
       </div>
 
@@ -123,6 +125,13 @@
           <img :src="getImage(r)" :alt="r.name" class="card-image" />
           <span class="card-price-tag">¥{{ r.avgPrice }}/人</span>
           <span class="card-rating-tag">★ {{ r.rating }}</span>
+          <button
+            class="favorite-btn"
+            :class="{ favorited: isFavorited(r.id) }"
+            @click.stop="toggleFavorite(r.id)"
+          >
+            {{ isFavorited(r.id) ? "❤️" : "🤍" }}
+          </button>
         </div>
         <div class="card-content">
           <div class="card-title-row">
@@ -166,7 +175,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import axios from "../utils/request";
+import axios, { checkBatchFavorites } from "../utils/request";
 import { ElMessage } from "element-plus";
 
 const router = useRouter();
@@ -204,6 +213,51 @@ const sortOptions = [
 
 // ===== 口味-菜系映射 =====
 const flavorCuisineMap = ref({});
+
+// ===== 收藏状态 =====
+const favoriteIds = ref(new Set());
+const favoriteLoading = ref({});
+
+const isLoggedIn = () => !!localStorage.getItem("token");
+
+const isFavorited = (restaurantId) => {
+  return favoriteIds.value.has(restaurantId);
+};
+
+const toggleFavorite = async (restaurantId) => {
+  if (!isLoggedIn()) {
+    ElMessage.warning("请先登录后再收藏");
+    router.push("/login");
+    return;
+  }
+  if (favoriteLoading.value[restaurantId]) return;
+  favoriteLoading.value[restaurantId] = true;
+  try {
+    if (isFavorited(restaurantId)) {
+      await axios.delete(`/favorites/${restaurantId}`);
+      favoriteIds.value.delete(restaurantId);
+      ElMessage.success("已取消收藏");
+    } else {
+      await axios.post(`/favorites/${restaurantId}`);
+      favoriteIds.value.add(restaurantId);
+      ElMessage.success("收藏成功");
+    }
+  } catch (error) {
+    ElMessage.error("操作失败，请重试");
+  } finally {
+    favoriteLoading.value[restaurantId] = false;
+  }
+};
+
+const loadFavoriteStatus = async (restaurantIds) => {
+  if (!isLoggedIn() || !restaurantIds || restaurantIds.length === 0) return;
+  try {
+    const favorited = await checkBatchFavorites(restaurantIds);
+    favoriteIds.value = new Set(favorited);
+  } catch (error) {
+    console.error("加载收藏状态失败", error);
+  }
+};
 
 // ===== 图片渲染 =====
 const getImage = (item) => {
@@ -382,6 +436,9 @@ const loadRestaurants = async () => {
       total.value = list.length;
       const start = (pageNum.value - 1) * pageSize.value;
       restaurants.value = list.slice(start, start + pageSize.value);
+
+      const restaurantIds = restaurants.value.map((r) => r.id);
+      await loadFavoriteStatus(restaurantIds);
 
       console.log(
         `✅ 找到 ${total.value} 家餐厅，当前显示 ${restaurants.value.length} 家`,
@@ -712,6 +769,31 @@ onMounted(async () => {
   border-radius: 12px;
   font-size: 12px;
   font-weight: 700;
+}
+.favorite-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: 0.25s;
+  z-index: 10;
+}
+.favorite-btn:hover {
+  transform: scale(1.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.favorite-btn.favorited {
+  background: rgba(231, 76, 60, 0.9);
 }
 .card-content {
   padding: 14px 16px 16px;

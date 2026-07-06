@@ -101,9 +101,21 @@ public class TableInitRunner implements CommandLineRunner {
     private void addIsDeletedColumnToFavorite() {
         try {
             addColumnIfNotExists("favorite", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
-            System.out.println("===== favorite表逻辑删除字段添加完成 =====");
+            createIndexIfNotExists("favorite", "idx_favorite_user_id", "user_id");
+            createUniqueIndexIfNotExists("favorite", "uk_favorite_user_restaurant", "user_id, restaurant_id, is_deleted");
+            System.out.println("===== favorite表逻辑删除字段和索引添加完成 =====");
         } catch (Exception e) {
             System.out.println("favorite表逻辑删除字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void createUniqueIndexIfNotExists(String tableName, String indexName, String columnName) {
+        try {
+            String sql = "CREATE UNIQUE INDEX IF NOT EXISTS `" + indexName + "` ON `" + tableName + "`(`" + columnName + "`)";
+            jdbcTemplate.execute(sql);
+            System.out.println("唯一索引 " + indexName + " 创建成功");
+        } catch (Exception e) {
+            System.out.println("唯一索引 " + indexName + " 已存在或创建失败: " + e.getMessage());
         }
     }
 

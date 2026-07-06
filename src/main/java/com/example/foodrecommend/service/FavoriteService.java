@@ -51,4 +51,20 @@ public interface FavoriteService {
      * @return Page<Restaurant> 分页对象，包含餐厅列表和分页信息
      */
     Page<Restaurant> getUserFavorites(Long userId, int pageNum, int pageSize);
+
+    /**
+     * 获取用户收藏数量
+     *
+     * @param userId 用户ID
+     * @return 收藏数量
+     */
+    int getUserFavoriteCount(Long userId);
+
+    /**
+     * 获取用户收藏的餐厅ID列表
+     *
+     * @param userId 用户ID
+     * @return 已收藏的餐厅ID列表
+     */
+    java.util.List<Long> getUserFavoriteRestaurantIds(Long userId);
 }
