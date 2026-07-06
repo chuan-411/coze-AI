@@ -1,8 +1,25 @@
+<!--
+  ================================================================
+  管理员后台组件（AdminDashboard.vue）
+  功能：
+    1. 顶部展示全平台统计概览（用户、餐厅、订单、评论总数）
+    2. 使用 Element Plus Tabs 切换管理模块：
+       - 用户管理：展示用户列表，支持审核（通过/拒绝）、角色变更、删除用户（自我保护）
+       - 餐厅管理：展示餐厅列表，支持添加、编辑、删除餐厅，提取并显示关键词标签
+       - 订单管理：以卡片形式展示订单详情，支持状态修改和删除
+       - 评论管理：展示评论列表，支持删除评论
+       - 公告管理：展示公告列表，支持发布、编辑、删除公告
+       - 反馈管理：展示用户建议/反馈，支持状态变更和回复
+    3. 通用弹窗用于添加/编辑各类资源，及回复反馈
+  权限：仅管理员角色（manager）可访问
+  数据来源：后端 /api/admin/* 接口，配合前端 Axios 请求
+  ================================================================
+-->
 <template>
   <div class="admin-dashboard">
     <h2>🔐 管理员后台</h2>
 
-    <!-- 统计概览 -->
+    <!-- ===== 统计概览卡片 ===== -->
     <el-row :gutter="16" class="stats-row">
       <el-col :span="6">
         <el-card shadow="hover">
@@ -37,9 +54,9 @@
         </el-card>
       </el-col>
     </el-row>
-
+    <!-- ===== 主标签页区域 ===== -->
     <el-tabs v-model="activeTab">
-      <!-- 用户管理 -->
+      <!-- ===== 用户管理标签页 ===== -->
       <el-tab-pane label="用户管理" name="users">
         <div class="tab-header">
           <el-button type="primary" size="small" @click="openAddUser"
@@ -52,6 +69,7 @@
           <el-table-column prop="email" label="邮箱" />
           <el-table-column prop="role" label="角色" width="120">
             <template #default="{ row }">
+              <!-- 角色标签：管理员红色，企业用户橙色，普通用户灰色 -->
               <el-tag
                 :type="
                   row.role === 'manager'
@@ -71,7 +89,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <!-- 新增审核状态列 -->
+          <!-- 审核状态列 -->
           <el-table-column label="审核状态" width="120">
             <template #default="{ row }">
               <el-tag
@@ -96,12 +114,12 @@
 
           <el-table-column label="操作" width="250">
             <template #default="{ row }">
-            <!-- 审核操作（仅当状态为 pending 时显示） -->
+            <!-- 审核操作：仅当状态为 pending 时显示通过/拒绝按钮 -->
               <template v-if="row.auditStatus === 'pending'">
                 <el-button type="success" size="small" @click="auditUser(row, 'approved')">通过</el-button>
                 <el-button type="danger" size="small" @click="auditUser(row, 'rejected')" >拒绝</el-button>
               </template>
-              <!-- 角色下拉：禁止当前用户操作自己 -->
+              <!-- 角色下拉框：禁用当前管理员修改自己的角色（自我降级保护） -->
               <el-select
                 v-model="row.role"
                 size="small"
@@ -125,7 +143,7 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- 餐厅管理 -->
+      <!-- ===== 餐厅管理标签页 ===== -->
       <el-tab-pane label="餐厅管理" name="restaurants">
         <div class="tab-header">
           <el-button type="primary" size="small" @click="openAddRestaurant"
@@ -137,6 +155,7 @@
           <el-table-column prop="name" label="餐厅名" />
           <el-table-column prop="city" label="城市" />
           <el-table-column prop="avgPrice" label="人均" width="100" />
+          <!-- 展示从 description 中提取的关键词标签 -->
           <el-table-column label="关键词">
             <template #default="{ row }">
               <div class="keywords-wrap">
@@ -168,9 +187,10 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- 订单管理 -->
+      <!-- ===== 订单管理标签页 ===== -->
       <el-tab-pane label="订单管理" name="orders">
         <div class="order-list">
+          <!-- 以卡片形式展示每个订单，信息更直观 -->
           <div class="order-card" v-for="row in orders" :key="row.id">
             <div class="order-info">
               <span class="order-id">ID: {{ row.id }}</span>
@@ -202,7 +222,7 @@
         </div>
       </el-tab-pane>
 
-      <!-- 评论管理（显示用户名和餐厅名） -->
+      <!-- ===== 评论管理标签页 ===== -->
       <el-tab-pane label="评论管理" name="reviews">
         <el-table :data="reviews" border style="width: 100%">
           <el-table-column prop="id" label="ID" width="80" />
@@ -221,7 +241,7 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- 公告管理 -->
+      <!-- ===== 公告管理标签页 ===== -->
       <el-tab-pane label="公告管理" name="notices">
         <div class="tab-header">
           <el-button type="primary" size="small" @click="openAddNotice"
@@ -250,7 +270,7 @@
         </el-table>
       </el-tab-pane>
 
-      <!-- 反馈管理 -->
+      <!-- ===== 反馈管理标签页 ===== -->
       <el-tab-pane label="反馈管理" name="suggestions">
         <div class="tab-header">
           <el-select
@@ -282,6 +302,7 @@
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-select
+                <!-- 状态可下拉修改 -->
                 v-model="row.status"
                 size="small"
                 @change="updateSuggestionStatus(row)"
@@ -312,22 +333,28 @@
       </el-tab-pane>
     </el-tabs>
 
-    <!-- 通用弹窗 -->
+    <!-- ==========================================================
+             通用对话框：用于添加/编辑用户、餐厅、公告、订单状态等
+             ========================================================== -->
     <el-dialog :title="dialogTitle" v-model="dialogVisible" width="600px">
       <el-form :model="dialogForm" label-width="100px" ref="dialogFormRef">
+        <!-- 动态渲染表单项，根据 dialogFields 配置 -->
         <el-form-item
           v-for="(field, key) in dialogFields"
           :key="key"
           :label="field.label"
           :prop="key"
         >
+          <!-- 文本输入 -->
           <el-input v-if="field.type === 'text'" v-model="dialogForm[key]" />
+          <!-- 文本域 -->
           <el-input
             v-else-if="field.type === 'textarea'"
             type="textarea"
             v-model="dialogForm[key]"
             :rows="4"
           />
+          <!-- 下拉选择 -->
           <el-select
             v-else-if="field.type === 'select'"
             v-model="dialogForm[key]"
@@ -340,6 +367,7 @@
               :value="opt.value"
             />
           </el-select>
+          <!-- 数字输入 -->
           <el-input-number
             v-else-if="field.type === 'number'"
             v-model="dialogForm[key]"
@@ -355,10 +383,13 @@
       </template>
     </el-dialog>
 
-    <!-- 回复反馈弹窗 -->
+    <!-- ==========================================================
+         回复反馈对话框
+         ========================================================== -->
     <el-dialog title="回复反馈" v-model="replyVisible" width="500px">
       <el-form :model="replyForm" label-width="80px">
         <el-form-item label="建议内容">
+          <!-- 只读显示当前反馈内容 -->
           <el-input
             type="textarea"
             :model-value="currentSuggestion?.content"
@@ -386,41 +417,58 @@
 </template>
 
 <script setup>
+/**
+ * AdminDashboard 脚本
+ * 使用 Vue 3 组合式 API，管理后台所有资源
+ * 主要功能：加载数据、CRUD 操作、审核、回复等
+ */
 import { ref, onMounted, reactive, computed } from "vue";
 import axios from "@/utils/request";
 import { ElMessage, ElMessageBox } from "element-plus";
+// ============================================================
+// 响应式状态
+// ============================================================
 
+// 当前激活的标签页名称
 const activeTab = ref("users");
-const users = ref([]);
-const restaurants = ref([]);
-const orders = ref([]);
-const reviews = ref([]);
-const notices = ref([]);
-const suggestions = ref([]);
-const suggestionStatusFilter = ref("");
-const userStatusFilter = ref(""); // 新增筛选
+// 各模块数据
+const users = ref([]);  // 用户列表
+const restaurants = ref([]);  //餐厅列表
+const orders = ref([]);  // 订单列表
+const reviews = ref([]);  // 评论列表
+const notices = ref([]);  // 公告列表
+const suggestions = ref([]);  // 反馈列表
+// 筛选条件
+const suggestionStatusFilter = ref("");  // 反馈状态筛选
+const userStatusFilter = ref(""); // 用户审核状态筛选（暂未使用，但预留）
+// 当前登录用户信息（从 localStorage 获取）
 const userInfo = JSON.parse(localStorage.getItem('user') || '{}')
-const currentUserId = computed(() => userInfo?.id)
-
+const currentUserId = computed(() => userInfo?.id)   // 当前用户 ID，用于自我保护
+// 统计概览
 const stats = reactive({ users: 0, restaurants: 0, orders: 0, reviews: 0 });
 
-// ===== 弹窗相关 =====
+// ===== 通用弹窗相关 =====
 const dialogVisible = ref(false);
 const dialogLoading = ref(false);
 const dialogTitle = ref("");
 const dialogForm = ref({});
 const dialogFields = ref({});
 const dialogFormRef = ref();
-const dialogMode = ref("create");
-const dialogApi = ref("");
+const dialogMode = ref("create");   // 'create' 或 'edit'
+const dialogApi = ref("");   // 提交的 API 路径
 
 // ===== 回复弹窗相关 =====
 const replyVisible = ref(false);
 const replyLoading = ref(false);
 const replyForm = ref({ reply: "" });
 const currentSuggestion = ref(null);
+// ============================================================
+// 数据加载函数
+// ============================================================
 
-// ===== 加载数据（修改 loadUsers 支持筛选） =====
+/**
+ * 加载用户列表（支持审核状态筛选，但当前未使用）
+ */
 const loadUsers = async () => {
   try {
     const params = userStatusFilter.value ? { status: userStatusFilter.value } : {};
@@ -436,6 +484,7 @@ const loadUsers = async () => {
     console.error("加载用户失败", e);
   }
 };
+
 const loadRestaurants = async () => {
   try {
     const res = await axios.get("admin/restaurants");
@@ -485,8 +534,13 @@ const loadStats = async () => {
   }
 };
 
-// ===== 用户操作 =====
-// 审核用户
+// ============================================================
+// 用户操作
+// ============================================================
+
+/**
+ * 审核用户（通过/拒绝），仅当状态为 pending 时可用
+ */
 const auditUser = async (row, status) => {
   try {
     await ElMessageBox.confirm(
@@ -506,7 +560,9 @@ const auditUser = async (row, status) => {
     }
   }
 };
-
+/**
+ * 更新用户角色
+ */
 const updateRole = async (row) => {
   try {
     await axios.put(`admin/users/${row.id}/role?role=${row.role}`);
@@ -518,6 +574,9 @@ const updateRole = async (row) => {
     loadUsers();
   }
 };
+/**
+ * 删除用户（自我保护：不能删除自己）
+ */
 const deleteUser = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除用户 "${row.username}" 吗？`);
@@ -532,7 +591,13 @@ const deleteUser = async (row) => {
   }
 };
 
-// ===== 餐厅操作 =====
+// ============================================================
+// 餐厅操作
+// ============================================================
+
+/**
+ * 编辑餐厅（打开通用弹窗）
+ */
 const editRestaurant = (row) => {
   dialogMode.value = "edit";
   dialogTitle.value = "编辑餐厅";
@@ -552,6 +617,9 @@ const editRestaurant = (row) => {
   dialogApi.value = `admin/restaurants/${row.id}`;
   dialogVisible.value = true;
 };
+/**
+ * 删除餐厅
+ */
 const deleteRestaurant = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除餐厅 "${row.name}" 吗？`);
@@ -563,7 +631,10 @@ const deleteRestaurant = async (row) => {
   }
 };
 
-// ===== 公告操作 =====
+// ============================================================
+// 公告操作
+// ============================================================
+
 const openAddNotice = () => {
   dialogMode.value = "create";
   dialogTitle.value = "发布公告";
@@ -613,7 +684,9 @@ const deleteNotice = async (row) => {
   }
 };
 
-// ===== 通用提交 =====
+// ============================================================
+// 通用弹窗提交（适用于创建/更新用户、餐厅、公告、订单状态）
+// ============================================================
 const submitDialog = async () => {
   dialogLoading.value = true;
   try {
@@ -621,6 +694,7 @@ const submitDialog = async () => {
     await axios[method](dialogApi.value, dialogForm.value);
     ElMessage.success(dialogMode.value === "create" ? "创建成功" : "更新成功");
     dialogVisible.value = false;
+    // 根据当前标签页刷新对应数据
     if (activeTab.value === "users") loadUsers();
     else if (activeTab.value === "restaurants") loadRestaurants();
     else if (activeTab.value === "notices") loadNotices();
@@ -630,7 +704,7 @@ const submitDialog = async () => {
     dialogLoading.value = false;
   }
 };
-
+// ===== 添加用户（复用通用弹窗） =====
 const openAddUser = () => {
   dialogMode.value = "create";
   dialogTitle.value = "添加用户";
@@ -649,10 +723,10 @@ const openAddUser = () => {
       ],
     },
   };
-  dialogApi.value = "/auth/register";
+  dialogApi.value = "/auth/register";  // 使用注册接口添加用户
   dialogVisible.value = true;
 };
-
+// ===== 添加餐厅 =====
 const openAddRestaurant = () => {
   dialogMode.value = "create";
   dialogTitle.value = "添加餐厅";
@@ -679,7 +753,13 @@ const openAddRestaurant = () => {
   dialogApi.value = "/admin/restaurants";
   dialogVisible.value = true;
 };
+// ============================================================
+// 订单操作
+// ============================================================
 
+/**
+ * 修改订单状态（打开通用弹窗）
+ */
 const updateOrderStatus = (row) => {
   dialogMode.value = "edit";
   dialogTitle.value = "修改订单状态";
@@ -699,6 +779,9 @@ const updateOrderStatus = (row) => {
   dialogApi.value = `/admin/orders/${row.id}/status`;
   dialogVisible.value = true;
 };
+/**
+ * 删除订单
+ */
 const deleteOrder = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除订单 "${row.orderNo}" 吗？`);
@@ -709,7 +792,9 @@ const deleteOrder = async (row) => {
     if (e !== "cancel") ElMessage.error("删除失败");
   }
 };
-
+// ============================================================
+// 评论操作
+// ============================================================
 const deleteReview = async (row) => {
   try {
     await ElMessageBox.confirm(`确定删除该评论吗？`);
@@ -720,7 +805,9 @@ const deleteReview = async (row) => {
     if (e !== "cancel") ElMessage.error("删除失败");
   }
 };
-
+// ============================================================
+// 工具函数
+// ============================================================
 const getOrderStatusText = (status) => {
   const map = { 0: "待支付", 1: "已支付", 2: "已完成", 3: "已取消" };
   return map[status] || "未知";
@@ -733,6 +820,9 @@ const formatMoney = (value) => {
   if (!value) return "0.00";
   return Number(value).toFixed(2);
 };
+/**
+ * 从餐厅对象中提取关键词标签（优先使用 category，再从 description 解析关键词）
+ */
 const getKeywords = (row) => {
   const keywords = new Set();
   if (row.category || row.cuisine) {
@@ -750,14 +840,22 @@ const getKeywords = (row) => {
   return Array.from(keywords).slice(0, 8);
 };
 
-// ===== 反馈管理相关 =====
+// ============================================================
+// 反馈管理相关
+// ============================================================
+
+/**
+ * 计算属性：根据状态筛选反馈列表
+ */
 const filteredSuggestions = computed(() => {
   if (!suggestionStatusFilter.value) return suggestions.value;
   return suggestions.value.filter(
     (s) => s.status === suggestionStatusFilter.value,
   );
 });
-
+/**
+ * 获取反馈类型的标签颜色
+ */
 const getSuggestionType = (type) => {
   const map = {
     功能建议: "success",
@@ -767,7 +865,9 @@ const getSuggestionType = (type) => {
   };
   return map[type] || "info";
 };
-
+/**
+ * 更新反馈状态
+ */
 const updateSuggestionStatus = async (row) => {
   try {
     await axios.put(`/suggestion/${row.id}/status`, null, {
@@ -779,13 +879,17 @@ const updateSuggestionStatus = async (row) => {
     ElMessage.error("更新失败");
   }
 };
-
+/**
+ * 打开回复反馈对话框
+ */
 const openReplySuggestion = (row) => {
   currentSuggestion.value = row;
   replyForm.value = { reply: row.reply || "" };
   replyVisible.value = true;
 };
-
+/**
+ * 提交回复
+ */
 const submitReply = async () => {
   if (!replyForm.value.reply.trim()) {
     ElMessage.warning("请输入回复内容");
@@ -805,7 +909,9 @@ const submitReply = async () => {
     replyLoading.value = false;
   }
 };
-
+// ============================================================
+// 生命周期钩子：组件挂载时加载所有数据
+// ============================================================
 onMounted(() => {
   loadUsers();
   loadRestaurants();
@@ -840,11 +946,13 @@ onMounted(() => {
   font-size: 14px;
   color: #888;
 }
+/* 标签页头部（操作按钮右对齐） */
 .tab-header {
   margin-bottom: 12px;
   display: flex;
   justify-content: flex-end;
 }
+/* 反馈列表中的回复样式 */
 .reply-text {
   color: #3498db;
   font-weight: 500;
@@ -853,6 +961,7 @@ onMounted(() => {
   color: #aaa;
   font-style: italic;
 }
+/* 订单卡片列表 */
 .order-list {
   margin-top: 12px;
 }
@@ -912,6 +1021,7 @@ onMounted(() => {
   flex-shrink: 0;
   margin-left: 16px;
 }
+/* 餐厅关键词标签容器 */
 .keywords-wrap {
   display: flex;
   flex-wrap: wrap;

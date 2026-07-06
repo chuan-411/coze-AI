@@ -1,6 +1,19 @@
+<!--
+  ================================================================
+  搜索页面组件（Search.vue）
+  功能：餐厅搜索 + 多维度筛选（城市、菜系、价格） + 排序 + 分页
+  数据来源：后端 /restaurants/page 接口（支持关键词搜索和单条件筛选）
+  前端负责多选过滤、价格区间过滤和排序，以减轻后端压力
+  ================================================================
+-->
 <template>
   <div class="search-page">
-    <!-- ===== 搜索标题 + 搜索框 ===== -->
+    <!-- ==========================================================
+         顶部搜索区
+         - 标题 + 提示文字
+         - 关键词输入框 + 搜索按钮
+         - 结果统计 + 重置筛选按钮
+         ========================================================== -->
     <div class="search-hero">
       <h1>🔍 发现美味餐厅</h1>
       <p class="search-sub">
@@ -25,6 +38,7 @@
           </button>
         </div>
       </div>
+      <!-- 结果摘要：显示总数和当前应用的筛选条件 -->
       <div class="result-summary" v-if="total >= 0">
         共找到 <span class="highlight">{{ total }}</span> 家餐厅
         <template
@@ -36,7 +50,11 @@
       </div>
     </div>
 
-    <!-- ===== 筛选条件 ===== -->
+    <!-- ==========================================================
+         筛选条件区
+         包含：城市、菜系、价格、排序 四行筛选器
+         每行都有多个 Chip（标签按钮），点击切换激活状态
+         ========================================================== -->
     <div class="filter-section">
       <!-- 城市筛选 -->
       <div class="filter-row">
@@ -70,10 +88,11 @@
         </div>
       </div>
 
-      <!-- 人均/健康筛选 -->
+      <!-- 人均价格区间筛选 -->
       <div class="filter-row">
         <div class="filter-label">💰 价格</div>
         <div class="filter-options">
+          <!-- “全部”按钮：清空价格区间 -->
           <button
             class="filter-chip"
             :class="{ active: !priceRange }"
@@ -84,6 +103,7 @@
           >
             全部
           </button>
+          <!-- 预定义价格区间 -->
           <button
             v-for="range in priceRanges"
             :key="range.label"
@@ -94,7 +114,7 @@
         </div>
       </div>
 
-      <!-- 排序 -->
+      <!-- 排序选项 -->
       <div class="filter-row">
         <div class="filter-label">📊 排序</div>
         <div class="filter-options">
@@ -111,7 +131,11 @@
       </div>
     </div>
 
-    <!-- ===== 餐厅卡片列表 ===== -->
+    <!-- ==========================================================
+         餐厅卡片列表
+         使用 grid 布局展示餐厅卡片
+         每张卡片包含图片、名称、标签、地址、简介和查看详情按钮
+         ========================================================== -->
     <div class="restaurant-list" v-if="!loading && restaurants.length > 0">
       <div
         v-for="r in restaurants"
@@ -139,17 +163,17 @@
       </div>
     </div>
 
-    <!-- 空状态 -->
+     <!-- 空状态：无数据时显示 Element Plus 的 empty 组件 -->
     <div v-if="!loading && restaurants.length === 0" class="empty-state">
       <el-empty description="没有找到符合条件的餐厅，换个条件试试吧~" />
     </div>
 
-    <!-- 加载状态 -->
+    <!-- 加载骨架屏：Element Plus 的 Skeleton 组件 -->
     <div v-if="loading" class="loading-state">
       <el-skeleton :rows="6" animated />
     </div>
 
-    <!-- 分页 -->
+    <!-- 分页组件 -->
     <div class="pagination-wrap" v-if="!loading && total > 0">
       <el-pagination
         background
@@ -164,6 +188,15 @@
 </template>
 
 <script setup>
+/**
+ * 搜索页面脚本
+ * 使用 Vue 3 组合式 API（<script setup> 语法糖）
+ * 功能：加载筛选选项、处理搜索、多条件过滤、排序、分页
+ */
+
+// ============================================================
+// 导入依赖
+// ============================================================
 import { ref, onMounted, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import axios from "../utils/request";
@@ -171,29 +204,43 @@ import { ElMessage } from "element-plus";
 
 const router = useRouter();
 const route = useRoute();
+// ============================================================
+// 响应式状态
+// ============================================================
 
-// ===== 搜索状态 =====
+// 搜索关键词（双向绑定）
 const keyword = ref("");
+// 加载状态（控制骨架屏和按钮禁用）
 const loading = ref(false);
+// 当前页展示的餐厅列表（分页后）
 const restaurants = ref([]);
+// 符合条件的餐厅总数（用于分页和结果摘要）
 const total = ref(0);
+// 当前页码（从 1 开始）
 const pageNum = ref(1);
+// 每页展示条数（固定为6，也可改为用户可调）
 const pageSize = ref(6);
 
-// ===== 筛选数据 =====
+// ---------- 筛选数据 ----------
+// 所有城市列表（从后端获取）
 const cities = ref([]);
+// 所有菜系列表（从后端获取
 const cuisines = ref([]);
+// 当前激活的城市（多选）
 const activeCities = ref([]);
+// 当前激活的菜系（多选）
 const activeCuisines = ref([]);
+// 当前选中的价格区间（null 表示全部）
 const priceRange = ref(null);
-
+// 预定义价格区间
 const priceRanges = [
   { label: "实惠（¥50以下）", max: 50 },
   { label: "中等（¥50-150）", min: 50, max: 150 },
   { label: "高档（¥150以上）", min: 150 },
 ];
 
-// ===== 排序 =====
+// ---------- 排序 ----------
+// 当前排序方式
 const sortBy = ref("rating");
 const sortOptions = [
   { key: "rating", label: "评分最高" },
@@ -202,31 +249,58 @@ const sortOptions = [
   { key: "newest", label: "最新上架" },
 ];
 
-// ===== 口味-菜系映射 =====
+// ---------- 口味-菜系映射（用于从词云跳转） ----------
+// 该映射由后端 /user/stats/flavor-cuisine-map 提供
+// 用于将用户从首页点击的口味（如“辣”）映射到对应的菜系列表
 const flavorCuisineMap = ref({});
 
-// ===== 图片渲染 =====
+// ============================================================
+// 辅助函数
+// ============================================================
+
+/**
+ * 获取餐厅的图片 URL
+ * 处理多种格式：完整URL、相对路径、逗号分隔多图
+ * 若无图片则使用 picsum 占位图
+ *
+ * @param {Object} item - 餐厅对象，需包含 imageUrl 和 id
+ * @returns {string} 可用于 img 标签的 src 属性值
+ */
 const getImage = (item) => {
   if (!item) return "";
   let url = (item.imageUrl || "").trim();
   if (url) {
+    // 如果包含逗号，取第一张图
     if (url.includes(",")) {
       url = url.split(",")[0].trim();
     }
+    // 如果是完整URL，直接返回
     if (url.startsWith("http://") || url.startsWith("https://")) {
       return url;
     }
+    // 如果是相对路径（以 / 开头），直接返回（由前端基础URL处理）
     if (url.startsWith("/")) {
       return url;
     }
   }
+  // 无有效图片时使用 picsum 占位图（seed 保证相同ID显示同一图片）
   return `https://picsum.photos/seed/${item.id || "food"}/400/280`;
 };
 
-// ===== 路由跳转 =====
+/**
+ * 跳转到餐厅详情页
+ * @param {number} id - 餐厅ID
+ */
 const goDetail = (id) => router.push(`/restaurant/${id}`);
 
-// ===== 加载城市/菜系 =====
+// ============================================================
+// 数据加载函数
+// ============================================================
+
+/**
+ * 加载城市和菜系筛选选项（从后端获取）
+ * 这些选项用于渲染筛选器的 Chip 列表
+ */
 const loadFilters = async () => {
   try {
     const [cityRes, cuisineRes] = await Promise.all([
@@ -240,7 +314,10 @@ const loadFilters = async () => {
   }
 };
 
-// ===== 加载口味-菜系映射 =====
+/**
+ * 加载口味-菜系映射表
+ * 该映射由后端提供，用于支持从首页词云点击口味后跳转搜索
+ */
 const loadFlavorMap = async () => {
   try {
     const res = await axios.get("/user/stats/flavor-cuisine-map");
@@ -249,7 +326,7 @@ const loadFlavorMap = async () => {
       console.log("✅ 口味-菜系映射加载成功:", flavorCuisineMap.value);
     } else {
       console.warn("加载口味映射失败，使用硬编码降级");
-      // 降级方案：使用硬编码映射
+      // 降级方案：使用硬编码映射（保证功能可用）
       flavorCuisineMap.value = {
         辣: ["川菜", "湘菜"],
         麻辣: ["火锅", "麻辣烫"],
@@ -279,7 +356,15 @@ const loadFlavorMap = async () => {
   }
 };
 
-// ===== 筛选交互 =====
+// ============================================================
+// 筛选交互函数
+// ============================================================
+
+/**
+ * 切换城市选中状态（多选）
+ * 点击城市标签，若未选则加入，若已选则移除
+ * 然后重置页码并重新搜索
+ */
 const toggleCity = (city) => {
   const idx = activeCities.value.indexOf(city);
   if (idx >= 0) activeCities.value.splice(idx, 1);
@@ -287,7 +372,10 @@ const toggleCity = (city) => {
   pageNum.value = 1;
   loadRestaurants();
 };
-
+/**
+ * 切换菜系选中状态（多选）
+ * 逻辑同 toggleCity
+ */
 const toggleCuisine = (cuisine) => {
   const idx = activeCuisines.value.indexOf(cuisine);
   if (idx >= 0) activeCuisines.value.splice(idx, 1);
@@ -295,18 +383,27 @@ const toggleCuisine = (cuisine) => {
   pageNum.value = 1;
   loadRestaurants();
 };
-
+/**
+ * 选择价格区间
+ * @param {Object} range - 价格区间对象，包含 label/min/max
+ */
 const selectPrice = (range) => {
   priceRange.value = range;
   pageNum.value = 1;
   loadRestaurants();
 };
-
+/**
+ * 选择排序方式
+ * @param {string} key - 排序键（rating/price_asc/price_desc/newest）
+ */
 const selectSort = (key) => {
   sortBy.value = key;
   loadRestaurants();
 };
-
+/**
+ * 重置所有筛选条件（关键词、城市、菜系、价格、排序）
+ * 回到默认状态并重新搜索
+ */
 const resetFilters = () => {
   keyword.value = "";
   activeCities.value = [];
@@ -317,14 +414,27 @@ const resetFilters = () => {
   loadRestaurants();
 };
 
-// ===== 加载餐厅列表 =====
+// ============================================================
+// 核心搜索函数
+// ============================================================
+
+/**
+ * 加载餐厅列表（核心搜索函数）
+ * 流程：
+ * 1. 构建请求参数（页码、每页大小、关键词、单城市、单菜系）
+ * 2. 调用后端 /restaurants/page 接口获取原始数据
+ * 3. 前端进行二次过滤（多城市、多菜系、价格区间）
+ * 4. 前端排序
+ * 5. 手动分页（由于前端过滤后总数据变化）
+ *
+ */
 const loadRestaurants = async () => {
   loading.value = true;
   try {
-    // 构建请求参数
+    // ----- 1. 构建请求参数 -----
     const params = {
-      pageNum: 1,
-      pageSize: 1000,
+      pageNum: 1,   // 后端分页仅用于获取所有数据，传入1和较大size
+      pageSize: 1000,   // 一次性加载所有数据（避免多次请求），若数据量极大需优化
       keyword: keyword.value.trim() || undefined,
     };
 
@@ -336,7 +446,7 @@ const loadRestaurants = async () => {
     if (activeCuisines.value.length === 1) {
       params.cuisine = activeCuisines.value[0];
     }
-
+    // ----- 2. 请求后端 -----
     console.log("📤 请求参数:", params);
     console.log("📌 激活的菜系:", activeCuisines.value);
 
@@ -344,7 +454,8 @@ const loadRestaurants = async () => {
     if (res.data.code === 200) {
       let list = res.data.data.records || [];
 
-      // 多城市多选过滤（前端处理）
+      // ----- 3. 前端二次过滤 -----
+      // 多城市多选过滤（若选择了多个城市，保留匹配的）
       if (activeCities.value.length > 1) {
         list = list.filter((r) => activeCities.value.includes(r.city));
       }
@@ -364,7 +475,7 @@ const loadRestaurants = async () => {
         });
       }
 
-      // 排序
+      // ----- 4. 排序 -----
       if (sortBy.value === "rating") {
         list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
       } else if (sortBy.value === "price_asc") {
@@ -378,8 +489,8 @@ const loadRestaurants = async () => {
       } else if (sortBy.value === "newest") {
         list.sort((a, b) => (b.id || 0) - (a.id || 0));
       }
-
-      total.value = list.length;
+      // ----- 5. 手动分页 -----
+      total.value = list.length;  // 总记录数
       const start = (pageNum.value - 1) * pageSize.value;
       restaurants.value = list.slice(start, start + pageSize.value);
 
@@ -394,14 +505,24 @@ const loadRestaurants = async () => {
     loading.value = false;
   }
 };
-
+/**
+ * 分页切换事件
+ * 更新页码并重新加载，然后滚动到页面顶部
+ */
 const handlePageChange = (page) => {
   pageNum.value = page;
   loadRestaurants();
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-// ===== 从 URL 解析口味参数 =====
+// ============================================================
+// 从 URL 解析口味参数（用于词云跳转）
+// ============================================================
+/**
+ * 解析 URL 中的 flavor 参数
+ * 当用户从首页词云点击口味词（如“辣”）时，URL 会携带 ?flavor=辣
+ * 该方法根据映射表将口味转换为对应的菜系列表，并自动激活筛选
+ */
 const parseUrlParams = () => {
   const flavor = route.query.flavor;
   if (!flavor) {
@@ -449,7 +570,17 @@ const parseUrlParams = () => {
   return true;
 };
 
-// ===== 生命周期 =====
+// ============================================================
+// 生命周期钩子
+// ============================================================
+
+/**
+ * 组件挂载时：
+ * 1. 加载城市和菜系筛选选项
+ * 2. 加载口味-菜系映射表
+ * 3. 检查 URL 是否有 flavor 参数，如果有则执行口味搜索
+ *    否则加载默认餐厅列表
+ */
 onMounted(async () => {
   // 1. 先加载筛选选项和映射表
   await loadFilters();
@@ -470,7 +601,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 样式保持不变，与之前相同 */
+/* ============================================================
+   样式（scoped）
+   包含：搜索区、筛选器、卡片列表、分页等组件样式
+   采用 flex/grid 布局，并适配移动端
+   ============================================================ */
 .search-page {
   padding: 20px;
   max-width: 1100px;

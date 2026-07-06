@@ -1,3 +1,6 @@
+/**
+ * 应用入口
+ */
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
@@ -9,7 +12,7 @@ import 'element-plus/dist/index.css'
 // 如果要用中文 locale
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 
-// 2. 引入所有图标（或按需引入，这里全量注册方便）
+// 2. 引入所有图标
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 const app = createApp(App)

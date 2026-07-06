@@ -1,6 +1,23 @@
+<!--
+  ================================================================
+  商户后台组件（OwnerDashboard.vue）
+  功能：为拥有 "boss" 角色的商户提供店铺管理、绑定、反馈回复、
+        预约处理、经营数据报表等一站式管理工具。
+  使用场景：商家登录后，通过此页面管理自己的餐厅，查看经营数据。
+  权限：仅 boss 角色可访问（由前端路由守卫和后端 @RequireRole 联合控制）。
+  数据来源：后端 /api/owner/* 接口
+  依赖：Element Plus 组件库、ECharts 图表库、Axios 请求库
+  ================================================================
+-->
 <template>
   <div class="owner-dashboard">
+  <!-- ===== 主导航标签页 ===== -->
     <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+      <!-- ==========================================================
+           标签页1：我的店铺
+           - 展示商家已绑定的所有店铺
+           - 支持创建新店铺、编辑、删除、解绑、切换营业状态
+           ========================================================== -->
       <el-tab-pane label="我的店铺" name="restaurants">
         <div class="toolbar">
           <el-button type="primary" @click="openCreateDialog">
@@ -11,6 +28,7 @@
           <el-row :gutter="16">
             <el-col :span="8" v-for="item in restaurants" :key="item.id">
               <el-card class="restaurant-card" shadow="hover">
+                <!-- 店铺封面图 -->
                 <div class="card-image">
                   <img :src="getFirstImage(item.imageUrl) || '/default-restaurant.jpg'" alt="店铺图片" @error="handleImageError" />
                 </div>
@@ -46,7 +64,11 @@
           <el-button type="primary" @click="openCreateDialog">创建店铺</el-button>
         </el-empty>
       </el-tab-pane>
-
+      <!-- ==========================================================
+           标签页2：绑定美食
+           - 显示平台上未绑定商户的餐厅列表
+           - 商家可以搜索并绑定一个未绑定的餐厅到自己的名下
+           ========================================================== -->
       <el-tab-pane label="绑定美食" name="bind">
         <div class="toolbar">
           <el-input v-model="searchKeyword" placeholder="搜索店铺名称" style="width: 200px;" clearable @keyup.enter="loadUnboundRestaurants">
@@ -82,7 +104,11 @@
           <span>所有店铺已被商家绑定，您可以创建新店铺</span>
         </el-empty>
       </el-tab-pane>
-
+      <!-- ==========================================================
+           标签页3：反馈管理
+           - 显示用户对自己店铺提交的反馈
+           - 商家可以对反馈进行回复
+           ========================================================== -->
       <el-tab-pane label="反馈管理" name="feedbacks">
         <div class="toolbar">
           <el-select v-model="feedbackFilter" placeholder="全部状态" size="small" style="width: 150px">
@@ -117,7 +143,11 @@
         </el-table>
         <el-empty v-if="!loadingFeedbacks && feedbacks.length === 0" description="暂无用户反馈" />
       </el-tab-pane>
-
+      <!-- ==========================================================
+           标签页4：预约管理
+           - 显示用户对自己店铺提交的预约
+           - 支持确认、完成、取消预约操作
+           ========================================================== -->
       <el-tab-pane label="预约管理" name="reservations">
         <div class="toolbar">
           <el-select v-model="reservationFilter" placeholder="全部状态" size="small" style="width: 150px">
@@ -161,7 +191,12 @@
         </el-table>
         <el-empty v-if="!loadingReservations && reservations.length === 0" description="暂无预约记录" />
       </el-tab-pane>
-
+      <!-- ==========================================================
+           标签页5：数据报表
+           - 展示经营概览（今日订单、营收、累计顾客、回头客等）
+           - 营收趋势折线图（日/周/月切换）
+           - 订单趋势（订单数和客单价）
+           ========================================================== -->
       <el-tab-pane label="数据报表" name="stats">
         <div class="stats-row">
           <el-row :gutter="16">
@@ -257,7 +292,9 @@
         </div>
       </el-tab-pane>
     </el-tabs>
-
+    <!-- ==========================================================
+         通用对话框：用于创建/编辑店铺
+         ========================================================== -->
     <el-dialog :title="dialogTitle" v-model="dialogVisible" width="600px">
       <el-form :model="form" label-width="100px" :rules="rules" ref="formRef">
         <el-form-item label="店铺名称" prop="name">
@@ -287,6 +324,7 @@
         </el-form-item>
         <el-form-item label="店铺图片">
           <div class="upload-container">
+            <!-- 图片上传组件：使用后端 /api/upload 接口 -->
             <el-upload class="upload-demo" action="/api/upload" :headers="{ Authorization: 'Bearer ' + token }" :file-list="fileList" :on-success="handleUploadSuccess" :on-remove="handleRemove" :before-upload="beforeUpload" list-type="picture-card" :limit="6" multiple>
               <el-icon><Plus /></el-icon>
             </el-upload>
@@ -299,7 +337,9 @@
         <el-button type="primary" @click="saveRestaurant" :loading="saving">保存</el-button>
       </template>
     </el-dialog>
-
+    <!-- ==========================================================
+         回复反馈对话框
+         ========================================================== -->
     <el-dialog title="回复反馈" v-model="replyVisible" width="500px">
       <el-form :model="replyForm" label-width="80px">
         <el-form-item label="反馈内容">
@@ -318,46 +358,64 @@
 </template>
 
 <script setup>
+/**
+ * OwnerDashboard 脚本
+ * 使用 Vue 3 组合式 API（<script setup>）
+ * 核心功能模块：
+ *   1. 店铺管理：CRUD（增删改查）、解绑、营业状态切换
+ *   2. 绑定未绑定店铺：从平台公开池中绑定餐厅到自己的名下
+ *   3. 反馈管理：查看和回复用户对店铺的反馈
+ *   4. 预约管理：查看、确认、完成、取消预约
+ *   5. 数据报表：展示经营概览、营收趋势图表、订单趋势图表
+ * 依赖：Axios、Element Plus、ECharts
+ */
 import { ref, onMounted, computed, reactive, nextTick, watch } from 'vue'
 import axios from '@/utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
+// ============================================================
+// 响应式状态
+// ============================================================
 
-const token = computed(() => localStorage.getItem('token'))
+// 当前标签页名称
 const activeTab = ref('restaurants')
-
-const restaurants = ref([])
-const unboundRestaurants = ref([])
-const feedbacks = ref([])
-
-const searchKeyword = ref('')
-const feedbackFilter = ref('')
-
+// 数据列表
+const restaurants = ref([])  // 已绑定的店铺
+const unboundRestaurants = ref([])  // 未绑定的店铺（可绑定池）
+const feedbacks = ref([])  // 用户反馈列表
+const reservations = ref([])  // 预约列表
+// 搜索和筛选
+const searchKeyword = ref('')  // 绑定页搜索关键词
+const feedbackFilter = ref('')  // 反馈筛选（已回复/未回复）
+const reservationFilter = ref('')  // 预约状态筛选
+// 加载状态
 const loadingUnbound = ref(false)
 const loadingFeedbacks = ref(false)
 const loadingReservations = ref(false)
-const bindingId = ref(null)
+const bindingId = ref(null)  // 正在绑定的店铺ID（用于按钮loading）
 
-const reservations = ref([])
-const reservationFilter = ref('')
-
+// 店铺表单弹窗
 const dialogVisible = ref(false)
 const dialogTitle = ref('创建店铺')
 const saving = ref(false)
 const formRef = ref()
-const fileList = ref([])
-const isEdit = ref(false)
-const editId = ref(null)
-
+const fileList = ref([])  // 已上传的图片文件列表
+const isEdit = ref(false)  // 是否为编辑模式
+const editId = ref(null)  // 编辑中的店铺ID
+// 回复反馈弹窗
 const replyVisible = ref(false)
 const replyLoading = ref(false)
 const replyForm = ref({ reply: '' })
 const currentFeedback = ref(null)
-
+// ============================================================
+// 常量数据（城市、菜系选项）
+// ============================================================
 const cities = ['北京', '上海', '广州', '深圳', '天津', '成都', '杭州', '长沙', '西安', '哈尔滨', '乌鲁木齐', '重庆', '昆明', '武汉']
 const cuisines = ['北京菜', '火锅', '川菜', '粤菜', '西北菜', '日料', '湘菜', '浙菜', '东北菜', '鲁菜', '徽菜', '闽菜', '云南菜', '新疆菜', '东南亚菜', '湖北菜', '西餐']
-
+// ============================================================
+// 统计数据状态
+// ============================================================
 const statsOverview = reactive({
   todayOrders: 0,
   todayRevenue: 0,
@@ -376,8 +434,8 @@ const customerStats = reactive({
   avgVisitFrequency: 0,
   avgOrderValue: 0
 })
-
-const revenuePeriod = ref('day')
+// 图表相关
+const revenuePeriod = ref('day')  // 营收周期：day/week/month
 const revenueTrend = ref({ labels: [], data: [] })
 const orderTrendData = ref({ labels: [], orderCount: [], avgOrderValue: [] })
 
@@ -388,7 +446,9 @@ const revenueChartRef = ref(null)
 const orderChartRef = ref(null)
 let revenueChart = null
 let orderChart = null
-
+// ============================================================
+// 店铺表单数据及校验规则
+// ============================================================
 const form = ref({ name: '', address: '', city: '', avgPrice: 0, cuisine: '', rating: 0, description: '', imageUrl: '' })
 const rules = {
   name: [{ required: true, message: '请输入店铺名称', trigger: 'blur' }],
@@ -396,23 +456,79 @@ const rules = {
   city: [{ required: true, message: '请选择城市', trigger: 'change' }],
   cuisine: [{ required: true, message: '请选择菜系', trigger: 'change' }]
 }
+// ============================================================
+// 工具函数
+// ============================================================
 
+/**
+ * 获取图片列表中的第一张图片URL（用于封面展示）
+ * @param {string} imageUrl - 逗号分隔的图片URL字符串
+ * @returns {string|null} 第一张图片的完整URL，若无则返回 null
+ */
 const getFirstImage = (imageUrl) => {
   if (!imageUrl) return null
   const urls = imageUrl.split(',').filter(url => url.trim())
   if (urls.length === 0) return null
   let first = urls[0].trim()
+  // 相对路径补全为完整URL
   if (first.startsWith('/')) first = `http://localhost:8081${first}`
   return first
 }
+/**
+ * 格式化金额（保留两位小数）
+ */
+ const formatMoney = (value) => {
+   if (!value) return '0.00'
+   return Number(value).toFixed(2)
+ }
+ /**
+  * 格式化日期
+  */
+ const formatDate = (date) => {
+   if (!date) return ''
+   return new Date(date).toLocaleDateString('zh-CN')
+ }
 
+ const getReservationStatusType = (status) => {
+   switch (status) {
+     case 0: return 'warning'
+     case 1: return 'success'
+     case 2: return 'info'
+     case 3: return 'danger'
+     default: return 'default'
+   }
+ }
+
+ const getReservationStatusText = (status) => {
+   switch (status) {
+     case 0: return '待确认'
+     case 1: return '已确认'
+     case 2: return '已完成'
+     case 3: return '已取消'
+     default: return '未知'
+   }
+ }
+ // 图片加载失败时使用默认图片
+ const handleImageError = (e) => { e.target.src = '/default-restaurant.jpg' }
+
+ // 计算 token（用于上传头像）
+ const token = computed(() => localStorage.getItem('token'))
+// ============================================================
+// 数据加载函数
+// ============================================================
+
+/**
+ * 加载当前商家的所有店铺
+ */
 const loadRestaurants = async () => {
   try {
     const res = await axios.get('owner/restaurants')
     if (res.data.code === 200) restaurants.value = res.data.data || []
   } catch (error) { console.error('加载店铺失败', error) }
 }
-
+/**
+ * 加载未绑定的店铺列表（供绑定）
+ */
 const loadUnboundRestaurants = async () => {
   loadingUnbound.value = true
   try {
@@ -421,7 +537,9 @@ const loadUnboundRestaurants = async () => {
   } catch (error) { console.error('加载未绑定店铺失败', error) }
   finally { loadingUnbound.value = false }
 }
-
+/**
+ * 加载反馈列表
+ */
 const loadFeedbacks = async () => {
   loadingFeedbacks.value = true
   try {
@@ -430,7 +548,9 @@ const loadFeedbacks = async () => {
   } catch (error) { console.error('加载反馈失败', error) }
   finally { loadingFeedbacks.value = false }
 }
-
+/**
+ * 加载预约列表
+ */
 const loadReservations = async () => {
   loadingReservations.value = true
   try {
@@ -440,6 +560,9 @@ const loadReservations = async () => {
   finally { loadingReservations.value = false }
 }
 
+/**
+ * 加载经营概览数据（今日订单、营收等）
+ */
 const loadStatsOverview = async () => {
   try {
     const res = await axios.get('owner/stats/overview')
@@ -448,7 +571,9 @@ const loadStatsOverview = async () => {
     }
   } catch (error) { console.error('加载统计概览失败', error) }
 }
-
+/**
+ * 加载顾客统计数据（回头客、客单价等）
+ */
 const loadCustomerStats = async () => {
   try {
     const res = await axios.get('owner/stats/customer-stats')
@@ -457,19 +582,23 @@ const loadCustomerStats = async () => {
     }
   } catch (error) { console.error('加载顾客统计失败', error) }
 }
-
+/**
+ * 加载营收趋势数据（根据选中的周期）
+ */
 const loadRevenueTrend = async () => {
   loadingRevenue.value = true
   try {
     const res = await axios.get(`owner/stats/revenue-trend?period=${revenuePeriod.value}`)
     if (res.data.code === 200) {
       revenueTrend.value = res.data.data
-      nextTick(() => initRevenueChart())
+      nextTick(() => initRevenueChart())   // DOM 更新后重新渲染图表
     }
   } catch (error) { console.error('加载营收趋势失败', error) }
   finally { loadingRevenue.value = false }
 }
-
+/**
+ * 加载订单趋势数据（订单数和客单价）
+ */
 const loadOrderTrend = async () => {
   loadingOrder.value = true
   try {
@@ -481,7 +610,13 @@ const loadOrderTrend = async () => {
   } catch (error) { console.error('加载订单趋势失败', error) }
   finally { loadingOrder.value = false }
 }
+// ============================================================
+// ECharts 图表初始化
+// ============================================================
 
+/**
+ * 初始化营收趋势折线图
+ */
 const initRevenueChart = () => {
   if (!revenueChartRef.value) return
   if (revenueChart) {
@@ -514,7 +649,9 @@ const initRevenueChart = () => {
   }
   revenueChart.setOption(option)
 }
-
+/**
+ * 初始化订单趋势组合图（柱状图+折线图）
+ */
 const initOrderChart = () => {
   if (!orderChartRef.value) return
   if (orderChart) {
@@ -538,12 +675,13 @@ const initOrderChart = () => {
   }
   orderChart.setOption(option)
 }
+// ============================================================
+// 标签页切换处理
+// ============================================================
 
-const formatMoney = (value) => {
-  if (!value) return '0.00'
-  return Number(value).toFixed(2)
-}
-
+/**
+ * 标签页切换时懒加载对应数据
+ */
 const handleTabClick = (tab) => {
   if (tab.props.name === 'restaurants') loadRestaurants()
   if (tab.props.name === 'bind') loadUnboundRestaurants()
@@ -555,49 +693,173 @@ const handleTabClick = (tab) => {
     loadCustomerStats()
   }
 }
+// ============================================================
+// 计算属性（用于前端筛选）
+// ============================================================
 
+/**
+ * 根据搜索关键词过滤未绑定的店铺
+ */
 const filteredUnbound = computed(() => {
   if (!searchKeyword.value) return unboundRestaurants.value
   const keyword = searchKeyword.value.toLowerCase()
   return unboundRestaurants.value.filter(item => item.name.toLowerCase().includes(keyword) || item.city.toLowerCase().includes(keyword))
 })
-
+/**
+ * 根据是否已回复过滤反馈列表
+ */
 const filteredFeedbacks = computed(() => {
   if (!feedbackFilter.value) return feedbacks.value
   if (feedbackFilter.value === 'replied') return feedbacks.value.filter(f => f.reply)
   return feedbacks.value.filter(f => !f.reply)
 })
-
+/**
+ * 根据状态过滤预约列表
+ */
 const filteredReservations = computed(() => {
   if (!reservationFilter.value && reservationFilter.value !== 0) return reservations.value
   return reservations.value.filter(r => r.status === reservationFilter.value)
 })
+// ============================================================
+// 店铺操作函数
+// ============================================================
 
-const formatDate = (date) => {
-  if (!date) return ''
-  return new Date(date).toLocaleDateString('zh-CN')
-}
+/**
+ * 打开创建店铺对话框
+ */
+ const openCreateDialog = () => {
+   isEdit.value = false
+   editId.value = null
+   dialogTitle.value = '创建店铺'
+   form.value = { name: '', address: '', city: '', avgPrice: 0, cuisine: '', rating: 0, description: '', imageUrl: '' }
+   fileList.value = []
+   dialogVisible.value = true
+ }
+/**
+ * 编辑店铺（填充表单并打开对话框）
+ */
+ const editRestaurant = (item) => {
+   isEdit.value = true
+   editId.value = item.id
+   dialogTitle.value = '编辑店铺'
+   form.value = { ...item, cuisine: item.cuisine || '特色美食' }
+   if (item.imageUrl) {
+     const urls = item.imageUrl.split(',').filter(url => url.trim())
+     fileList.value = urls.map((url, index) => ({ name: `图片${index + 1}`, url: url.startsWith('/') ? `http://localhost:8081${url}` : url, response: { data: url } }))
+   } else { fileList.value = [] }
+   dialogVisible.value = true
+ }
+/**
+ * 保存店铺（创建或更新）
+ */
+ const saveRestaurant = async () => {
+   if (!formRef.value) return
+   await formRef.value.validate()
+   saving.value = true
+   try {
+     const imageUrls = fileList.value.filter(item => item.response && item.response.data).map(item => item.response.data)
+     form.value.imageUrl = imageUrls.join(',')
+     let res
+     if (isEdit.value) res = await axios.put(`owner/restaurant/${editId.value}`, form.value)
+     else res = await axios.post('owner/restaurant', form.value)
+     if (res.data.code === 200) {
+       ElMessage.success(isEdit.value ? '店铺更新成功' : '店铺创建成功')
+       dialogVisible.value = false
+       loadRestaurants()
+     } else { ElMessage.error(res.data.message || '操作失败') }
+   } catch (error) { ElMessage.error('操作失败，请检查网络') }
+   finally { saving.value = false }
+ }
+/**
+ * 解绑店铺（解除当前商家与店铺的绑定关系）
+ * 店铺仍保留在平台上，可被其他商家绑定
+ */
+ const unbindRestaurant = async (id) => {
+   try {
+     await ElMessageBox.confirm('确定要解绑此店铺吗？解绑后店铺仍会保留在平台上，其他商家可以绑定。', '警告', { type: 'warning' })
+     const res = await axios.put(`owner/restaurant/${id}/unbind`)
+     if (res.data.code === 200) {
+       ElMessage.success('解绑成功')
+       loadRestaurants()
+     } else { ElMessage.error(res.data.message || '解绑失败') }
+   } catch (error) { if (error !== 'cancel') ElMessage.error('解绑失败') }
+ }
+/**
+ * 删除店铺（永久删除，不可恢复）
+ */
+ const deleteRestaurant = async (id) => {
+   try {
+     await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销，店铺将从平台永久删除！', '危险', { type: 'error', confirmButtonText: '确定删除', cancelButtonText: '取消' })
+     const res = await axios.delete(`owner/restaurant/${id}`)
+     if (res.data.code === 200) {
+       ElMessage.success('店铺已删除')
+       loadRestaurants()
+     } else { ElMessage.error(res.data.message || '删除失败') }
+   } catch (error) { if (error !== 'cancel') ElMessage.error('删除失败') }
+ }
+/**
+ * 切换店铺营业状态
+ */
+ const toggleStatus = async (item) => {
+   try {
+     const res = await axios.put(`owner/restaurant/${item.id}/status`)
+     if (res.data.code === 200) {
+       ElMessage.success(res.data.message)
+       loadRestaurants()
+     } else { ElMessage.error(res.data.message || '操作失败') }
+   } catch (error) { ElMessage.error('操作失败') }
+ }
+/**
+ * 绑定未绑定的店铺到当前商家
+ */
+ const bindRestaurant = async (id) => {
+   bindingId.value = id
+   try {
+     const res = await axios.post(`owner/bind/${id}`)
+     if (res.data.code === 200) {
+       ElMessage.success('绑定成功')
+       loadUnboundRestaurants()
+       loadRestaurants()
+     } else { ElMessage.error(res.data.message || '绑定失败') }
+   } catch (error) { ElMessage.error('绑定失败') }
+   finally { bindingId.value = null }
+ }
+// ============================================================
+// 反馈操作函数
+// ============================================================
 
-const getReservationStatusType = (status) => {
-  switch (status) {
-    case 0: return 'warning'
-    case 1: return 'success'
-    case 2: return 'info'
-    case 3: return 'danger'
-    default: return 'default'
-  }
-}
+/**
+ * 打开回复反馈对话框
+ */
+ const openReplyDialog = (row) => {
+   currentFeedback.value = row
+   replyForm.value = { reply: row.reply || '' }
+   replyVisible.value = true
+ }
+/**
+ * 提交回复
+ */
+ const submitReply = async () => {
+   if (!replyForm.value.reply.trim()) {
+     ElMessage.warning('请输入回复内容')
+     return
+   }
+   replyLoading.value = true
+   try {
+     await axios.put(`owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
+     ElMessage.success('回复成功')
+     replyVisible.value = false
+     loadFeedbacks()
+   } catch (error) { ElMessage.error('回复失败') }
+   finally { replyLoading.value = false }
+ }
+ // ============================================================
+ // 预约操作函数
+ // ============================================================
 
-const getReservationStatusText = (status) => {
-  switch (status) {
-    case 0: return '待确认'
-    case 1: return '已确认'
-    case 2: return '已完成'
-    case 3: return '已取消'
-    default: return '未知'
-  }
-}
-
+ /**
+  * 确认预约（待确认 → 已确认）
+  */
 const confirmReservation = async (row) => {
   try {
     await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 1 } })
@@ -605,7 +867,9 @@ const confirmReservation = async (row) => {
     loadReservations()
   } catch (error) { ElMessage.error('操作失败') }
 }
-
+/**
+ * 标记预约已完成（已确认 → 已完成）
+ */
 const completeReservation = async (row) => {
   try {
     await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 2 } })
@@ -613,7 +877,9 @@ const completeReservation = async (row) => {
     loadReservations()
   } catch (error) { ElMessage.error('操作失败') }
 }
-
+/**
+ * 取消预约（任意状态 → 已取消）
+ */
 const cancelReservation = async (row) => {
   try {
     await ElMessageBox.confirm('确定要取消此预约吗？', '警告', { type: 'warning' })
@@ -622,125 +888,29 @@ const cancelReservation = async (row) => {
     loadReservations()
   } catch (error) { if (error !== 'cancel') ElMessage.error('操作失败') }
 }
+// ============================================================
+// 图片上传相关函数
+// ============================================================
 
-const openCreateDialog = () => {
-  isEdit.value = false
-  editId.value = null
-  dialogTitle.value = '创建店铺'
-  form.value = { name: '', address: '', city: '', avgPrice: 0, cuisine: '', rating: 0, description: '', imageUrl: '' }
-  fileList.value = []
-  dialogVisible.value = true
-}
-
-const editRestaurant = (item) => {
-  isEdit.value = true
-  editId.value = item.id
-  dialogTitle.value = '编辑店铺'
-  form.value = { ...item, cuisine: item.cuisine || '特色美食' }
-  if (item.imageUrl) {
-    const urls = item.imageUrl.split(',').filter(url => url.trim())
-    fileList.value = urls.map((url, index) => ({ name: `图片${index + 1}`, url: url.startsWith('/') ? `http://localhost:8081${url}` : url, response: { data: url } }))
-  } else { fileList.value = [] }
-  dialogVisible.value = true
-}
-
-const saveRestaurant = async () => {
-  if (!formRef.value) return
-  await formRef.value.validate()
-  saving.value = true
-  try {
-    const imageUrls = fileList.value.filter(item => item.response && item.response.data).map(item => item.response.data)
-    form.value.imageUrl = imageUrls.join(',')
-    let res
-    if (isEdit.value) res = await axios.put(`owner/restaurant/${editId.value}`, form.value)
-    else res = await axios.post('owner/restaurant', form.value)
-    if (res.data.code === 200) {
-      ElMessage.success(isEdit.value ? '店铺更新成功' : '店铺创建成功')
-      dialogVisible.value = false
-      loadRestaurants()
-    } else { ElMessage.error(res.data.message || '操作失败') }
-  } catch (error) { ElMessage.error('操作失败，请检查网络') }
-  finally { saving.value = false }
-}
-
-const unbindRestaurant = async (id) => {
-  try {
-    await ElMessageBox.confirm('确定要解绑此店铺吗？解绑后店铺仍会保留在平台上，其他商家可以绑定。', '警告', { type: 'warning' })
-    const res = await axios.put(`owner/restaurant/${id}/unbind`)
-    if (res.data.code === 200) {
-      ElMessage.success('解绑成功')
-      loadRestaurants()
-    } else { ElMessage.error(res.data.message || '解绑失败') }
-  } catch (error) { if (error !== 'cancel') ElMessage.error('解绑失败') }
-}
-
-const deleteRestaurant = async (id) => {
-  try {
-    await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销，店铺将从平台永久删除！', '危险', { type: 'error', confirmButtonText: '确定删除', cancelButtonText: '取消' })
-    const res = await axios.delete(`owner/restaurant/${id}`)
-    if (res.data.code === 200) {
-      ElMessage.success('店铺已删除')
-      loadRestaurants()
-    } else { ElMessage.error(res.data.message || '删除失败') }
-  } catch (error) { if (error !== 'cancel') ElMessage.error('删除失败') }
-}
-
-const toggleStatus = async (item) => {
-  try {
-    const res = await axios.put(`owner/restaurant/${item.id}/status`)
-    if (res.data.code === 200) {
-      ElMessage.success(res.data.message)
-      loadRestaurants()
-    } else { ElMessage.error(res.data.message || '操作失败') }
-  } catch (error) { ElMessage.error('操作失败') }
-}
-
-const bindRestaurant = async (id) => {
-  bindingId.value = id
-  try {
-    const res = await axios.post(`owner/bind/${id}`)
-    if (res.data.code === 200) {
-      ElMessage.success('绑定成功')
-      loadUnboundRestaurants()
-      loadRestaurants()
-    } else { ElMessage.error(res.data.message || '绑定失败') }
-  } catch (error) { ElMessage.error('绑定失败') }
-  finally { bindingId.value = null }
-}
-
-const openReplyDialog = (row) => {
-  currentFeedback.value = row
-  replyForm.value = { reply: row.reply || '' }
-  replyVisible.value = true
-}
-
-const submitReply = async () => {
-  if (!replyForm.value.reply.trim()) {
-    ElMessage.warning('请输入回复内容')
-    return
-  }
-  replyLoading.value = true
-  try {
-    await axios.put(`owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
-    ElMessage.success('回复成功')
-    replyVisible.value = false
-    loadFeedbacks()
-  } catch (error) { ElMessage.error('回复失败') }
-  finally { replyLoading.value = false }
-}
-
+/**
+ * 图片上传成功回调
+ */
 const handleUploadSuccess = (res, file) => {
   if (res.code === 200) {
     fileList.value.push({ name: file.name, url: `http://localhost:8081${res.data}`, response: { data: res.data } })
     ElMessage.success('图片上传成功')
   } else { ElMessage.error(res.message || '上传失败') }
 }
-
+/**
+ * 移除已上传的图片
+ */
 const handleRemove = (file) => {
   const index = fileList.value.findIndex(item => item.uid === file.uid)
   if (index !== -1) fileList.value.splice(index, 1)
 }
-
+/**
+ * 上传前校验（文件类型、大小、数量限制）
+ */
 const beforeUpload = (file) => {
   const isImage = file.type.startsWith('image/')
   if (!isImage) { ElMessage.error('请上传图片文件'); return false }
@@ -748,9 +918,9 @@ const beforeUpload = (file) => {
   if (fileList.value.length >= 6) { ElMessage.warning('最多上传 6 张图片'); return false }
   return true
 }
-
-const handleImageError = (e) => { e.target.src = '/default-restaurant.jpg' }
-
+// ============================================================
+// 生命周期钩子
+// ============================================================
 onMounted(() => { 
   loadRestaurants()
   loadStatsOverview()
@@ -760,22 +930,28 @@ onMounted(() => {
 
 <style scoped>
 .owner-dashboard { padding: 20px; max-width: 1400px; margin: 0 auto; }
+/* 工具栏 */
 .toolbar { margin-bottom: 16px; display: flex; justify-content: flex-end; gap: 12px; }
+/* 店铺卡片列表 */
 .restaurant-list { margin-top: 16px; }
 .restaurant-card { margin-bottom: 16px; transition: transform 0.2s; }
 .restaurant-card:hover { transform: translateY(-4px); }
 .restaurant-card.bind-card { border: 1px dashed #d9d9d9; }
+/* 卡片图片 */
 .card-image { height: 160px; overflow: hidden; border-radius: 8px 8px 0 0; background: #f5f0eb; }
 .card-image img { width: 100%; height: 100%; object-fit: cover; }
+/* 卡片内容 */
 .card-body { padding: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .card-header h3 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; margin-right: 8px; }
 .card-body .info { display: flex; gap: 12px; font-size: 13px; color: #666; margin-bottom: 4px; }
 .actions { margin-top: 10px; display: flex; gap: 8px; }
+/* 上传组件提示 */
 .upload-tip { font-size: 12px; color: #999; margin-top: 4px; }
+/* 反馈回复文本样式 */
 .reply-text { color: #3498db; font-weight: 500; }
 .no-reply { color: #aaa; font-style: italic; }
-
+/* ===== 统计卡片样式 ===== */
 .stats-row { margin-bottom: 20px; }
 .stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 8px; transition: transform 0.2s; }
 .stat-card:hover { transform: translateY(-2px); }
@@ -789,7 +965,7 @@ onMounted(() => {
 .stat-trend.down { color: #e74c3c; }
 .trend-label { margin-left: 4px; color: #999; }
 .stat-desc { font-size: 12px; color: #999; }
-
+/* ===== 图表区域样式 ===== */
 .stats-container { padding: 10px 0; }
 .chart-row { display: flex; gap: 16px; margin-bottom: 16px; }
 .chart-card { flex: 1; }

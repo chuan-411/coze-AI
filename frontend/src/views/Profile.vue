@@ -1,8 +1,27 @@
+<!--
+  ================================================================
+  个人中心页面（Profile.vue）
+  功能：展示和编辑用户个人信息，管理收藏、评论、订单、反馈、预约，
+        以及展示口味偏好、菜系偏好、消费趋势和开销分布等数据图表。
+  布局：左侧个人资料卡片 + 右侧内容区域（四个小卡片 + 四个图表卡片）
+  数据来源：多个后端 API（用户信息、收藏、评论、订单、反馈、预约、统计图表）
+  依赖：Element Plus 组件库、ECharts 图表库
+  ================================================================
+-->
 <template>
   <div class="profile-page">
+    <!-- ==========================================================
+         左侧区域：个人信息卡片
+         - 头像上传（点击后上传）
+         - 用户名、邮箱
+         - 偏好城市、偏好菜系下拉选择
+         - 我的收藏列表（最多显示5条，点击查看全部弹出对话框）
+         ========================================================== -->
     <div class="profile-left">
       <el-card class="profile-card" shadow="hover">
+        <!-- 头像部分 -->
         <div class="avatar-section">
+          <!-- 头像上传组件：使用 Element Plus 的 Upload，通过 /api/user/avatar 上传 -->
           <el-upload
             class="avatar-uploader"
             action="/api/user/avatar"
@@ -17,7 +36,7 @@
           <h2>{{ user?.username }}</h2>
           <p>{{ user?.email }}</p>
         </div>
-
+        <!-- 个人设置表单 -->
         <el-form :model="form" label-width="80px" class="info-form">
           <el-form-item label="所在城市">
             <el-select v-model="form.preferCity" placeholder="请选择城市">
@@ -33,7 +52,7 @@
             <el-button type="primary" @click="saveProfile">保存设置</el-button>
           </el-form-item>
         </el-form>
-
+        <!-- 我的收藏 -->
         <div class="favorites-section">
           <h3>❤️ 我的收藏</h3>
           <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:60px;"></div>
@@ -51,9 +70,16 @@
         </div>
       </el-card>
     </div>
-
+    <!-- ==========================================================
+         右侧区域：展示各类列表和数据图表
+         分为上下两部分：
+         - 上部分：四个小卡片（评论、订单、反馈、预约），每个显示前5条
+         - 下部分：四个图表卡片（口味偏好饼图、菜系偏好雷达图、消费趋势折线图、开销分布饼图）
+         ========================================================== -->
     <div class="profile-right">
+      <!-- 四个小卡片（网格布局） -->
       <div class="content-grid">
+        <!-- 我的评论 -->
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>💬 我的评论</h3>
@@ -72,7 +98,7 @@
             <div v-if="reviews.length > 5" class="more-link" @click="showReviewsDialog = true">查看全部 →</div>
           </div>
         </el-card>
-
+        <!-- 我的订单 -->
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>🛒 我的订单</h3>
@@ -94,7 +120,7 @@
             <div v-if="orders.length > 5" class="more-link" @click="showOrdersDialog = true">查看全部 →</div>
           </div>
         </el-card>
-
+        <!-- 我的反馈（建议 + 反馈） -->
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>📮 我的反馈</h3>
@@ -118,7 +144,7 @@
             <div v-if="suggestions.length > 3 || userFeedbacks.length > 3" class="more-link" @click="showFeedbacksDialog = true">查看全部 →</div>
           </div>
         </el-card>
-
+        <!-- 我的预约 -->
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>📅 我的预约</h3>
@@ -142,8 +168,9 @@
           </div>
         </el-card>
       </div>
-
+      <!-- 四个图表卡片（网格布局） -->
       <div class="charts-section">
+        <!-- 口味偏好分析（饼图） -->
         <el-card class="chart-card" shadow="hover">
           <div class="chart-header">
             <h3>🎯 口味偏好分析</h3>
@@ -151,7 +178,7 @@
           </div>
           <div ref="tasteChartRef" class="chart-container" v-loading="loadingTaste"></div>
         </el-card>
-
+        <!-- 菜系偏好雷达图 -->
         <el-card class="chart-card" shadow="hover">
           <div class="chart-header">
             <h3>📊 菜系偏好雷达图</h3>
@@ -164,7 +191,7 @@
           </div>
           <div ref="radarChartRef" class="chart-container radar" v-loading="loadingRadar"></div>
         </el-card>
-
+        <!-- 消费频次趋势（折线图） -->
         <el-card class="chart-card" shadow="hover">
           <div class="chart-header">
             <h3>📈 消费频次趋势</h3>
@@ -172,7 +199,7 @@
           </div>
           <div ref="consumeChartRef" class="chart-container" v-loading="loadingConsume"></div>
         </el-card>
-
+        <!-- 饮食开销分布（饼图） -->
         <el-card class="chart-card" shadow="hover">
           <div class="chart-header">
             <h3>💰 饮食开销分布</h3>
@@ -186,7 +213,14 @@
       </div>
     </div>
   </div>
-
+<!-- ==========================================================
+       弹出对话框（查看全部）
+       - 我的收藏对话框
+       - 我的评论对话框
+       - 我的订单对话框
+       - 我的反馈对话框
+       - 我的预约对话框
+       ========================================================== -->
   <el-dialog title="我的收藏" v-model="showFavoritesDialog" width="500px">
     <div v-for="item in favorites" :key="item.id" class="dialog-item">
       <div class="dialog-info" @click="goToRestaurant(item.id)">
@@ -257,64 +291,88 @@
 </template>
 
 <script setup>
+/**
+ * Profile 组件脚本
+ * 使用 Vue 3 组合式 API（<script setup>）
+ * 核心功能：
+ *   1. 用户信息加载、显示与更新（头像上传、偏好设置）
+ *   2. 获取并展示各类列表（收藏、评论、订单、反馈、预约）
+ *   3. 列表项的删除/取消操作
+ *   4. 加载并渲染四个 ECharts 图表
+ *   5. 响应式适配窗口变化
+ * 依赖：Vue Router, Element Plus, Axios, ECharts
+ */
 import { ref, reactive, onMounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElDialog } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import axios from '../utils/request'
 import * as echarts from 'echarts'
-
+// ============================================================
+// 路由和 token
+// ============================================================
 const router = useRouter()
-const token = computed(() => localStorage.getItem('token'))
-
-const user = ref(null)
-const favorites = ref([])
-const reviews = ref([])
-const suggestions = ref([])
-const userFeedbacks = ref([])
-const orders = ref([])
-const reservations = ref([])
-
+const token = computed(() => localStorage.getItem('token'))   // 从 localStorage 获取 token
+// ============================================================
+// 响应式数据（用户信息、各类列表）
+// ============================================================
+const user = ref(null)  // 当前用户信息
+const favorites = ref([])  // 收藏列表
+const reviews = ref([])  // 评论列表
+const suggestions = ref([])  // 建议列表（来自 /suggestion 模块）
+const userFeedbacks = ref([])  // 反馈列表（来自 /feedback 模块）
+const orders = ref([])  // 订单列表
+const reservations = ref([])  // 预约列表
+// 加载状态
 const loadingFavorites = ref(false)
 const loadingReviews = ref(false)
 const loadingSuggestions = ref(false)
 const loadingFeedbacks = ref(false)
 const loadingOrders = ref(false)
 const loadingReservations = ref(false)
-
+// 对话框显示控制
 const showFavoritesDialog = ref(false)
 const showReviewsDialog = ref(false)
 const showOrdersDialog = ref(false)
 const showFeedbacksDialog = ref(false)
 const showReservationsDialog = ref(false)
-
+// 城市和菜系选项（硬编码，也可从后端获取）
 const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
 const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
-
+// 表单数据（偏好城市、菜系）
 const form = reactive({ preferCity: '', preferCuisine: '' })
-
-const tasteData = ref([])
-const radarData = ref({ indicators: [], values: [] })
-const consumeData = ref({ dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' })
-const expenseData = ref([])
-const summaryData = ref({ newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' })
-
+// ============================================================
+// 图表相关数据
+// ============================================================
+const tasteData = ref([])   // 口味偏好数据（饼图）
+const radarData = ref({ indicators: [], values: [] })   // 雷达图数据
+const consumeData = ref({ dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' })   // 消费趋势
+const expenseData = ref([])  // 开销分布数据
+const summaryData = ref({ newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' })   // 汇总信息
+// 图表加载状态
 const loadingTaste = ref(false)
 const loadingRadar = ref(false)
 const loadingConsume = ref(false)
 const loadingExpense = ref(false)
-
+// DOM 引用（用于图表容器）
 const tasteChartRef = ref(null)
 const radarChartRef = ref(null)
 const consumeChartRef = ref(null)
 const expenseChartRef = ref(null)
+// 雷达图时间范围（近7天/近30天）
 const radarTimeRange = ref('30')
-
+// 图表实例
 let tasteChart = null
 let radarChart = null
 let consumeChart = null
 let expenseChart = null
+// ============================================================
+// 工具函数
+// ============================================================
 
+/**
+ * 根据口味名称生成推荐描述（用于饼图 tooltip）
+ */
 const getTasteRecommend = (taste) => {
   const recommends = {
     '辣': '川菜、湘菜餐厅推荐',
@@ -330,7 +388,13 @@ const getTasteRecommend = (taste) => {
   }
   return recommends[taste] || '更多相关餐厅'
 }
+// ============================================================
+// API 请求函数
+// ============================================================
 
+/**
+ * 加载用户个人信息
+ */
 const loadProfile = async () => {
   try {
     const res = await axios.get('/user/profile')
@@ -350,13 +414,15 @@ const loadProfile = async () => {
     ElMessage.error('加载用户信息失败')
   }
 }
-
+/**
+ * 保存用户偏好设置（城市和菜系）
+ */
 const saveProfile = async () => {
   try {
     const res = await axios.put('/user/profile', form)
     if (res.data.code === 200) {
       ElMessage.success('保存成功')
-      loadProfile()
+      loadProfile()  // 重新加载
       const userStr = localStorage.getItem('user')
       if (userStr) {
         const existingUser = JSON.parse(userStr)
@@ -371,7 +437,9 @@ const saveProfile = async () => {
     ElMessage.error('保存失败')
   }
 }
-
+/**
+ * 头像上传成功回调
+ */
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
     user.value.avatar = res.data
@@ -381,20 +449,28 @@ const handleAvatarSuccess = (res) => {
       storedUser.avatar = res.data
       localStorage.setItem('user', JSON.stringify(storedUser))
     }
-    window.dispatchEvent(new Event('user-updated'))
+    window.dispatchEvent(new Event('user-updated'))  // 触发全局更新事件
     ElMessage.success('头像更新成功')
   }
 }
+/**
+ * 头像上传前的校验
+ */
 const beforeAvatarUpload = (file) => {
   const isImage = file.type.startsWith('image/')
   if (!isImage) ElMessage.error('请上传图片文件')
   return isImage
 }
+/**
+ * 获取头像完整 URL（若为相对路径则原样返回）
+ */
 const getAvatarUrl = (path) => {
   if (!path) return ''
   return path.startsWith('http') ? path : path
 }
-
+// ============================================================
+// 加载各类列表数据
+// ============================================================
 const loadFavorites = async () => {
   loadingFavorites.value = true
   try {
@@ -461,7 +537,13 @@ const loadReservations = async () => {
     loadingReservations.value = false
   }
 }
+// ============================================================
+// 列表项操作函数
+// ============================================================
 
+/**
+ * 取消收藏
+ */
 const removeFavorite = async (id) => {
   try {
     await axios.delete(`/favorites/${id}`)
@@ -471,7 +553,9 @@ const removeFavorite = async (id) => {
     ElMessage.error('操作失败')
   }
 }
-
+/**
+ * 删除评论
+ */
 const deleteReview = async (id) => {
   try {
     await axios.delete(`/reviews/${id}`)
@@ -481,7 +565,9 @@ const deleteReview = async (id) => {
     ElMessage.error('删除失败')
   }
 }
-
+/**
+ * 取消预约（状态设为 3-已取消）
+ */
 const cancelReservation = async (id) => {
   try {
     await axios.put(`/reservations/${id}/status`, null, { params: { status: 3 } })
@@ -491,10 +577,12 @@ const cancelReservation = async (id) => {
     ElMessage.error('操作失败')
   }
 }
-
+// ============================================================
+// 路由跳转和格式化工具
+// ============================================================
 const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
 const goToRoute = (route) => router.push(route)
-
+// 时间格式化
 const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
 const formatTimeShort = (time) => time ? new Date(time).toLocaleDateString('zh-CN') : ''
 const formatDate = (date) => {
@@ -502,11 +590,12 @@ const formatDate = (date) => {
   return new Date(date).toLocaleDateString('zh-CN')
 }
 
+// 订单状态标签类型
 const getOrderStatusType = (status) => {
   const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
   return map[status] || 'info'
 }
-
+// 预约状态标签类型
 const getReservationStatusType = (status) => {
   switch (status) {
     case 0: return 'warning'
@@ -516,7 +605,7 @@ const getReservationStatusType = (status) => {
     default: return 'default'
   }
 }
-
+// 预约状态文本
 const getReservationStatusText = (status) => {
   switch (status) {
     case 0: return '待确认'
@@ -526,12 +615,18 @@ const getReservationStatusText = (status) => {
     default: return '未知'
   }
 }
-
+// 格式化金额
 const formatMoney = (value) => {
   if (!value) return '0.00'
   return Number(value).toFixed(2)
 }
+// ============================================================
+// 加载图表数据并初始化图表
+// ============================================================
 
+/**
+ * 加载口味偏好数据（饼图）
+ */
 const loadTasteData = async () => {
   loadingTaste.value = true
   try {
@@ -541,6 +636,7 @@ const loadTasteData = async () => {
     }
   } catch (e) {
     console.error('加载口味数据失败', e)
+    // 降级模拟数据
     tasteData.value = [
       { name: '辣', value: 35, percent: 35 },
       { name: '甜', value: 20, percent: 20 },
@@ -554,7 +650,10 @@ const loadTasteData = async () => {
     nextTick(initTasteChart)
   }
 }
-
+/**
+ * 加载雷达图数据（菜系偏好）
+ * @param {number} days - 统计天数（7 或 30）
+ */
 const loadRadarData = async (days = 30) => {
   loadingRadar.value = true
   try {
@@ -579,11 +678,15 @@ const loadRadarData = async (days = 30) => {
     })
   }
 }
-
+/**
+ * 雷达图时间范围切换
+ */
 const onRangeChange = (val) => {
   loadRadarData(parseInt(val))
 }
-
+/**
+ * 加载消费频次趋势数据（折线图）
+ */
 const loadConsumeData = async () => {
   loadingConsume.value = true
   try {
@@ -598,7 +701,9 @@ const loadConsumeData = async () => {
     nextTick(initConsumeChart)
   }
 }
-
+/**
+ * 加载饮食开销分布数据（饼图）
+ */
 const loadExpenseData = async () => {
   loadingExpense.value = true
   try {
@@ -608,6 +713,7 @@ const loadExpenseData = async () => {
     }
   } catch (e) {
     console.error('加载开销数据失败', e)
+    // 降级模拟数据
     expenseData.value = [
       { name: '正餐', value: 1200 },
       { name: '奶茶甜品', value: 350 },
@@ -621,7 +727,9 @@ const loadExpenseData = async () => {
     nextTick(initExpenseChart)
   }
 }
-
+/**
+ * 加载汇总信息（用于展示总支出等）
+ */
 const loadSummary = async () => {
   try {
     const res = await axios.get('/user/stats/summary')
@@ -632,9 +740,16 @@ const loadSummary = async () => {
     console.error('加载汇总数据失败', e)
   }
 }
+// ============================================================
+// 图表初始化函数
+// ============================================================
 
+/**
+ * 初始化口味偏好饼图
+ */
 const initTasteChart = () => {
   if (!tasteChartRef.value) return
+  // 若容器尺寸为0，跳过（可能尚未渲染完成）
   if (tasteChartRef.value.clientWidth === 0 || tasteChartRef.value.clientHeight === 0) return
   if (tasteChart) {
     tasteChart.dispose()
@@ -698,11 +813,14 @@ const initTasteChart = () => {
     }]
   }
   tasteChart.setOption(option)
+  // 点击饼图跳转到搜索页并传递口味参数
   tasteChart.on('click', (params) => {
     router.push(`/search?flavor=${encodeURIComponent(params.name)}`)
   })
 }
-
+/**
+ * 初始化雷达图
+ */
 const initRadarChart = () => {
   if (!radarChartRef.value) return
   if (radarChartRef.value.clientWidth === 0 || radarChartRef.value.clientHeight === 0) return
@@ -713,7 +831,9 @@ const initRadarChart = () => {
   radarChart = echarts.init(radarChartRef.value)
   updateRadarChart()
 }
-
+/**
+ * 更新雷达图（数据变化时调用）
+ */
 const updateRadarChart = () => {
   if (!radarChart) return
   const indicators = radarData.value.indicators || ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐']
@@ -754,7 +874,9 @@ const updateRadarChart = () => {
   }
   radarChart.setOption(option)
 }
-
+/**
+ * 初始化消费频次趋势折线图
+ */
 const initConsumeChart = () => {
   if (!consumeChartRef.value) return
   if (consumeChartRef.value.clientWidth === 0 || consumeChartRef.value.clientHeight === 0) return
@@ -766,6 +888,7 @@ const initConsumeChart = () => {
   const dates = consumeData.value.dates || []
   const values = consumeData.value.values || []
   if (dates.length === 0) {
+    // 若数据为空，生成模拟数据
     const now = new Date()
     for (let i = 29; i >= 0; i--) {
       const d = new Date(now)
@@ -829,7 +952,9 @@ const initConsumeChart = () => {
   }
   consumeChart.setOption(option)
 }
-
+/**
+ * 初始化饮食开销分布饼图
+ */
 const initExpenseChart = () => {
   if (!expenseChartRef.value) return
   if (expenseChartRef.value.clientWidth === 0 || expenseChartRef.value.clientHeight === 0) return
@@ -884,14 +1009,18 @@ const initExpenseChart = () => {
   }
   expenseChart.setOption(option)
 }
-
+// ============================================================
+// 窗口 resize 处理
+// ============================================================
 const handleResize = () => {
   tasteChart?.resize()
   radarChart?.resize()
   consumeChart?.resize()
   expenseChart?.resize()
 }
-
+/**
+ * 所有图表初始化的入口（延迟执行确保 DOM 渲染完成）
+ */
 const initAllCharts = () => {
   setTimeout(() => {
     initTasteChart()
@@ -900,9 +1029,13 @@ const initAllCharts = () => {
     initExpenseChart()
   }, 300)
 }
-
+// ============================================================
+// 生命周期钩子
+// ============================================================
 onMounted(async () => {
+  // 1. 加载用户信息
   await loadProfile()
+  // 2. 并行加载所有列表
   await Promise.all([
     loadFavorites(),
     loadReviews(),
@@ -916,13 +1049,21 @@ onMounted(async () => {
     loadExpenseData(),
     loadSummary()
   ])
+  // 3. 等待 DOM 更新后初始化图表
   await nextTick()
   initAllCharts()
+  // 4. 窗口大小变化时自适应
   window.addEventListener('resize', handleResize)
 })
 </script>
 
 <style scoped>
+/* ============================================================
+   样式（scoped）
+   布局：flex 左右两栏，左侧固定宽度，右侧自适应
+   网格：四个小卡片和四个图表卡片分别使用 grid 布局
+   响应式：针对不同屏幕尺寸调整布局
+   ============================================================ */
 .profile-page {
   padding: 20px;
   height: calc(100vh - 60px);
@@ -1228,7 +1369,7 @@ onMounted(async () => {
 .info-form {
   margin-bottom: 12px;
 }
-
+/* 响应式：大屏幕下调整网格列数 */
 @media (max-width: 1400px) {
   .content-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1308,7 +1449,7 @@ onMounted(async () => {
   font-size: 11px;
   color: #999;
 }
-
+/* 对话框样式（非 scoped 但内部使用，不加穿透） */
 .dialog-item {
   display: flex;
   justify-content: space-between;

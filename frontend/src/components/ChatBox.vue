@@ -1,10 +1,34 @@
+<!--
+  ================================================================
+  聊天组件（ChatBox.vue）
+  功能：智能美食助手的核心聊天界面，支持四种智能体模式：
+    - 美食推荐（recommend）：提供餐厅推荐
+    - 路线规划（route）：规划出行路线
+    - 预算测算（budget）：计算用餐预算
+    - 避雷测评（avoidPit）：获取避雷餐厅列表
+  特性：
+    - 基于 Server-Sent Events (SSE) 流式输出
+    - 支持上下文对话和历史消息保存
+    - 根据不同模式显示对应的快捷筛选面板
+    - 位置信息自动获取（附近搜索时）
+    - 预设问题推荐
+    - 历史消息本地存储（localStorage）
+  依赖：Element Plus 组件库
+  ================================================================
+-->
 <template>
   <div class="chat-box">
+    <!-- ===== 顶部加载进度条 ===== -->
     <div v-if="isLoading" class="loading-bar">
       <div class="loading-progress"></div>
     </div>
 
     <div class="chat-content-inner">
+      <!-- ==========================================================
+             快捷筛选面板（根据不同 botType 显示）
+             ========================================================== -->
+
+      <!-- ===== 美食推荐模式 ===== -->
       <div v-if="props.botType === 'recommend'" class="quick-filters">
         <div class="filter-section">
           <span class="filter-label">📍 城市</span>
@@ -63,7 +87,7 @@
             </el-button>
           </div>
         </div>
-
+      <!-- ===== 路线规划模式 ===== -->
       <div v-if="props.botType === 'route'" class="quick-filters">
         <div class="filter-section">
           <span class="filter-label">🚀 出发地</span>
@@ -124,7 +148,7 @@
           </el-button>
         </div>
       </div>
-
+      <!-- ===== 预算测算模式 ===== -->
       <div v-if="props.botType === 'budget'" class="quick-filters">
         <div class="filter-section">
           <span class="filter-label">🍽️ 餐厅名</span>
@@ -178,7 +202,7 @@
           </el-button>
         </div>
       </div>
-
+      <!-- ===== 避雷测评模式 ===== -->
       <div v-if="props.botType === 'avoidPit'" class="quick-filters">
         <div class="filter-section">
           <span class="filter-label">📍 选择地区</span>
@@ -213,8 +237,9 @@
           </el-button>
         </div>
       </div>
-
+      <!-- ===== 消息列表 ===== -->
       <div class="messages" ref="messagesContainer">
+        <!-- 欢迎界面（无消息时） -->
         <div v-if="messages.length === 0" class="welcome">
           <p>👋 你好！我是你的智能美食助手</p>
           <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
@@ -227,15 +252,17 @@
             >{{ q }}</el-tag>
           </div>
         </div>
+        <!-- 消息列表 -->
         <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
           <div class="bubble" v-html="formatContent(msg.content)"></div>
         </div>
+        <!-- 加载中状态 -->
         <div v-if="isLoading" class="message ai">
           <div class="bubble typing">正在思考...</div>
         </div>
       </div>
     </div>
-
+    <!-- ===== 输入区 ===== -->
     <div class="input-area">
       <el-input
         v-model="userInput"
@@ -257,14 +284,24 @@
 </template>
 
 <script setup>
+/**
+ * ChatBox 组件脚本
+ * 核心功能：消息的发送与接收、流式输出、历史存储、筛选面板交互、定位集成
+ */
 import { ref, watch, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
-
+// ============================================================
+// Props 定义
+// ============================================================
 const props = defineProps({
-  initialMessage: { type: String, default: '' },
-  botType: { type: String, default: 'recommend' }
+  initialMessage: { type: String, default: '' },  // 初始消息（从外部传入）
+  botType: { type: String, default: 'recommend' }  // 智能体类型：recommend/route/budget/avoidPit
 })
+// ============================================================
+// 状态变量
+// ============================================================
 
+// 当前智能体标签
 const botLabels = {
   recommend: '美食推荐',
   route: '路线规划',
@@ -272,7 +309,7 @@ const botLabels = {
   avoidPit: '避雷测评'
 }
 const currentBotLabel = computed(() => botLabels[props.botType] || '美食推荐')
-
+// 本地存储键名（基于用户ID，实现多用户隔离）
 const getStorageKey = () => {
   const userStr = localStorage.getItem('user')
   if (userStr) {
@@ -293,41 +330,112 @@ const getPresetsKey = () => {
   }
   return 'chat_presets_guest'
 }
-
+// 消息列表
 const messages = ref([])
+// 预设问题（动态更新）
 const presetQuestions = ref([
   '推荐一家特色餐厅',
   '附近有什么好吃的？',
   '适合美食推荐的餐厅推荐'
 ])
-
+// 输入框
 const userInput = ref('')
+// 当前选中的智能体类型
 const selectedBot = ref(props.botType)
+// 加载状态（控制按钮和进度条）
 const isLoading = ref(false)
+// 消息容器 DOM 引用
 const messagesContainer = ref(null)
+// 标记是否已发送初始消息
 let initialMessageSent = false
+// 是否正在流式输出（防止并发）
 let isStreaming = false
 
-// ===== 快捷筛选选项 =====
+// ============================================================
+// 快捷筛选选项（所有模式共享/专用）
+// ============================================================
+
+// 城市选项（共用）
 const cityOptions = ref(['北京', '上海', '广州', '成都', '杭州', '西安', '长沙', '深圳'])
+// 菜系选项（推荐模式）
 const cuisineOptions = ref(['川菜', '粤菜', '北京菜', '火锅', '日料', '浙菜', '湘菜', '西北菜', '西餐'])
+// 口味选项（推荐模式）
 const tasteOptions = ref(['麻辣', '清淡', '酸甜', '鲜香', '咸香', '酱香', '香辣', '原汁原味'])
+// 价格区间（推荐模式）
 const priceOptions = ref([
   { label: '¥ 50以下', value: 'low', min: null, max: 50 },
   { label: '¥ 50-100', value: 'mid-low', min: 50, max: 100 },
   { label: '¥ 100-200', value: 'mid', min: 100, max: 200 },
   { label: '¥ 200以上', value: 'high', min: 200, max: null }
 ])
-
+// 推荐模式筛选状态
 const selectedCity = ref('')
 const selectedCuisine = ref('')
 const selectedTaste = ref('')
 const selectedPrice = ref('')
-
 const hasSelectedFilters = computed(() => {
   return selectedCity.value || selectedCuisine.value || selectedTaste.value || selectedPrice.value
 })
 
+// 路线规划模式
+const transportOptions = ref([
+  { label: '🚗 自驾', value: 'driving' },
+  { label: '🚌 公共交通', value: 'transit' },
+  { label: '🚶 步行', value: 'walking' },
+  { label: '🚲 骑行', value: 'cycling' }
+])
+const routeOrigin = ref('')
+const routeDestination = ref('')
+const selectedTransport = ref('')
+const hasRouteInput = computed(() => {
+  return routeOrigin.value || routeDestination.value || selectedTransport.value
+})
+
+// 预算测算模式
+const restaurantOptions = ref([
+  '海底捞火锅', '全聚德烤鸭', '四季民福烤鸭店', '粤味轩', '老四川火锅',
+  '川味观', '樱之味日料', '杭帮菜馆', '湘味人家', '潮汕牛肉火锅'
+])
+const peopleOptions = ref([
+  { label: '👤 1人', value: 1 },
+  { label: '👥 2人', value: 2 },
+  { label: '👨‍👩‍👧 3-4人', value: 4 },
+  { label: '👨‍👩‍👧‍👦 5-6人', value: 6 },
+  { label: '👨‍👩‍👧‍👦‍👦 7-10人', value: 10 },
+  { label: '👥 10人以上', value: 15 }
+])
+const purposeOptions = ref([
+  { label: '🍱 日常用餐', value: 'daily' },
+  { label: '🎂 生日聚会', value: 'birthday' },
+  { label: '💼 商务宴请', value: 'business' },
+  { label: '❤️ 情侣约会', value: 'date' },
+  { label: '👨‍👩‍👧 家庭聚餐', value: 'family' },
+  { label: '🎉 朋友聚会', value: 'friends' }
+])
+const budgetRestaurant = ref('')
+const selectedPeople = ref('')
+const selectedPurpose = ref('')
+const hasBudgetInput = computed(() => {
+  return budgetRestaurant.value || selectedPeople || selectedPurpose.value
+})
+
+// 避雷测评模式
+const avoidTypes = ref([
+  { label: '💸 价格虚高', value: 'price' },
+  { label: '🍝 菜品难吃', value: 'food' },
+  { label: '😠 服务差', value: 'service' },
+  { label: '🐭 卫生差', value: 'hygiene' },
+  { label: '⏰ 排队久', value: 'queue' },
+  { label: '🎭 名不符实', value: 'fake' }
+])
+const selectedAvoidCity = ref('')
+const selectedAvoidType = ref('')
+const hasAvoidInput = computed(() => {
+  return selectedAvoidCity.value || selectedAvoidType.value
+})
+// ============================================================
+// 推荐模式筛选交互函数
+// ============================================================
 const selectCity = (city) => {
   selectedCity.value = selectedCity.value === city ? '' : city
 }
@@ -350,7 +458,9 @@ const resetFilters = () => {
   selectedTaste.value = ''
   selectedPrice.value = ''
 }
-
+// ============================================================
+// 快速推荐（调用后端接口获取推荐餐厅）
+// ============================================================
 const quickRecommend = async () => {
   isLoading.value = true
   
@@ -411,23 +521,9 @@ const getFilterSummary = () => {
   }
   return `推荐条件：${parts.join('，')}`
 }
-
-// ===== 路线规划快捷选项 =====
-const transportOptions = ref([
-  { label: '🚗 自驾', value: 'driving' },
-  { label: '🚌 公共交通', value: 'transit' },
-  { label: '🚶 步行', value: 'walking' },
-  { label: '🚲 骑行', value: 'cycling' }
-])
-
-const routeOrigin = ref('')
-const routeDestination = ref('')
-const selectedTransport = ref('')
-
-const hasRouteInput = computed(() => {
-  return routeOrigin.value || routeDestination.value || selectedTransport.value
-})
-
+// ============================================================
+// 路线规划快捷交互
+// ============================================================
 const selectTransport = (mode) => {
   selectedTransport.value = selectedTransport.value === mode ? '' : mode
 }
@@ -509,43 +605,12 @@ const getTransportLabel = (mode) => {
   const transport = transportOptions.value.find(t => t.value === mode)
   return transport ? transport.label : ''
 }
-
-// ===== 预算测算快捷选项 =====
-const restaurantOptions = ref([
-  '海底捞火锅', '全聚德烤鸭', '四季民福烤鸭店', '粤味轩', '老四川火锅', 
-  '川味观', '樱之味日料', '杭帮菜馆', '湘味人家', '潮汕牛肉火锅'
-])
-
-const peopleOptions = ref([
-  { label: '👤 1人', value: 1 },
-  { label: '👥 2人', value: 2 },
-  { label: '👨‍👩‍👧 3-4人', value: 4 },
-  { label: '👨‍👩‍👧‍👦 5-6人', value: 6 },
-  { label: '👨‍👩‍👧‍👦‍👦 7-10人', value: 10 },
-  { label: '👥 10人以上', value: 15 }
-])
-
-const purposeOptions = ref([
-  { label: '🍱 日常用餐', value: 'daily' },
-  { label: '🎂 生日聚会', value: 'birthday' },
-  { label: '💼 商务宴请', value: 'business' },
-  { label: '❤️ 情侣约会', value: 'date' },
-  { label: '👨‍👩‍👧 家庭聚餐', value: 'family' },
-  { label: '🎉 朋友聚会', value: 'friends' }
-])
-
-const budgetRestaurant = ref('')
-const selectedPeople = ref('')
-const selectedPurpose = ref('')
-
-const hasBudgetInput = computed(() => {
-  return budgetRestaurant.value || selectedPeople || selectedPurpose.value
-})
-
+// ============================================================
+// 预算测算快捷交互
+// ============================================================
 const selectPeople = (num) => {
   selectedPeople.value = selectedPeople.value === num ? '' : num
 }
-
 const selectPurpose = (purpose) => {
   selectedPurpose.value = selectedPurpose.value === purpose ? '' : purpose
 }
@@ -630,22 +695,9 @@ const getBudgetSummary = () => {
   return `预算测算：${parts.join('，')}`
 }
 
-// ===== 避雷测评快捷选项 =====
-const avoidTypes = ref([
-  { label: '💸 价格虚高', value: 'price' },
-  { label: '🍝 菜品难吃', value: 'food' },
-  { label: '😠 服务差', value: 'service' },
-  { label: '🐭 卫生差', value: 'hygiene' },
-  { label: '⏰ 排队久', value: 'queue' },
-  { label: '🎭 名不符实', value: 'fake' }
-])
-
-const selectedAvoidCity = ref('')
-const selectedAvoidType = ref('')
-
-const hasAvoidInput = computed(() => {
-  return selectedAvoidCity.value || selectedAvoidType.value
-})
+// ============================================================
+// 避雷测评快捷交互
+// ============================================================
 
 const selectAvoidCity = (city) => {
   selectedAvoidCity.value = selectedAvoidCity.value === city ? '' : city
@@ -714,12 +766,16 @@ const getAvoidSummary = () => {
   const type = avoidTypes.value.find(t => t.value === selectedAvoidType.value)
   return `避雷测评：${selectedAvoidCity.value} ${type ? '，' + type.label : ''}`
 }
+// ============================================================
+// 工具函数
+// ============================================================
 
+// 格式化消息内容（换行转 <br>）
 const formatContent = (content) => {
   if (!content) return ''
   return content.replace(/\n/g, '<br>')
 }
-
+// 滚动到消息列表底部
 const scrollToBottom = () => {
   nextTick(() => {
     if (messagesContainer.value) {
@@ -728,6 +784,7 @@ const scrollToBottom = () => {
   })
 }
 
+// 加载当前用户的消息历史
 const loadCurrentMessages = () => {
   const saved = localStorage.getItem(getStorageKey())
   if (saved) {
@@ -735,6 +792,7 @@ const loadCurrentMessages = () => {
   }
 }
 
+// 监听消息变化，自动保存到 localStorage
 watch(messages, (newMessages) => {
   if (newMessages.length > 0) {
     localStorage.setItem(getStorageKey(), JSON.stringify(newMessages))
@@ -744,7 +802,9 @@ watch(messages, (newMessages) => {
   }
 }, { deep: true })
 
-// ===== 定位相关 =====
+// ============================================================
+// 定位相关（高德地图逆地理编码）
+// ============================================================
 const getUserPosition = () => {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
@@ -763,7 +823,7 @@ const getUserPosition = () => {
 
 const getAddressFromCoords = async (lat, lng) => {
   try {
-    const key = 'd25efe01f7c467538b9c8efd59c4f601'
+    const key = 'd25efe01f7c467538b9c8efd59c4f601'    // 高德地图 Web API Key
     const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`
     const res = await fetch(url)
     const data = await res.json()
@@ -776,14 +836,16 @@ const getAddressFromCoords = async (lat, lng) => {
     return null
   } catch { return null }
 }
-
+// 判断用户消息是否需要获取位置（包含附近、周边等关键词）
 const needLocation = (text) => {
   if (!text) return false
   const keywords = ['附近', '周边', '当前位置', '附近有什么', '离我', '在这里', '我附近', '旁边的', '周围的']
   return keywords.some(kw => text.includes(kw))
 }
 
-// ===== 预设问题处理 =====
+// ============================================================
+// 预设问题提取与处理
+// ============================================================
 const extractPresets = (reply) => {
   const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
   if (match) {
@@ -828,7 +890,9 @@ function askPresetQuestion(question) {
   sendMessage()
 }
 
-// ===== 核心发送消息（流式，逐字显示） =====
+// ============================================================
+// 核心发送消息（流式 SSE）
+// ============================================================
 async function sendMessage() {
   if (!userInput.value.trim() || isLoading.value) return
   if (isStreaming) {
@@ -837,7 +901,7 @@ async function sendMessage() {
   }
 
   let userMsg = userInput.value
-
+  // 如果消息包含位置关键词，尝试获取浏览器定位
   if (needLocation(userMsg)) {
     try {
       const pos = await getUserPosition()
@@ -851,16 +915,17 @@ async function sendMessage() {
       }
     } catch (e) { /* ignore */ }
   }
-
+  // 添加用户消息
   messages.value.push({ role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
   isStreaming = true
-
+  // 在消息列表末尾添加一个占位 AI 消息（内容逐步填充）
   const aiMsgIndex = messages.value.length
   messages.value.push({ role: 'ai', content: '' })
 
   try {
+    // 调用后端流式 API（Server-Sent Events）
     const response = await fetch(`/api/ai/chat/stream?botType=${selectedBot.value}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -897,7 +962,7 @@ async function sendMessage() {
         try {
           const parsed = JSON.parse(data)
 
-          // ✅ 关键修复：只使用 content 字段，忽略 reasoning_content
+          // 关键：只处理 type === 'answer' 的内容，忽略 reasoning_content 等
           if (parsed.type === 'answer') {
             // content 可能是字符串，也可能是空
             const text = parsed.content || ''
@@ -914,7 +979,7 @@ async function sendMessage() {
       }
     }
 
-    // 流结束
+    // 流结束，处理最终内容
     const finalReply = messages.value[aiMsgIndex].content
     if (finalReply) {
       extractPresets(finalReply)
@@ -943,12 +1008,9 @@ async function sendMessage() {
   }
 }
 
-// ===== 组件卸载时，不取消请求 =====
-onBeforeUnmount(() => {
-  // 什么都不做，让请求继续
-})
-
-// ===== 清空消息 =====
+// ============================================================
+// 暴露给父组件的方法
+// ============================================================
 const clearMessages = () => {
   messages.value = []
   presetQuestions.value = ['推荐一家特色餐厅', '附近有什么好吃的？', '适合美食推荐的餐厅推荐']
@@ -971,8 +1033,9 @@ defineExpose({
   loadHistoryMessages,
   messages
 })
-
-// ===== 监听 initialMessage =====
+// ============================================================
+// 监听初始消息（从父组件传入）
+// ============================================================
 watch(() => props.initialMessage, (newVal) => {
   if (newVal && newVal.trim() && !initialMessageSent) {
     initialMessageSent = true
@@ -982,7 +1045,9 @@ watch(() => props.initialMessage, (newVal) => {
     })
   }
 }, { immediate: true })
-
+// ============================================================
+// 监听 botType 变化，更新预设问题
+// ============================================================
 watch(() => props.botType, (newVal) => {
   if (newVal) {
     selectedBot.value = newVal
@@ -990,7 +1055,9 @@ watch(() => props.botType, (newVal) => {
     presetQuestions.value = [`推荐一家特色餐厅`, `附近有什么好吃的？`, `适合${botNames[newVal] || ''}的餐厅推荐`]
   }
 }, { immediate: true })
-
+// ============================================================
+// 生命周期
+// ============================================================
 onMounted(() => {
   loadCurrentMessages()
   if (window.__pendingStream) {
@@ -998,9 +1065,16 @@ onMounted(() => {
   }
   scrollToBottom()
 })
+// ===== 组件卸载时，不取消请求 =====
+onBeforeUnmount(() => {
+  // 什么都不做，让请求继续
+})
 </script>
 
 <style scoped>
+/* ============================================================
+   ChatBox 样式（scoped）
+   ============================================================ */
 .chat-box {
   display: flex;
   flex-direction: column;
@@ -1018,7 +1092,7 @@ onMounted(() => {
   min-height: 0;
   overflow: hidden;
 }
-
+/* 加载进度条 */
 .loading-bar {
   position: absolute;
   top: 0;
@@ -1054,7 +1128,7 @@ onMounted(() => {
   border-radius: 0 0 8px 8px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.05);
 }
-
+/* 消息列表 */
 .messages {
   flex: 1;
   overflow-y: auto;
@@ -1069,7 +1143,7 @@ onMounted(() => {
 }
 .welcome p { margin: 8px 0; }
 .hint { font-size: 13px; color: #999; }
-
+/* 快捷筛选面板 */
 .quick-filters {
   background: #fff;
   border-radius: 12px;
@@ -1147,7 +1221,7 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 6px;
 }
-
+/* 预设问题标签 */
 .preset-questions {
   display: flex;
   flex-wrap: wrap;
@@ -1166,6 +1240,7 @@ onMounted(() => {
   background: #e67e22;
   color: #fff;
 }
+/* 消息气泡 */
 .message {
   display: flex;
   margin-bottom: 14px;
@@ -1194,6 +1269,7 @@ onMounted(() => {
   color: #999;
   font-style: italic;
 }
+/* 输入区 */
 .input-area {
   display: flex;
   gap: 12px;
