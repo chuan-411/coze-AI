@@ -318,6 +318,10 @@ const orderAmount = ref(0)
 const orderRemark = ref('')
 const orderSubmitting = ref(false)
 
+const isLoggedIn = () => {
+  return localStorage.getItem('token') !== null
+}
+
 const reserveVisible = ref(false)
 const reserveSubmitting = ref(false)
 const reserveFormRef = ref()
@@ -439,6 +443,11 @@ const checkFavorite = async () => {
 
 // ===== 切换收藏 =====
 const toggleFavorite = async () => {
+  if (!isLoggedIn()) {
+    ElMessage.warning('请先登录后再收藏')
+    router.push('/login')
+    return
+  }
   try {
     if (isFavorited.value) {
       await axios.delete(`/favorites/${restaurantId.value}`)
@@ -456,6 +465,11 @@ const toggleFavorite = async () => {
 
 // ===== 发表评论 =====
 const submitReview = async () => {
+  if (!isLoggedIn()) {
+    ElMessage.warning('请先登录后再发表评论')
+    router.push('/login')
+    return
+  }
   if (newRating.value === 0 || !newComment.value.trim()) {
     ElMessage.warning('请选择评分并输入评论内容')
     return
@@ -552,11 +566,21 @@ const submitOrder = async () => {
 
 // ===== 打开预约弹窗 =====
 const openReserveDialog = () => {
+  if (!isLoggedIn()) {
+    ElMessage.warning('请先登录后再预约')
+    router.push('/login')
+    return
+  }
   reserveVisible.value = true
 }
 
 // ===== 提交预约 =====
 const submitReserve = async () => {
+  if (!isLoggedIn()) {
+    ElMessage.warning('请先登录后再预约')
+    router.push('/login')
+    return
+  }
   if (!reserveFormRef.value) return
   await reserveFormRef.value.validate()
   reserveSubmitting.value = true

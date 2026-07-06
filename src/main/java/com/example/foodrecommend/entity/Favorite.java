@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("favorite")
+@TableName(value = "favorite", autoResultMap = true)
 public class Favorite {
 
     @TableId(type = IdType.AUTO)

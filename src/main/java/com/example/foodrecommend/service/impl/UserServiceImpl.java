@@ -81,14 +81,15 @@ public class UserServiceImpl implements UserService {
         if (deletedUser != null) {
             //加密新密码
             String encryptedPassword = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
-            // 恢复账号时，重置审核状态为 pending（需新注册审核）
-            userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, LocalDateTime.now());
+            // 恢复账号时，管理员和商家角色自动通过审核，普通用户需要审核
+            String auditStatus = "manager".equals(userRole) || "boss".equals(userRole) ? "approved" : "pending";
+            userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, auditStatus, LocalDateTime.now());
             //更新内存对象
             deletedUser.setPassword(encryptedPassword);
             deletedUser.setEmail(email);
             deletedUser.setRole(userRole);
             deletedUser.setIsDeleted(0);
-            deletedUser.setAuditStatus("pending");
+            deletedUser.setAuditStatus(auditStatus);
             deletedUser.setUpdateTime(LocalDateTime.now());
             return deletedUser;
         }
@@ -98,7 +99,8 @@ public class UserServiceImpl implements UserService {
         user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
         user.setEmail(email);
         user.setRole(userRole);
-        user.setAuditStatus("pending");   // 默认待审核
+        // 管理员和商家角色自动通过审核，普通用户需要审核
+        user.setAuditStatus("manager".equals(userRole) || "boss".equals(userRole) ? "approved" : "pending");
         user.setIsDeleted(0);
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
@@ -129,7 +131,7 @@ public class UserServiceImpl implements UserService {
         if (!encrypted.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
-        //3.检查审核状态
+        //3.检查审核状态（所有用户都需要通过审核）
         if (!"approved".equals(user.getAuditStatus())) {
             throw new RuntimeException("账号尚未通过审核，请联系管理员");
         }
