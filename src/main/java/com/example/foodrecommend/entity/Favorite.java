@@ -22,4 +22,8 @@ public class Favorite {
     @TableField(fill = FieldFill.INSERT)
     @Schema(description = "收藏时间", example = "2026-07-01T10:00:00")
     private LocalDateTime createTime;
+
+    @TableLogic
+    @Schema(description = "是否删除（0-正常，1-删除）", example = "0")
+    private Integer isDeleted;
 }
