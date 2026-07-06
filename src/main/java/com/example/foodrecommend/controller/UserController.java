@@ -1,5 +1,6 @@
 package com.example.foodrecommend.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
@@ -118,22 +119,28 @@ public class UserController {
             return ApiResult.error("原密码错误");
         }
     }
-    //接口4：获取用户评论列表
+    //接口4：获取用户评论列表（分页）
 
     /**
-     *
+     * 获取用户评论列表（支持分页）
+     * 
      * @param request HTTP请求对象（获取userId）
-     * @return ApiResult<List<Review>> 评论列表
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Review>> 分页评论列表
      */
     @GetMapping("/reviews")
-    public ApiResult<List<Review>> getUserReviews(HttpServletRequest request) {
+    public ApiResult<Page<Review>> getUserReviews(
+            HttpServletRequest request,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
         //1. 获取当前登录用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        //2.查询用户的所有评论
-        List<Review> reviews = reviewService.getUserReviews(userId);
+        //2.查询用户的所有评论（分页）
+        Page<Review> reviews = reviewService.getUserReviews(userId, pageNum, pageSize);
         //3.返回评论列表
         return ApiResult.success(reviews);
     }

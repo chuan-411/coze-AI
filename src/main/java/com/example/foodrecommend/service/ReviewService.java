@@ -1,5 +1,6 @@
 package com.example.foodrecommend.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.model.dto.ReviewDTO;
 
@@ -21,6 +22,9 @@ public interface ReviewService {
 
     // 获取某个用户的所有评论
     List<Review> getUserReviews(Long userId);
+    
+    // 获取某个用户的所有评论（分页）
+    Page<Review> getUserReviews(Long userId, Integer pageNum, Integer pageSize);
 
     // 获取所有评论（管理员用）
     List<Review> listAll();

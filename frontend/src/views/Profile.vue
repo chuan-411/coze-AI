@@ -411,7 +411,7 @@ const loadReviews = async () => {
   try {
     const res = await axios.get('/user/reviews')
     if (res.data.code === 200) {
-      reviews.value = res.data.data || []
+      reviews.value = res.data.data?.records || res.data.data || []
     }
   } finally {
     loadingReviews.value = false
@@ -422,7 +422,7 @@ const loadSuggestions = async () => {
   try {
     const res = await axios.get('/suggestion/my')
     if (res.data.code === 200) {
-      suggestions.value = res.data.data || []
+      suggestions.value = res.data.data?.records || res.data.data || []
     }
   } finally {
     loadingSuggestions.value = false
@@ -433,7 +433,7 @@ const loadUserFeedbacks = async () => {
   try {
     const res = await axios.get('/feedback/user')
     if (res.data.code === 200) {
-      userFeedbacks.value = res.data.data || []
+      userFeedbacks.value = res.data.data?.records || res.data.data || []
     }
   } finally {
     loadingFeedbacks.value = false
@@ -444,7 +444,7 @@ const loadOrders = async () => {
   try {
     const res = await axios.get('/orders/my')
     if (res.data.code === 200) {
-      orders.value = res.data.data || []
+      orders.value = res.data.data?.records || res.data.data || []
     }
   } finally {
     loadingOrders.value = false
@@ -455,7 +455,7 @@ const loadReservations = async () => {
   try {
     const res = await axios.get('/reservations/my')
     if (res.data.code === 200) {
-      reservations.value = res.data.data || []
+      reservations.value = res.data.data?.records || res.data.data || []
     }
   } finally {
     loadingReservations.value = false

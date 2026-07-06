@@ -1,6 +1,7 @@
 package com.example.foodrecommend.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -95,6 +96,32 @@ public class ReviewServiceImpl implements ReviewService {
         }
         
         return reviews;
+    }
+
+    @Override
+    public Page<Review> getUserReviews(Long userId, Integer pageNum, Integer pageSize) {
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Review::getUserId, userId)
+                .orderByDesc(Review::getCreateTime);
+        Page<Review> page = new Page<>(pageNum, pageSize);
+        reviewMapper.selectPage(page, wrapper);
+        
+        List<Review> reviews = page.getRecords();
+        if (!reviews.isEmpty()) {
+            List<Long> restaurantIds = reviews.stream()
+                    .map(Review::getRestaurantId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+            Map<Long, String> restaurantMap = restaurants.stream()
+                    .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+            
+            reviews.forEach(review -> {
+                review.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
+            });
+        }
+        
+        return page;
     }
 
     // ----- 管理员端方法 -----
