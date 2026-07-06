@@ -572,13 +572,16 @@ const loadNearbyMap = async () => {
       }
     }
     if (!city) {
-      try {
-        const profileRes = await axios.get('/user/profile')
-        if (profileRes.data.code === 200 && profileRes.data.data) {
-          city = profileRes.data.data.preferCity || ''
+      const token = localStorage.getItem('token')
+      if (token) {
+        try {
+          const profileRes = await axios.get('/user/profile')
+          if (profileRes.data.code === 200 && profileRes.data.data) {
+            city = profileRes.data.data.preferCity || ''
+          }
+        } catch (e) {
+          console.log('获取城市信息失败')
         }
-      } catch (e) {
-        console.log('未登录，不获取城市信息')
       }
     }
     userCity.value = city

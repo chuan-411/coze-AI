@@ -23,7 +23,7 @@
           <template v-else>
             <el-menu-item index="/">首页</el-menu-item>
             <el-menu-item index="/search">搜索</el-menu-item>
-            <el-menu-item index="/chat">AI助手</el-menu-item>
+            <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
             <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
           </template>
         </el-menu>

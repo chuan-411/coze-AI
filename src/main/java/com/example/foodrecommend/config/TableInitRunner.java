@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-// 初始化建议表和反馈表
+
 @Component
 public class TableInitRunner implements CommandLineRunner {
 
@@ -13,12 +13,12 @@ public class TableInitRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        createSuggestionTable();   // 建议表
-        createFeedbackTable();   //反馈表
-        addRestaurantBusinessStatusColumns();   //向餐厅表添加营业状态相关的新字段
-        addIsDeletedColumnToFavorite();   //向收藏表添加逻辑删除字段
-        addAuditStatusColumnToUser();   //向用户表添加审核状态字段
-        fixAdminAndBossAuditStatus();   //修复管理员和商家角色的审核状态
+        createSuggestionTable();
+        createFeedbackTable();
+        addRestaurantBusinessStatusColumns();
+        addIsDeletedColumnToFavorite();
+        addAuditStatusColumnToUser();
+        fixAdminAndBossAuditStatus();
         System.out.println("===== 数据库初始化完成 =====");
     }
 
@@ -70,7 +70,7 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("索引 " + indexName + " 已存在或创建失败: " + e.getMessage());
         }
     }
-// 向餐厅表添加三个新字段（营业状态、开门时间、关门时间）
+
     private void addRestaurantBusinessStatusColumns() {
         try {
             addColumnIfNotExists("restaurant", "business_status", "INT DEFAULT 1 COMMENT '营业状态：0-休息中，1-营业中'");
@@ -81,7 +81,7 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("restaurant表字段添加失败或已存在: " + e.getMessage());
         }
     }
-// 安全的添加字段（如果字段不存在则添加，防止重复）
+
     private void addColumnIfNotExists(String tableName, String columnName, String columnDefinition) {
         try {
             String checkSql = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
