@@ -16,7 +16,8 @@ public class TableInitRunner implements CommandLineRunner {
         createSuggestionTable();   // 建议表
         createFeedbackTable();   //反馈表
         addRestaurantBusinessStatusColumns();   //向餐厅表添加营业状态相关的新字段
-        System.out.println("===== 建议表和反馈表初始化完成 =====");
+        addUserAuditStatusColumn();   //向用户表添加审核状态字段
+        System.out.println("===== 数据库表初始化完成 =====");
     }
 
     private void createSuggestionTable() {
@@ -92,6 +93,20 @@ public class TableInitRunner implements CommandLineRunner {
             }
         } catch (Exception e) {
             System.out.println("添加字段 " + columnName + " 失败: " + e.getMessage());
+        }
+    }
+
+    private void addUserAuditStatusColumn() {
+        try {
+            addColumnIfNotExists("user", "audit_status", "VARCHAR(20) DEFAULT 'pending' COMMENT '审核状态: pending-待审核, approved-已通过, rejected-已拒绝'");
+            String updateSql = "UPDATE `user` SET `audit_status` = 'approved' WHERE `is_deleted` = 0 AND (`audit_status` IS NULL OR `audit_status` != 'approved')";
+            int updated = jdbcTemplate.update(updateSql);
+            if (updated > 0) {
+                System.out.println("已更新 " + updated + " 个用户的审核状态为 approved");
+            }
+            System.out.println("===== user表审核状态字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("user表审核状态字段添加失败或已存在: " + e.getMessage());
         }
     }
 }
