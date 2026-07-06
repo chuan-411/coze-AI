@@ -1,4 +1,17 @@
 <template>
+  <!--
+      ============================================================
+      首页组件
+      功能模块：
+        1. 顶部横幅（Hero）：显示统计数据和探索入口
+        2. 平台公告：滚动展示最新公告
+        3. 菜品上新轮播：推荐新菜，带图片和价格
+        4. 美食排行榜：月销量榜和收藏量榜（各TOP5）
+        5. 美食地图：基于用户城市展示附近餐厅坐标点
+        6. 季节美食趋势：显示当前季节推荐 + ECharts折线图
+        7. 用户建议提交：收集用户反馈
+      ============================================================
+    -->
   <div class="home-page">
     <!-- ===== 顶部横幅 AI 智能美食推荐 ===== -->
     <div class="hero">
@@ -8,6 +21,7 @@
         <el-button type="primary" class="hero-btn" @click="goSearch">开始探索 →</el-button>
       </div>
       <div class="hero-right">
+        <!-- 统计卡片：收录餐厅数、菜系种类、覆盖城市 -->
         <div class="stat-card">
           <div class="stat-num">{{ totalRestaurants }}</div>
           <div class="stat-label">收录餐厅</div>
@@ -30,10 +44,9 @@
         <span class="section-tip">最新动态 · 一手掌握</span>
       </div>
       <div class="notice-scroll">
-        <div
-          class="notice-item"
-          @click="openNotice(latestNotice)"
-        >
+        <!-- 点击公告弹窗显示完整内容 -->
+        <div class="notice-item" @click="openNotice(latestNotice)">
+          <!-- 新公告徽章（3天内发布） -->
           <div class="notice-badge" :class="getNoticeBadge(latestNotice)">新</div>
           <div class="notice-content">
             <div class="notice-title">{{ latestNotice.title }}</div>
@@ -55,6 +68,7 @@
         <h2>🔥 菜品上新</h2>
         <span class="section-tip">今日招牌 · 美味首发</span>
       </div>
+      <!-- Element Plus 卡片风格轮播 -->
       <el-carousel
         height="500px"
         :autoplay="true"
@@ -65,6 +79,7 @@
         <el-carousel-item v-for="dish in newDishes" :key="dish.id" @click="goDetail(dish.id)">
           <div class="carousel-slide">
             <div class="carousel-image-wrap">
+              <!-- 图片加载失败时显示占位图（由 getImage 处理） -->
               <img :src="getImage(dish)" :alt="dish.dishName" class="carousel-image" />
               <div class="carousel-overlay"></div>
             </div>
@@ -148,6 +163,7 @@
         <el-tag v-else type="warning" size="small" class="city-tag">未设置城市，请在个人中心设置</el-tag>
       </div>
       <div class="map-wrap">
+        <!-- 地图容器（使用网格背景和虚拟坐标） -->
         <div class="map-box" ref="mapBoxRef">
           <!-- 网格地图背景 -->
           <div class="map-grid-bg"></div>
@@ -300,6 +316,16 @@
 </template>
 
 <script setup>
+// ============================================================
+// 组合式 API 脚本
+// 功能：
+//   1. 加载各类数据（统计、公告、新品、排行榜、地图、季节趋势）
+//   2. 渲染 ECharts 图表
+//   3. 处理用户交互（跳转、弹窗、建议提交）
+//   4. 图片 URL 处理（兼容后端返回的多种格式）
+// ============================================================
+
+// ----- 导入依赖 -----
 import { ref, onMounted, onBeforeUnmount, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -307,6 +333,9 @@ import axios from '../utils/request'
 import * as echarts from 'echarts'
 
 const router = useRouter()
+// ============================================================
+// 响应式数据
+// ============================================================
 
 // ===== 基础统计 =====
 const totalRestaurants = ref(0)
@@ -330,18 +359,18 @@ const salesTop5 = ref([])
 const favoritesTop5 = ref([])
 
 // ===== 地图 =====
-const nearbyShops = ref([])
-const activeShopId = ref(null)
-const hoverShop = ref(null)
-const userCity = ref('')
-const mapBoxRef = ref(null)
-
+const nearbyShops = ref([])   // 附近餐厅列表（含坐标 x, y, index）
+const activeShopId = ref(null)   // 当前选中的店铺ID（高亮右侧卡片）
+const hoverShop = ref(null)   // 鼠标悬浮的店铺（显示工具提示）
+const userCity = ref('')   // 当前用户偏好城市
+const mapBoxRef = ref(null)  // 地图 DOM 引用，用于计算 tooltip 位置
+// 工具提示样式（根据坐标自动调整显示位置，防止溢出）
 const tooltipStyle = computed(() => {
   if (!hoverShop.value) return {}
   const { x, y } = hoverShop.value
   const tooltipWidth = 240
   const tooltipHeight = 160
-
+  // 获取地图容器实际宽高
   let mapWidth = 680
   let mapHeight = 480
   if (mapBoxRef.value) {
@@ -349,17 +378,17 @@ const tooltipStyle = computed(() => {
     mapWidth = rect.width
     mapHeight = rect.height
   }
-
+  // 计算坐标对应的像素位置
   const pointX = (x / 100) * mapWidth
   const pointY = (y / 100) * mapHeight
-
+  // 默认偏移量（向右下展开）
   let transformX = 20
   let transformY = -50
-
+  // 如果右侧空间不足，向左展开
   if (pointX + tooltipWidth + 20 > mapWidth) {
     transformX = -(tooltipWidth + 20)
   }
-
+  // 如果底部空间不足，向上展开
   if (pointY + tooltipHeight + 20 > mapHeight) {
     transformY = -(tooltipHeight + 20)
   }
@@ -370,13 +399,15 @@ const tooltipStyle = computed(() => {
     transform: `translate(${transformX}px, ${transformY}px)`
   }
 })
-
+// 点击地图卡片跳转详情页
 const openShop = (shop) => {
   activeShopId.value = shop.id
   router.push(`/restaurant/${shop.id}`)
 }
 
-// ===== 当前季节 =====
+// ============================================================
+// 季节数据（根据当前月份自动计算）
+// ============================================================
 const currentMonth = new Date().getMonth() + 1
 const currentSeason = computed(() => getSeasonByMonth(currentMonth))
 
@@ -437,25 +468,32 @@ function getSeasonByMonth(m) {
   }
 }
 
-// ===== 季节折线图 =====
+// ============================================================
+// 季节折线图 (ECharts)
+// ============================================================
 const seasonChartRef = ref(null)
 let seasonChartInstance = null
 
-// ===== 【核心修复】图片渲染函数 =====
+// ============================================================
+// 图片 URL 处理函数（兼容多种后端返回格式）
+// ============================================================
 const getImage = (item) => {
   if (!item) return ''
   const imageUrl = item.imageUrl || ''
   if (!imageUrl) {
+    // 无图片时使用 picsum 占位图
     return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
   }
   if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
-    return imageUrl
+    return imageUrl  // 完整 URL 直接返回
   }
+  // 若为相对路径（/uploads/... 或 uploads/...）
   const urls = imageUrl.split(',').filter(url => url.trim())
   if (urls.length === 0) {
     return `https://picsum.photos/seed/${item.id || 'food'}/500/320`
   }
   let first = urls[0].trim()
+  // 若以 '/' 开头，补全后端地址
   if (first.startsWith('/')) {
     first = `http://localhost:8081${first}`
   } else {
@@ -464,11 +502,15 @@ const getImage = (item) => {
   return first
 }
 
-// ===== 路由跳转 =====
+// ============================================================
+// 路由跳转辅助函数
+// ============================================================
 const goSearch = () => router.push('/search')
 const goDetail = (id) => router.push(`/restaurant/${id}`)
 
-// ===== 公告相关函数 =====
+// ============================================================
+// 公告相关函数
+// ============================================================
 const loadNotices = async () => {
   try {
     const res = await axios.get('/notices/public') // 获取已发布的公告
@@ -477,16 +519,15 @@ const loadNotices = async () => {
     }
   } catch (e) {
     console.error('加载公告失败', e)
-    // 模拟数据（方便开发）
+    // 开发环境降级：使用模拟数据
     notices.value = [
       { id: 1, title: '系统升级维护通知', content: '平台将于6月30日22:00-24:00进行升级，届时将暂停服务，请谅解。', createTime: '2026-06-28 10:00:00', status: 1 },
       { id: 2, title: '新增5家成都特色餐厅', content: '新增川西坝子、蜀九香等5家成都地道餐厅，欢迎体验。', createTime: '2026-06-27 15:30:00', status: 1 }
     ]
   }
 }
-
+// 点击公告弹窗显示完整内容
 const openNotice = (notice) => {
-  // 弹窗展示完整公告内容
   ElMessage({
     message: `📢 ${notice.title}\n\n${notice.content}`,
     type: 'info',
@@ -495,17 +536,17 @@ const openNotice = (notice) => {
     customClass: 'notice-message'
   })
 }
-
+// 截取内容预览（超长省略）
 const truncateContent = (text, maxLen) => {
   if (!text) return ''
   return text.length > maxLen ? text.slice(0, maxLen) + '...' : text
 }
-
+// 格式化时间
 const formatTime = (time) => {
   if (!time) return ''
   return new Date(time).toLocaleString('zh-CN', { hour12: false })
 }
-
+// 判断公告是否为“新”（发布时间在3天内）
 const getNoticeBadge = (notice) => {
   // 3天内的公告标记为"新"
   const createTime = new Date(notice.createTime)
@@ -514,7 +555,11 @@ const getNoticeBadge = (notice) => {
   return diff <= 3 ? 'new' : ''
 }
 
-// ===== 加载数据 =====
+// ============================================================
+// 数据加载函数
+// ============================================================
+
+// 加载统计信息（通过分页接口获取总数）
 const loadStats = async () => {
   try {
     const [restRes, cityRes, cuisineRes] = await Promise.all([
@@ -527,12 +572,13 @@ const loadStats = async () => {
     totalCuisines.value = (cuisineRes.data.data || []).length
   } catch (e) {
     console.error('加载统计失败', e)
+    // 模拟降级数据
     totalRestaurants.value = 69
     totalCities.value = 11
     totalCuisines.value = 15
   }
 }
-
+// 加载菜品上新
 const loadNewDishes = async () => {
   try {
     const res = await axios.get('/restaurants/new-dishes')
@@ -548,6 +594,7 @@ const loadNewDishes = async () => {
   }
 }
 
+// 加载排行榜（销量榜和收藏榜）
 const loadRankings = async () => {
   try {
     const [salesRes, favRes] = await Promise.all([
@@ -560,9 +607,10 @@ const loadRankings = async () => {
     console.error('加载排行榜失败', e)
   }
 }
-
+// 加载附近餐厅地图数据（根据用户城市）
 const loadNearbyMap = async () => {
   try {
+    // 尝试从 localStorage 获取用户城市
     let city = ''
     const userStr = localStorage.getItem('user')
     if (userStr) {
@@ -571,6 +619,7 @@ const loadNearbyMap = async () => {
         city = userInfo.preferCity
       }
     }
+    // 若未找到，尝试请求 /user/profile
     if (!city) {
       const token = localStorage.getItem('token')
       if (token) {
@@ -595,9 +644,14 @@ const loadNearbyMap = async () => {
   }
 }
 
-// ===== 季节趋势图表 =====
+// ============================================================
+// 季节趋势图表（ECharts）
+// ============================================================
+
+// 渲染图表
 const renderSeasonChart = (data) => {
   if (!seasonChartInstance) return
+  // 默认数据
   const months = data.months || ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
   const series = (data.series || [
     { name: '火锅', data: [10, 12, 15, 18, 20, 22, 25, 30, 28, 25, 22, 20] },
@@ -639,7 +693,7 @@ const renderSeasonChart = (data) => {
   }
   seasonChartInstance.setOption(option, true)
 }
-
+// 加载季节趋势数据（接口无数据则使用默认）
 const loadSeasonalTrend = async () => {
   try {
     const res = await axios.get('/restaurants/seasonal-trend')
@@ -654,7 +708,7 @@ const loadSeasonalTrend = async () => {
   }
 }
 
-// ===== 初始化图表 =====
+// 初始化图表实例
 const initCharts = async () => {
   await nextTick()
   if (seasonChartRef.value) {
@@ -667,7 +721,9 @@ const handleResize = () => {
   seasonChartInstance?.resize()
 }
 
-// ===== 用户建议 =====
+// ============================================================
+// 用户建议提交
+// ============================================================
 const suggestionForm = ref({
   type: '',
   title: '',
@@ -678,6 +734,7 @@ const suggestionForm = ref({
 const suggestionLoading = ref(false)
 
 const submitSuggestion = async () => {
+  // 前端校验
   if (!suggestionForm.value.type) {
     ElMessage.warning('请选择建议类型')
     return
@@ -692,6 +749,7 @@ const submitSuggestion = async () => {
   }
   suggestionLoading.value = true
   try {
+    // 调用后端 /api/suggestion/submit 接口
     const res = await axios.post('/suggestion/submit', null, {
       params: {
         type: suggestionForm.value.type,
@@ -703,6 +761,7 @@ const submitSuggestion = async () => {
     })
     if (res.data.code === 200) {
       ElMessage.success(res.data.message)
+      // 清空表单
       suggestionForm.value = { type: '', title: '', userName: '', userEmail: '', content: '' }
     } else {
       ElMessage.error(res.data.message || '提交失败')
@@ -714,10 +773,12 @@ const submitSuggestion = async () => {
   }
 }
 
-// ===== 生命周期 =====
+// ============================================================
+// 生命周期钩子
+// ============================================================
 onMounted(async () => {
   await loadStats()
-  await loadNotices()      // 🆕 加载公告
+  await loadNotices()
   await loadNewDishes()
   await loadRankings()
   await loadNearbyMap()
@@ -727,10 +788,13 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
-  seasonChartInstance?.dispose()
+  seasonChartInstance?.dispose()  // 销毁图表实例，释放内存
 })
 </script>
-
+<!-- ============================================================
+     样式（scoped，仅作用于当前组件）
+     包含：全局背景、卡片布局、轮播、排行榜、地图、图表等
+     ============================================================ -->
 <style scoped>
 .home-page {
   padding: 20px;

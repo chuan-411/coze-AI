@@ -1,17 +1,42 @@
+<!--
+  ================================================================
+  AI 智能助手页面（豆包式布局）
+  功能：
+    1. 左侧边栏：历史对话列表 + 快捷功能切换（美食推荐/路线规划/预算测算/避雷测评）
+    2. 右侧主区域：展示首页（词云、快速开始、推荐卡片）或聊天界面（ChatBox）
+    3. 词云点击触发 AI 推荐弹窗
+    4. 推荐卡片（盲盒式翻转效果）展示随机餐厅推荐
+    5. 快速开始按钮一键发起对话
+    6. 历史对话的保存与加载（localStorage）
+    7. 与后端 AI 接口交互（词云、推荐、关键词推荐）
+  依赖：
+    - Vue 3 组合式 API
+    - Element Plus（部分组件）
+    - Axios 请求库
+    - 路由（Vue Router）
+    - 子组件 ChatBox（负责具体聊天逻辑）
+  ================================================================
+-->
 <template>
-  <!-- 豆包式布局 -->
+  <!-- 整个页面采用 flex 布局，左侧边栏 + 右侧主内容 -->
   <div class="ai-page chat-page">
-    <!-- 左侧菜单栏 -->
+  <!-- ==========================================================
+       左侧菜单栏
+       - 标题 + 新对话按钮
+       - 历史对话列表（支持点击加载）
+       - 快捷功能网格（四个智能体切换）
+       - 底部清空记录按钮
+       ========================================================== -->
     <div class="chat-sidebar">
       <div class="sidebar-header">
         <h3>美食助手</h3>
       </div>
-
+      <!-- 开启新对话按钮 -->
       <div class="new-chat-btn" @click="newChat">
         <span class="new-chat-icon">➕</span>
         <span class="new-chat-text">开启新对话</span>
       </div>
-
+      <!-- 历史对话列表 -->
       <div class="sidebar-section">
         <div class="section-title">历史对话</div>
         <div class="history-list">
@@ -30,7 +55,7 @@
           </div>
         </div>
       </div>
-
+      <!-- 快捷功能（智能体切换） -->
       <div class="sidebar-section">
         <div class="section-title">快捷功能</div>
         <div class="function-list">
@@ -47,13 +72,17 @@
           </div>
         </div>
       </div>
-
+      <!-- 底部清空 -->
       <div class="sidebar-footer">
         <div class="clear-btn" @click="clearHistory">🗑️ 清空记录</div>
       </div>
     </div>
 
-    <!-- 右侧对话主体 -->
+    <!-- ==========================================================
+         右侧主区域
+         - 顶部标题栏（当前智能体名称 + 返回首页按钮）
+         - 内容区（首页 / 聊天框）
+         ========================================================== -->
     <div class="chat-main">
       <div class="chat-header">
         <div class="header-left">
@@ -70,9 +99,9 @@
         </div>
       </div>
 
-      <!-- 聊天内容区域 -->
+      <!-- 聊天内容区域（滚动容器） -->
       <div class="chat-content">
-        <!-- 小首页 -->
+        <!-- 首页视图（词云 + 快速开始 + 推荐卡片） -->
         <div v-if="showHome" class="chat-home">
           <!-- 美食词云区 -->
           <div class="word-cloud-section">
@@ -94,7 +123,7 @@
             </div>
           </div>
 
-          <!-- 快速开始 -->
+          <!-- 快速开始按钮（前3个） -->
           <div class="quick-start-section">
             <div class="quick-start-grid">
               <button
@@ -128,6 +157,7 @@
                 @click="toggleCard(item.id)"
               >
                 <div class="card-inner">
+                  <!-- 卡片背面（未翻转时显示） -->
                   <div class="card-face card-back">
                     <div class="back-icon">🎁</div>
                     <div class="back-text">点击开启</div>
@@ -137,6 +167,7 @@
                       }}
                     </div>
                   </div>
+                  <!-- 卡片正面（翻转后显示） -->
                   <div class="card-face card-front">
                     <div class="card-image-wrap">
                       <img
@@ -168,7 +199,7 @@
           </div>
         </div>
 
-        <!-- 聊天消息 -->
+        <!-- 聊天组件（当 showHome 为 false 时显示） -->
         <ChatBox
           v-else
           ref="chatBoxRef"
@@ -179,7 +210,10 @@
     </div>
   </div>
 
-  <!-- 词云点击后的推荐弹窗 -->
+  <!-- ==========================================================
+       词云点击后的推荐弹窗（Modal）
+       点击词云 → 请求 AI 推荐 → 展示推荐的餐厅信息
+       ========================================================== -->
   <transition name="modal">
     <div
       v-if="recommendModal"
@@ -236,6 +270,15 @@
 </template>
 
 <script setup>
+/**
+ * 该脚本使用 Vue 3 组合式 API（<script setup>）
+ * 主要功能：
+ *   - 智能体切换（四种模式）
+ *   - 词云、推荐卡片、快速开始的数据加载与交互
+ *   - 历史对话的存储与加载（localStorage）
+ *   - 弹窗展示 AI 推荐结果
+ *   - 与子组件 ChatBox 的通信
+ */
 import { ref, onMounted, computed, nextTick } from "vue";
 import { ElMessage } from "element-plus";
 import axios from "axios";
@@ -243,9 +286,11 @@ import ChatBox from "../components/ChatBox.vue";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
-const chatBoxRef = ref(null);
+const chatBoxRef = ref(null);   // 引用 ChatBox 子组件
 
-// ===== 智能体选项 =====
+// ============================================================
+// 智能体配置
+// ============================================================
 const functions = ref([
   { icon: "🍽️", label: "美食推荐", value: "recommend" },
   { icon: "🗺️", label: "路线规划", value: "route" },
@@ -253,8 +298,9 @@ const functions = ref([
   { icon: "⚠️", label: "避雷测评", value: "avoidPit" },
 ]);
 
-// ===== 当前选中的智能体 =====
+// 当前选中的智能体（空字符串表示未选中）
 const selectedBot = ref("");
+// 根据选中值计算当前智能体的显示名称
 const currentBotLabel = computed(() => {
   const map = {
     recommend: "美食推荐",
@@ -265,42 +311,27 @@ const currentBotLabel = computed(() => {
   return map[selectedBot.value] || "美食助手";
 });
 
-// ===== 切换智能体并进入聊天界面 =====
-const selectBot = (value) => {
-  if (selectedBot.value === value) {
-    selectedBot.value = "";
-    ElMessage.info("已取消快捷功能选择");
-  } else {
-    selectedBot.value = value;
+// ============================================================
+// 状态数据
+// ============================================================
 
-    const botNames = {
-      recommend: "美食推荐",
-      route: "路线规划",
-      budget: "预算测算",
-      avoidPit: "避雷测评",
-    };
-    ElMessage.success(`已切换到「${botNames[value]}」模式`);
-  }
+const wordCloud = ref([]);  // 词云数据
+const recommendations = ref([]);  // 推荐卡片列表
+const quickStarts = ref([]);  // 快速开始建议
+const showHome = ref(true);  // 是否显示首页（true:首页, false:聊天）
+const initialMessage = ref("");  // 传递给 ChatBox 的初始消息
+const recommendModal = ref(false);  // 推荐弹窗显隐
+const recommendLoading = ref(false);  // 弹窗加载状态
+const recommendData = ref(null);  // 弹窗数据
+const flippedCards = ref([]);  // 已翻转的卡片ID列表
 
-  showHome.value = false;
-  initialMessage.value = "";
-};
-
-// ===== 词云、推荐、快捷开始数据 =====
-const wordCloud = ref([]);
-const recommendations = ref([]);
-const quickStarts = ref([]);
-const showHome = ref(true);
-const initialMessage = ref("");
-const recommendModal = ref(false);
-const recommendLoading = ref(false);
-const recommendData = ref(null);
-const flippedCards = ref([]);
-
-// ===== 历史对话 =====
+// 历史对话（存储每条对话的标题和消息数组）
 const chatHistory = ref([]);
-const activeHistory = ref(-1);
+const activeHistory = ref(-1);  // 当前选中的历史索引（-1表示无）
 
+// ============================================================
+// 历史对话的存储与加载
+// ============================================================
 const saveChatHistory = () => {
   localStorage.setItem("chatHistoryList", JSON.stringify(chatHistory.value));
 };
@@ -315,12 +346,15 @@ const loadChatHistory = () => {
     }
   }
 };
-
+// ============================================================
+// 图片处理函数
+// ============================================================
 const getImage = (item) => {
   if (!item || !item.imageUrl) {
     return `https://picsum.photos/seed/${item?.id || Math.floor(Math.random() * 1000)}/500/320`;
   }
   let url = String(item.imageUrl).trim();
+  // 若有多张图片，取第一张
   if (url.includes(",")) {
     url = url.split(",")[0].trim();
   }
@@ -330,9 +364,12 @@ const getImage = (item) => {
   if (url.startsWith("/")) {
     return url;
   }
+  // 降级占位图
   return `https://picsum.photos/seed/${item.id || Math.floor(Math.random() * 1000)}/500/320`;
 };
-
+// ============================================================
+// 词云样式计算（动态布局）
+// ============================================================
 const getWordStyle = (idx) => {
   const words = wordCloud.value;
   if (!words.length) return {};
@@ -342,7 +379,7 @@ const getWordStyle = (idx) => {
   const row = Math.floor(idx / 5);
   const rows = Math.ceil(total / 5);
   const progress = row / rows;
-
+  // 根据行数调整宽度因子（营造碗状效果）
   let widthFactor;
   if (progress < 0.3) {
     widthFactor = 1 - progress * 0.25;
@@ -383,7 +420,9 @@ const getWordStyle = (idx) => {
     transform: `translateX(-50%) rotate(${((idx % 3) - 1) * 6}deg)`,
   };
 };
-
+// ============================================================
+// 数据加载函数
+// ============================================================
 const loadWordCloud = async () => {
   try {
     const res = await axios.get("/api/ai/word-cloud");
@@ -410,7 +449,9 @@ const loadQuickStarts = async () => {
     console.error("加载快速开始失败:", e);
   }
 };
-
+// ============================================================
+// 词云点击 -> AI 推荐弹窗
+// ============================================================
 const handleWordClick = async (keyword) => {
   recommendLoading.value = true;
   recommendModal.value = true;
@@ -427,7 +468,9 @@ const handleWordClick = async (keyword) => {
     recommendLoading.value = false;
   }
 };
-
+// ============================================================
+// 盲盒卡片交互
+// ============================================================
 const toggleCard = (id) => {
   const idx = flippedCards.value.indexOf(id);
   if (idx > -1) {
@@ -436,26 +479,52 @@ const toggleCard = (id) => {
     flippedCards.value.push(id);
   }
 };
-
-const goDetail = (id) => {
-  router.push(`/restaurant/${id}`);
-};
-
 const refreshRecommendations = async () => {
   flippedCards.value = [];
   await loadRecommendations();
   ElMessage.success("已为您重新推荐");
 };
+// ============================================================
+// 跳转餐厅详情
+// ============================================================
+const goDetail = (id) => {
+  router.push(`/restaurant/${id}`);
+};
 
-// ===== 快速开始 =====
+// ============================================================
+// 快速开始：切换到推荐模式并发送消息
+// ============================================================
 const sendQuickStart = (suggestion) => {
-  // ✅ 先切换到美食推荐模式
+  // 先切换到美食推荐模式
   selectedBot.value = "recommend";
   initialMessage.value = suggestion;
   showHome.value = false;
 };
+// ============================================================
+// 智能体切换
+// ============================================================
+const selectBot = (value) => {
+  if (selectedBot.value === value) {
+    selectedBot.value = "";
+    ElMessage.info("已取消快捷功能选择");
+  } else {
+    selectedBot.value = value;
 
-// ===== 加载历史对话 =====
+    const botNames = {
+      recommend: "美食推荐",
+      route: "路线规划",
+      budget: "预算测算",
+      avoidPit: "避雷测评",
+    };
+    ElMessage.success(`已切换到「${botNames[value]}」模式`);
+  }
+
+  showHome.value = false;
+  initialMessage.value = "";
+};
+// ============================================================
+// 历史对话操作
+// ============================================================
 const selectHistory = (idx) => {
   const history = chatHistory.value[idx];
   if (!history || !history.messages || history.messages.length === 0) {
@@ -464,7 +533,7 @@ const selectHistory = (idx) => {
   }
 
   activeHistory.value = idx;
-
+  // 调用子组件方法加载历史消息
   if (chatBoxRef.value && chatBoxRef.value.loadHistoryMessages) {
     chatBoxRef.value.loadHistoryMessages(history.messages);
   }
@@ -480,9 +549,11 @@ const clearHistory = () => {
   ElMessage.success("历史记录已清空");
 };
 
-// ===== 开启新对话 =====
+// ============================================================
+// 开启新对话
+// ============================================================
 const newChat = () => {
-  // 保存当前对话
+  // 如果当前聊天框有消息，先保存为历史记录
   if (
     chatBoxRef.value &&
     chatBoxRef.value.messages &&
@@ -501,7 +572,7 @@ const newChat = () => {
     saveChatHistory();
   }
 
-  // 不选择任何快捷功能
+  // 取消所有智能体选中状态
   selectedBot.value = "";
 
   // 清空聊天框
@@ -514,7 +585,9 @@ const newChat = () => {
   initialMessage.value = "";
   ElMessage.success("已开启新对话");
 };
-
+// ============================================================
+// 生命周期：挂载时加载数据
+// ============================================================
 onMounted(() => {
   loadChatHistory();
   loadWordCloud();
@@ -524,7 +597,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 所有样式保持不变 */
+/* ============================================================
+   样式（scoped）
+   采用豆包式布局，左右两栏，清新圆角风格。
+   ============================================================ */
 .ai-page {
   height: 100%;
   display: flex;
@@ -533,6 +609,7 @@ onMounted(() => {
   display: flex;
   background: #f5f5f5;
 }
+/* ---------- 左侧边栏 ---------- */
 .chat-sidebar {
   width: 280px;
   background: white;
@@ -675,13 +752,14 @@ onMounted(() => {
   background: #f5f5f5;
   color: #e74c3c;
 }
+/* ---------- 右侧主区域 ---------- */
 .chat-main {
   flex: 1;
   display: flex;
   flex-direction: column;
   background: #fff;
   min-width: 0;
-  height: calc(100vh - 60px);
+  height: calc(100vh - 60px);    /* 视口高度减去顶部导航高度（若有） */
 }
 .chat-header {
   display: flex;
@@ -735,6 +813,7 @@ onMounted(() => {
   flex-direction: column;
   min-height: 0;
 }
+/* ---------- 首页（chat-home）样式 ---------- */
 .chat-home {
   height: 100%;
   overflow-y: auto;
@@ -776,6 +855,7 @@ onMounted(() => {
   background: #e67e22;
   color: white;
 }
+/* 词云区域 */
 .word-cloud-section {
   padding: 10px 0 15px;
 }
@@ -829,6 +909,7 @@ onMounted(() => {
   );
   border-radius: 0 0 20px 20px;
 }
+/* 快速开始 */
 .quick-start-section {
   padding: 10px 0;
 }
@@ -857,6 +938,7 @@ onMounted(() => {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(243, 156, 18, 0.2);
 }
+/* 盲盒卡片 */
 .recommend-section {
   padding: 10px 0 20px;
 }
@@ -1012,6 +1094,7 @@ onMounted(() => {
   background: #e67e22;
   color: white;
 }
+/* ---------- 推荐弹窗 (Modal) ---------- */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -1148,6 +1231,7 @@ onMounted(() => {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(230, 126, 34, 0.3);
 }
+/* 弹窗过渡动画 */
 .modal-enter-active,
 .modal-leave-active {
   transition: opacity 0.3s;
@@ -1156,6 +1240,7 @@ onMounted(() => {
 .modal-leave-to {
   opacity: 0;
 }
+/* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
   .blind-box-grid {
     grid-template-columns: repeat(2, 1fr);

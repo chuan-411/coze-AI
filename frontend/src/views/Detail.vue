@@ -1,5 +1,27 @@
+<!--
+  ================================================================
+  餐厅详情页组件（Detail.vue）
+  功能：
+    1. 展示餐厅详细信息（名称、地址、评分、图片轮播、营业状态等）
+    2. 评分分布条形图
+    3. 发表评论（含评分和文字）
+    4. 收藏/取消收藏
+    5. 下单（创建订单）
+    6. 预约（弹出表单提交预约）
+    7. 向商家提交反馈（含评分和文字）
+  数据来源：
+    - /restaurants/{id} 获取餐厅信息
+    - /reviews/restaurant/{id} 获取评论列表
+    - /feedback/restaurant/{id} 获取该餐厅的反馈列表
+    - /favorites/check/{id} 检查当前用户是否已收藏
+  依赖：Element Plus 组件库，Axios 请求封装
+  ================================================================-->
 <template>
   <div class="detail-page">
+    <!--
+          整个详情卡片：仅在 restaurant 数据加载完成后显示，
+          否则显示骨架屏（Skeleton）
+    -->
     <div class="detail-card" v-if="restaurant">
       <!-- ===== 返回按钮 ===== -->
       <el-button class="back-btn" text @click="goBack">
@@ -18,6 +40,7 @@
         <div class="header-left">
           <h1>{{ restaurant.name }}</h1>
           <div class="sub-info">
+            <!-- 只读评分星标 -->
             <el-rate
               v-model="restaurant.rating"
               disabled
@@ -29,6 +52,7 @@
             <span class="review-count">{{ reviews.length }} 条评论</span>
           </div>
         </div>
+        <!-- 收藏按钮：根据 isFavorited 切换图标和文字 -->
         <el-button
           class="favorite-btn"
           :type="isFavorited ? 'danger' : 'default'"
@@ -41,7 +65,7 @@
         </el-button>
       </div>
 
-      <!-- ===== 餐厅信息 ===== -->
+      <!-- ===== 餐厅信息网格（地址、城市、菜系、人均、营业状态、营业时间、简介） ===== -->
       <el-row :gutter="16" class="info-grid">
         <el-col :xs="24" :sm="12">
           <div class="info-item">
@@ -89,7 +113,7 @@
         </el-col>
       </el-row>
 
-      <!-- ===== 评分分布 ===== -->
+      <!-- ===== 评分分布条形图 ===== -->
       <div class="rating-distribution" v-if="reviews.length > 0">
         <h4>📊 评分分布</h4>
         <div v-for="(item, idx) in ratingDistribution" :key="idx" class="rating-bar">
@@ -103,11 +127,11 @@
         </div>
       </div>
 
-      <!-- ===== 评论区域 ===== -->
+      <!-- ===== 评论区域（发表评论 + 评论列表） ===== -->
       <div class="review-section">
         <h3>💬 用户评论 <span class="review-count-badge">{{ reviews.length }}</span></h3>
 
-        <!-- 发表评论 -->
+        <!-- 发表评论表单 -->
         <el-card class="review-form-card" shadow="never">
           <div class="rating-select">
             <span class="label">评分：</span>
@@ -151,7 +175,7 @@
         </div>
       </div>
 
-      <!-- ===== 下单区域 ===== -->
+      <!-- ===== 下单区域（金额输入 + 备注 + 确认下单 / 预约按钮） ===== -->
       <div class="order-section">
         <h3>🛒 立即下单</h3>
         <el-card class="order-form-card" shadow="never">
@@ -193,7 +217,7 @@
         </el-card>
       </div>
 
-      <!-- ===== 反馈区域 ===== -->
+      <!-- ===== 反馈区域（提交反馈 + 已反馈列表） ===== -->
       <div class="feedback-section">
         <h3>📮 向商家反馈</h3>
 
@@ -285,6 +309,15 @@
 </template>
 
 <script setup>
+/**
+ * 餐厅详情页逻辑
+ * 使用 Vue 3 组合式 API (script setup)
+ * 路由参数：id（餐厅ID）
+ * 功能模块：
+ *   - 数据加载：餐厅详情、评论、反馈、收藏状态
+ *   - 交互操作：收藏切换、发表评论、提交反馈、下单、预约
+ *   - 计算属性：图片列表、评分分布
+ */
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from '../utils/request'
@@ -296,35 +329,41 @@ import {
   ElInputNumber, ElDatePicker, ElTimePicker
 } from 'element-plus'
 import { ArrowLeft, Star, StarFilled } from '@element-plus/icons-vue'
-
+// ============================================================
+// 路由和参数
+// ============================================================
 const router = useRouter()
 const route = useRoute()
-const restaurantId = ref(route.params.id)
+const restaurantId = ref(route.params.id)   // 从路由参数获取餐厅ID
+// ============================================================
+// 响应式数据（状态）
+// ============================================================
 
+// 餐厅信息（主要数据）
 const restaurant = ref(null)
+// 评论列表
 const reviews = ref([])
+// 评论列表
 const isFavorited = ref(false)
-const newRating = ref(0)
-const newComment = ref('')
-const submitting = ref(false)
-
+// 新评论表单
+const newRating = ref(0)  // 评分（1-5）
+const newComment = ref('')  // 评论内容
+const submitting = ref(false)  // 提交中状态
+// 反馈列表（本页未直接展示，但用于提交后刷新）
 const feedbacks = ref([])
+// 反馈表单
 const feedbackRating = ref(0)
 const feedbackContent = ref('')
 const feedbackUserName = ref('')
 const feedbackSubmitting = ref(false)
-
-const orderAmount = ref(0)
-const orderRemark = ref('')
+// 订单表单
+const orderAmount = ref(0)  // 支付金额
+const orderRemark = ref('')  // 订单备注
 const orderSubmitting = ref(false)
-
-const isLoggedIn = () => {
-  return localStorage.getItem('token') !== null
-}
-
+// 预约弹窗控制
 const reserveVisible = ref(false)
 const reserveSubmitting = ref(false)
-const reserveFormRef = ref()
+const reserveFormRef = ref()   // 表单引用（用于校验）
 const reserveForm = ref({
   date: '',
   time: '',
@@ -333,6 +372,7 @@ const reserveForm = ref({
   phone: '',
   remark: ''
 })
+// 预约表单校验规则
 const reserveRules = {
   date: [{ required: true, message: '请选择预约日期', trigger: 'change' }],
   time: [{ required: true, message: '请选择预约时间', trigger: 'change' }],
@@ -341,11 +381,21 @@ const reserveRules = {
   phone: [{ required: true, message: '请输入联系电话', trigger: 'blur' }]
 }
 
-// ===== 餐厅图片（从 image_url 解析多张图片） =====
+// ============================================================
+// 计算属性
+// ============================================================
+
+/**
+ * 餐厅图片列表（用于轮播）
+ * 从 restaurant.imageUrl 解析：
+ *   - 若为逗号分隔的多张图片，直接分割
+ *   - 若只有一张且以 .jpg 结尾，自动生成 _1.jpg 和 _2.jpg 作为补充
+ *   - 若无图片，使用 picsum 占位图
+ */
 const restaurantImages = computed(() => {
   if (!restaurant.value) return []
 
-  // ✅ 如果 image_url 存在，解析多张图片（逗号分隔）
+  // 如果 image_url 存在，解析多张图片（逗号分隔）
   if (restaurant.value.imageUrl) {
     const urls = restaurant.value.imageUrl.split(',').filter(url => url.trim())
 
@@ -365,7 +415,7 @@ const restaurantImages = computed(() => {
     }
   }
 
-  // ✅ 降级方案：使用占位图
+  // 降级：使用 picsum 占位图，不同ID保证不同图片
   const id = restaurant.value.id
   return [
     `https://picsum.photos/seed/${id}/800/400`,
@@ -374,7 +424,9 @@ const restaurantImages = computed(() => {
   ]
 })
 
-// ===== 评分分布 =====
+/**
+ * 评分分布数据（1星~5星各自的条数和百分比）
+ */
 const ratingDistribution = computed(() => {
   if (!reviews.value.length) return []
   const total = reviews.value.length
@@ -387,10 +439,16 @@ const ratingDistribution = computed(() => {
     percentage: Math.round((count / total) * 100)
   }))
 })
-
+// 评分条颜色（从红到绿）
 const ratingColors = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#27ae60']
 
-// ===== 加载餐厅详情 =====
+// ============================================================
+// 数据加载函数
+// ============================================================
+
+/**
+ * 加载餐厅详情
+ */
 const loadRestaurant = async () => {
   try {
     const res = await axios.get(`/restaurants/${restaurantId.value}`)
@@ -405,7 +463,9 @@ const loadRestaurant = async () => {
   }
 }
 
-// ===== 加载评论 =====
+/**
+ * 加载该餐厅的评论列表
+ */
 const loadReviews = async () => {
   try {
     const res = await axios.get(`/reviews/restaurant/${restaurantId.value}`)
@@ -417,7 +477,9 @@ const loadReviews = async () => {
   }
 }
 
-// ===== 加载反馈 =====
+/**
+ * 加载该餐厅的反馈列表（当前仅用于刷新数据）
+ */
 const loadFeedbacks = async () => {
   try {
     const res = await axios.get(`/feedback/restaurant/${restaurantId.value}`)
@@ -429,7 +491,9 @@ const loadFeedbacks = async () => {
   }
 }
 
-// ===== 检查收藏 =====
+/**
+ * 检查当前用户是否收藏该餐厅
+ */
 const checkFavorite = async () => {
   try {
     const res = await axios.get(`/favorites/check/${restaurantId.value}`)
@@ -441,13 +505,15 @@ const checkFavorite = async () => {
   }
 }
 
-// ===== 切换收藏 =====
+// ============================================================
+// 交互操作函数
+// ============================================================
+
+/**
+ * 切换收藏状态
+ * 若已收藏则取消，否则添加
+ */
 const toggleFavorite = async () => {
-  if (!isLoggedIn()) {
-    ElMessage.warning('请先登录后再收藏')
-    router.push('/login')
-    return
-  }
   try {
     if (isFavorited.value) {
       await axios.delete(`/favorites/${restaurantId.value}`)
@@ -463,13 +529,11 @@ const toggleFavorite = async () => {
   }
 }
 
-// ===== 发表评论 =====
+/**
+ * 发表评论
+ * 调用 /reviews 接口（POST）
+ */
 const submitReview = async () => {
-  if (!isLoggedIn()) {
-    ElMessage.warning('请先登录后再发表评论')
-    router.push('/login')
-    return
-  }
   if (newRating.value === 0 || !newComment.value.trim()) {
     ElMessage.warning('请选择评分并输入评论内容')
     return
@@ -487,7 +551,7 @@ const submitReview = async () => {
       ElMessage.success('评论成功！')
       newRating.value = 0
       newComment.value = ''
-      loadReviews()
+      loadReviews()    // 刷新评论列表
     } else {
       ElMessage.error(res.data.message || '评论失败')
     }
@@ -498,7 +562,10 @@ const submitReview = async () => {
   }
 }
 
-// ===== 提交反馈 =====
+/**
+ * 提交反馈
+ * 调用 /feedback/submit 接口（POST）
+ */
 const submitFeedback = async () => {
   if (!feedbackContent.value.trim()) {
     ElMessage.warning('请输入反馈内容')
@@ -519,7 +586,7 @@ const submitFeedback = async () => {
       feedbackRating.value = 0
       feedbackContent.value = ''
       feedbackUserName.value = ''
-      loadFeedbacks()
+      loadFeedbacks()   // 刷新反馈列表
     } else {
       ElMessage.error(res.data.message || '提交失败')
     }
@@ -530,7 +597,10 @@ const submitFeedback = async () => {
   }
 }
 
-// ===== 提交订单 =====
+/**
+ * 提交订单（下单）
+ * 调用 /orders/create 接口（POST）
+ */
 const submitOrder = async () => {
   if (orderAmount.value <= 0) {
     ElMessage.warning('请输入有效的支付金额')
@@ -553,6 +623,7 @@ const submitOrder = async () => {
       ElMessage.error(res.data.message || '下单失败')
     }
   } catch (error) {
+    // 针对未登录情况的特殊处理
     if (error.response?.data?.message === '请先登录') {
       ElMessage.warning('请先登录后再下单')
       router.push('/login')
@@ -564,23 +635,18 @@ const submitOrder = async () => {
   }
 }
 
-// ===== 打开预约弹窗 =====
+/**
+ * 打开预约弹窗
+ */
 const openReserveDialog = () => {
-  if (!isLoggedIn()) {
-    ElMessage.warning('请先登录后再预约')
-    router.push('/login')
-    return
-  }
   reserveVisible.value = true
 }
 
-// ===== 提交预约 =====
+/**
+ * 提交预约
+ * 调用 /reservations/create 接口（POST）
+ */
 const submitReserve = async () => {
-  if (!isLoggedIn()) {
-    ElMessage.warning('请先登录后再预约')
-    router.push('/login')
-    return
-  }
   if (!reserveFormRef.value) return
   await reserveFormRef.value.validate()
   reserveSubmitting.value = true
@@ -618,24 +684,34 @@ const submitReserve = async () => {
   }
 }
 
-// ===== 返回 =====
+/**
+ * 返回上一页
+ */
 const goBack = () => {
   router.go(-1)
 }
 
-// ===== 格式化时间 =====
+/**
+ * 格式化时间字符串
+ */
 const formatTime = (time) => {
   if (!time) return ''
   const date = new Date(time)
   return date.toLocaleString('zh-CN', { hour12: false })
 }
-
+// ============================================================
+// 生命周期
+// ============================================================
 onMounted(() => {
   loadRestaurant()
 })
 </script>
 
 <style scoped>
+/* ============================================================
+   样式（scoped）
+   页面布局：卡片风格，合理的间距和颜色
+   ============================================================ */
 .detail-page {
   padding: 20px;
   max-width: 900px;
