@@ -30,7 +30,11 @@
             :on-success="handleAvatarSuccess"
             :before-upload="beforeAvatarUpload"
           >
-            <img v-if="user?.avatar" :src="getAvatarUrl(user.avatar)" class="avatar" />
+            <img
+              v-if="user?.avatar"
+              :src="getAvatarUrl(user.avatar)"
+              class="avatar"
+            />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
           </el-upload>
           <h2>{{ user?.username }}</h2>
@@ -40,12 +44,22 @@
         <el-form :model="form" label-width="80px" class="info-form">
           <el-form-item label="所在城市">
             <el-select v-model="form.preferCity" placeholder="请选择城市">
-              <el-option v-for="city in cities" :key="city" :label="city" :value="city" />
+              <el-option
+                v-for="city in cities"
+                :key="city"
+                :label="city"
+                :value="city"
+              />
             </el-select>
           </el-form-item>
           <el-form-item label="偏好菜系">
             <el-select v-model="form.preferCuisine" placeholder="请选择菜系">
-              <el-option v-for="cuisine in cuisines" :key="cuisine" :label="cuisine" :value="cuisine" />
+              <el-option
+                v-for="cuisine in cuisines"
+                :key="cuisine"
+                :label="cuisine"
+                :value="cuisine"
+              />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -55,17 +69,37 @@
         <!-- 我的收藏 -->
         <div class="favorites-section">
           <h3>❤️ 我的收藏</h3>
-          <div v-if="loadingFavorites" v-loading="loadingFavorites" style="min-height:60px;"></div>
+          <div
+            v-if="loadingFavorites"
+            v-loading="loadingFavorites"
+            style="min-height: 60px"
+          ></div>
           <div v-else-if="favorites.length === 0" class="empty">暂无收藏</div>
           <div v-else>
-            <div v-for="item in favorites.slice(0, 5)" :key="item.id" class="favorites-item">
+            <div
+              v-for="item in favorites.slice(0, 5)"
+              :key="item.id"
+              class="favorites-item"
+            >
               <div class="favorites-info" @click="goToRestaurant(item.id)">
                 <span class="favorites-name">{{ item.name }}</span>
                 <span class="favorites-tag">{{ item.city }}</span>
               </div>
-              <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
+              <el-button
+                type="danger"
+                size="small"
+                plain
+                @click="removeFavorite(item.id)"
+                >取消</el-button
+              >
             </div>
-            <div v-if="favorites.length > 5" class="more-link" @click="showFavoritesDialog = true">查看全部 →</div>
+            <div
+              v-if="favorites.length > 5"
+              class="more-link"
+              @click="showFavoritesDialog = true"
+            >
+              查看全部 →
+            </div>
           </div>
         </div>
       </el-card>
@@ -85,18 +119,36 @@
             <h3>💬 我的评论</h3>
             <span class="card-count">{{ reviews.length }}</span>
           </div>
-          <div v-if="loadingReviews" v-loading="loadingReviews" style="min-height:60px;"></div>
+          <div
+            v-if="loadingReviews"
+            v-loading="loadingReviews"
+            style="min-height: 60px"
+          ></div>
           <div v-else-if="reviews.length === 0" class="empty">暂无评论</div>
           <div v-else class="card-content">
-            <div v-for="item in reviews.slice(0, 5)" :key="item.id" class="list-item">
+            <div
+              v-for="item in reviews.slice(0, 5)"
+              :key="item.id"
+              class="list-item"
+            >
               <div class="item-info">
-                <span class="item-name">{{ item.restaurantName || '餐厅名' }}</span>
+                <span class="item-name">{{
+                  item.restaurantName || "餐厅名"
+                }}</span>
                 <el-rate v-model="item.rating" disabled size="small" />
                 <span v-if="item.comment" class="item-desc">{{ item.comment }}</span>
               </div>
-              <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
+              <el-button text size="small" @click="deleteReview(item.id)"
+                >删除</el-button
+              >
             </div>
-            <div v-if="reviews.length > 5" class="more-link" @click="showReviewsDialog = true">查看全部 →</div>
+            <div
+              v-if="reviews.length > 5"
+              class="more-link"
+              @click="showReviewsDialog = true"
+            >
+              查看全部 →
+            </div>
           </div>
         </el-card>
         <!-- 我的订单 -->
@@ -105,44 +157,101 @@
             <h3>🛒 我的订单</h3>
             <span class="card-count">{{ orders.length }}</span>
           </div>
-          <div v-if="loadingOrders" v-loading="loadingOrders" style="min-height:60px;"></div>
+          <div
+            v-if="loadingOrders"
+            v-loading="loadingOrders"
+            style="min-height: 60px"
+          ></div>
           <div v-else-if="orders.length === 0" class="empty">暂无订单</div>
           <div v-else class="card-content">
-            <div v-for="item in orders.slice(0, 5)" :key="item.id" class="order-item">
+            <div
+              v-for="item in orders.slice(0, 5)"
+              :key="item.id"
+              class="order-item"
+            >
               <div class="order-header">
-                <span class="order-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
-                <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
+                <span class="order-restaurant">{{
+                  item.restaurantName || "餐厅名"
+                }}</span>
+                <el-tag :type="getOrderStatusType(item.status)" size="small">{{
+                  item.statusText
+                }}</el-tag>
               </div>
               <div class="order-info">
-                <span class="order-amount">¥{{ formatMoney(item.totalAmount) }}</span>
-                <span class="order-time">{{ formatTimeShort(item.createTime) }}</span>
+                <span class="order-amount"
+                  >¥{{ formatMoney(item.totalAmount) }}</span
+                >
+                <span class="order-time">{{
+                  formatTimeShort(item.createTime)
+                }}</span>
               </div>
             </div>
-            <div v-if="orders.length > 5" class="more-link" @click="showOrdersDialog = true">查看全部 →</div>
+            <div
+              v-if="orders.length > 5"
+              class="more-link"
+              @click="showOrdersDialog = true"
+            >
+              查看全部 →
+            </div>
           </div>
         </el-card>
         <!-- 我的反馈（建议 + 反馈） -->
         <el-card class="content-card" shadow="hover">
           <div class="card-header">
             <h3>📮 我的反馈</h3>
-            <span class="card-count">{{ suggestions.length + userFeedbacks.length }}</span>
+            <span class="card-count">{{
+              suggestions.length + userFeedbacks.length
+            }}</span>
           </div>
-          <div v-if="loadingSuggestions || loadingFeedbacks" v-loading="loadingSuggestions || loadingFeedbacks" style="min-height:60px;"></div>
-          <div v-else-if="suggestions.length === 0 && userFeedbacks.length === 0" class="empty">暂无反馈</div>
+          <div
+            v-if="loadingSuggestions || loadingFeedbacks"
+            v-loading="loadingSuggestions || loadingFeedbacks"
+            style="min-height: 60px"
+          ></div>
+          <div
+            v-else-if="suggestions.length === 0 && userFeedbacks.length === 0"
+            class="empty"
+          >
+            暂无反馈
+          </div>
           <div v-else class="card-content">
-            <div v-for="item in suggestions.slice(0, 3)" :key="'s-' + item.id" class="list-item">
+            <div
+              v-for="item in suggestions.slice(0, 3)"
+              :key="'s-' + item.id"
+              class="list-item"
+            >
               <div class="item-info">
                 <span class="item-name">{{ item.title }}</span>
-                <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '待回复' }}</el-tag>
+                <el-tag
+                  :type="item.reply ? 'success' : 'warning'"
+                  size="small"
+                  >{{ item.reply ? "已回复" : "待回复" }}</el-tag
+                >
               </div>
             </div>
-            <div v-for="item in userFeedbacks.slice(0, 3)" :key="'f-' + item.id" class="list-item">
+            <div
+              v-for="item in userFeedbacks.slice(0, 3)"
+              :key="'f-' + item.id"
+              class="list-item"
+            >
               <div class="item-info">
-                <span class="item-name">{{ item.restaurantName || '餐厅名' }}</span>
-                <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '未回复' }}</el-tag>
+                <span class="item-name">{{
+                  item.restaurantName || "餐厅名"
+                }}</span>
+                <el-tag
+                  :type="item.reply ? 'success' : 'warning'"
+                  size="small"
+                  >{{ item.reply ? "已回复" : "未回复" }}</el-tag
+                >
               </div>
             </div>
-            <div v-if="suggestions.length > 3 || userFeedbacks.length > 3" class="more-link" @click="showFeedbacksDialog = true">查看全部 →</div>
+            <div
+              v-if="suggestions.length > 3 || userFeedbacks.length > 3"
+              class="more-link"
+              @click="showFeedbacksDialog = true"
+            >
+              查看全部 →
+            </div>
           </div>
         </el-card>
         <!-- 我的预约 -->
@@ -151,21 +260,53 @@
             <h3>📅 我的预约</h3>
             <span class="card-count">{{ reservations.length }}</span>
           </div>
-          <div v-if="loadingReservations" v-loading="loadingReservations" style="min-height:60px;"></div>
-          <div v-else-if="reservations.length === 0" class="empty">暂无预约</div>
+          <div
+            v-if="loadingReservations"
+            v-loading="loadingReservations"
+            style="min-height: 60px"
+          ></div>
+          <div v-else-if="reservations.length === 0" class="empty">
+            暂无预约
+          </div>
           <div v-else class="card-content">
-            <div v-for="item in reservations.slice(0, 5)" :key="item.id" class="reservation-item">
+            <div
+              v-for="item in reservations.slice(0, 5)"
+              :key="item.id"
+              class="reservation-item"
+            >
               <div class="reservation-header">
-                <span class="reservation-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
-                <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
+                <span class="reservation-restaurant">{{
+                  item.restaurantName || "餐厅名"
+                }}</span>
+                <el-tag
+                  :type="getReservationStatusType(item.status)"
+                  size="small"
+                  >{{ getReservationStatusText(item.status) }}</el-tag
+                >
               </div>
               <div class="reservation-info">
-                <span class="reservation-date">{{ formatDate(item.reserveDate) }} {{ item.reserveTime }}</span>
+                <span class="reservation-date"
+                  >{{ formatDate(item.reserveDate) }}
+                  {{ item.reserveTime }}</span
+                >
                 <span class="reservation-people">{{ item.peopleCount }}人</span>
               </div>
-              <el-button type="danger" size="small" plain @click="cancelReservation(item.id)" v-if="item.status === 0 || item.status === 1">取消预约</el-button>
+              <el-button
+                type="danger"
+                size="small"
+                plain
+                @click="cancelReservation(item.id)"
+                v-if="item.status === 0 || item.status === 1"
+                >取消预约</el-button
+              >
             </div>
-            <div v-if="reservations.length > 5" class="more-link" @click="showReservationsDialog = true">查看全部 →</div>
+            <div
+              v-if="reservations.length > 5"
+              class="more-link"
+              @click="showReservationsDialog = true"
+            >
+              查看全部 →
+            </div>
           </div>
         </el-card>
       </div>
@@ -177,20 +318,32 @@
             <h3>🎯 口味偏好分析</h3>
             <p class="chart-desc">基于您的点击、收藏记录，展示口味偏好分布</p>
           </div>
-          <div ref="tasteChartRef" class="chart-container" v-loading="loadingTaste"></div>
+          <div
+            ref="tasteChartRef"
+            class="chart-container"
+            v-loading="loadingTaste"
+          ></div>
         </el-card>
         <!-- 菜系偏好雷达图 -->
         <el-card class="chart-card" shadow="hover">
           <div class="chart-header">
             <h3>📊 菜系偏好雷达图</h3>
             <div class="time-switch">
-              <el-radio-group v-model="radarTimeRange" size="small" @change="onRangeChange">
+              <el-radio-group
+                v-model="radarTimeRange"
+                size="small"
+                @change="onRangeChange"
+              >
                 <el-radio-button value="7">近7天</el-radio-button>
                 <el-radio-button value="30">近30天</el-radio-button>
               </el-radio-group>
             </div>
           </div>
-          <div ref="radarChartRef" class="chart-container radar" v-loading="loadingRadar"></div>
+          <div
+            ref="radarChartRef"
+            class="chart-container radar"
+            v-loading="loadingRadar"
+          ></div>
         </el-card>
         <!-- 消费频次趋势（折线图） -->
         <el-card class="chart-card" shadow="hover">
@@ -198,7 +351,11 @@
             <h3>📈 消费频次趋势</h3>
             <p class="chart-desc">近30天用餐记录，帮您发现用餐规律</p>
           </div>
-          <div ref="consumeChartRef" class="chart-container" v-loading="loadingConsume"></div>
+          <div
+            ref="consumeChartRef"
+            class="chart-container"
+            v-loading="loadingConsume"
+          ></div>
         </el-card>
         <!-- 饮食开销分布（饼图） -->
         <el-card class="chart-card" shadow="hover">
@@ -206,15 +363,23 @@
             <h3>💰 饮食开销分布</h3>
             <p class="chart-desc">了解您的美食消费去向，合理规划开支</p>
           </div>
-          <div ref="expenseChartRef" class="chart-container expense" v-loading="loadingExpense"></div>
+          <div
+            ref="expenseChartRef"
+            class="chart-container expense"
+            v-loading="loadingExpense"
+          ></div>
           <div class="expense-summary">
-            <span class="total-expense">本月总支出：<strong>¥{{ summaryData.totalExpense || 0 }}</strong></span>
+            <span class="total-expense"
+              >本月总支出：<strong
+                >¥{{ summaryData.totalExpense || 0 }}</strong
+              ></span
+            >
           </div>
         </el-card>
       </div>
     </div>
   </div>
-<!-- ==========================================================
+  <!-- ==========================================================
        弹出对话框（查看全部）
        - 我的收藏对话框
        - 我的评论对话框
@@ -228,7 +393,13 @@
         <span class="dialog-name">{{ item.name }}</span>
         <span class="dialog-tag">{{ item.city }}</span>
       </div>
-      <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消</el-button>
+      <el-button
+        type="danger"
+        size="small"
+        plain
+        @click="removeFavorite(item.id)"
+        >取消</el-button
+      >
     </div>
     <div v-if="favorites.length === 0" class="empty">暂无收藏</div>
   </el-dialog>
@@ -236,11 +407,13 @@
   <el-dialog title="我的评论" v-model="showReviewsDialog" width="600px" class="profile-dialog">
     <div v-for="item in reviews" :key="item.id" class="dialog-item">
       <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
+        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
         <el-rate v-model="item.rating" disabled size="small" />
         <div v-if="item.comment" class="dialog-comment">{{ item.comment }}</div>
       </div>
-      <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
+      <el-button text size="small" @click="deleteReview(item.id)"
+        >删除</el-button
+      >
     </div>
     <div v-if="reviews.length === 0" class="empty">暂无评论</div>
   </el-dialog>
@@ -248,11 +421,17 @@
   <el-dialog title="我的订单" v-model="showOrdersDialog" width="600px" class="profile-dialog">
     <div v-for="item in orders" :key="item.id" class="dialog-order-item">
       <div class="dialog-order-header">
-        <span class="dialog-order-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
-        <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
+        <span class="dialog-order-restaurant">{{
+          item.restaurantName || "餐厅名"
+        }}</span>
+        <el-tag :type="getOrderStatusType(item.status)" size="small">{{
+          item.statusText
+        }}</el-tag>
       </div>
       <div class="dialog-order-info">
-        <span class="dialog-order-amount">¥{{ formatMoney(item.totalAmount) }}</span>
+        <span class="dialog-order-amount"
+          >¥{{ formatMoney(item.totalAmount) }}</span
+        >
         <span class="dialog-order-time">{{ formatTime(item.createTime) }}</span>
       </div>
     </div>
@@ -263,30 +442,55 @@
     <div v-for="item in suggestions" :key="'s-' + item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.title }}</span>
-        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '待回复' }}</el-tag>
+        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{
+          item.reply ? "已回复" : "待回复"
+        }}</el-tag>
       </div>
       <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
     </div>
-    <div v-for="item in userFeedbacks" :key="'f-' + item.id" class="dialog-item">
+    <div
+      v-for="item in userFeedbacks"
+      :key="'f-' + item.id"
+      class="dialog-item"
+    >
       <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
-        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{ item.reply ? '已回复' : '未回复' }}</el-tag>
+        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
+        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{
+          item.reply ? "已回复" : "未回复"
+        }}</el-tag>
       </div>
       <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
     </div>
-    <div v-if="suggestions.length === 0 && userFeedbacks.length === 0" class="empty">暂无反馈</div>
+    <div
+      v-if="suggestions.length === 0 && userFeedbacks.length === 0"
+      class="empty"
+    >
+      暂无反馈
+    </div>
   </el-dialog>
 
   <el-dialog title="我的预约" v-model="showReservationsDialog" width="500px" class="profile-dialog">
     <div v-for="item in reservations" :key="item.id" class="dialog-item">
       <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
-        <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
+        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
+        <el-tag :type="getReservationStatusType(item.status)" size="small">{{
+          getReservationStatusText(item.status)
+        }}</el-tag>
       </div>
       <div class="dialog-reservation-info">
-        <span>{{ formatDate(item.reserveDate) }} {{ item.reserveTime }} · {{ item.peopleCount }}人</span>
+        <span
+          >{{ formatDate(item.reserveDate) }} {{ item.reserveTime }} ·
+          {{ item.peopleCount }}人</span
+        >
       </div>
-      <el-button type="danger" size="small" plain @click="cancelReservation(item.id)" v-if="item.status === 0 || item.status === 1">取消预约</el-button>
+      <el-button
+        type="danger"
+        size="small"
+        plain
+        @click="cancelReservation(item.id)"
+        v-if="item.status === 0 || item.status === 1"
+        >取消预约</el-button
+      >
     </div>
     <div v-if="reservations.length === 0" class="empty">暂无预约</div>
   </el-dialog>
@@ -313,25 +517,42 @@ import * as echarts from 'echarts'
 // ============================================================
 // 路由和 token
 // ============================================================
-const router = useRouter()
-const token = computed(() => localStorage.getItem('token'))   // 从 localStorage 获取 token
+const router = useRouter();
+const token = computed(() => localStorage.getItem("token")); // 从 localStorage 获取 token
+
+/**
+ * 更新 localStorage 中的用户信息
+ * @param {Object} updates - 要更新的用户字段
+ */
+const updateUserInStorage = (updates) => {
+  const userStr = localStorage.getItem("user");
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      Object.assign(user, updates);
+      localStorage.setItem("user", JSON.stringify(user));
+    } catch (error) {
+      console.error("更新用户信息失败:", error);
+    }
+  }
+};
 // ============================================================
 // 响应式数据（用户信息、各类列表）
 // ============================================================
-const user = ref(null)  // 当前用户信息
-const favorites = ref([])  // 收藏列表
-const reviews = ref([])  // 评论列表
-const suggestions = ref([])  // 建议列表（来自 /suggestion 模块）
-const userFeedbacks = ref([])  // 反馈列表（来自 /feedback 模块）
-const orders = ref([])  // 订单列表
-const reservations = ref([])  // 预约列表
+const user = ref(null); // 当前用户信息（本地副本，用于页面展示）
+const favorites = ref([]); // 收藏列表
+const reviews = ref([]); // 评论列表
+const suggestions = ref([]); // 建议列表（来自 /suggestion 模块）
+const userFeedbacks = ref([]); // 反馈列表（来自 /feedback 模块）
+const orders = ref([]); // 订单列表
+const reservations = ref([]); // 预约列表
 // 加载状态
-const loadingFavorites = ref(false)
-const loadingReviews = ref(false)
-const loadingSuggestions = ref(false)
-const loadingFeedbacks = ref(false)
-const loadingOrders = ref(false)
-const loadingReservations = ref(false)
+const loadingFavorites = ref(false);
+const loadingReviews = ref(false);
+const loadingSuggestions = ref(false);
+const loadingFeedbacks = ref(false);
+const loadingOrders = ref(false);
+const loadingReservations = ref(false);
 // 对话框显示控制
 const showFavoritesDialog = ref(false)
 const showReviewsDialog = ref(false)
@@ -341,32 +562,42 @@ const showReservationsDialog = ref(false)
 const cities = ref([])
 const cuisines = ref([])
 // 表单数据（偏好城市、菜系）
-const form = reactive({ preferCity: '', preferCuisine: '' })
+const form = reactive({ preferCity: "", preferCuisine: "" });
 // ============================================================
 // 图表相关数据
 // ============================================================
-const tasteData = ref([])   // 口味偏好数据（饼图）
-const radarData = ref({ indicators: [], values: [] })   // 雷达图数据
-const consumeData = ref({ dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' })   // 消费趋势
-const expenseData = ref([])  // 开销分布数据
-const summaryData = ref({ newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' })   // 汇总信息
+const tasteData = ref([]); // 口味偏好数据（饼图）
+const radarData = ref({ indicators: [], values: [] }); // 雷达图数据
+const consumeData = ref({
+  dates: [],
+  values: [],
+  peakDate: "",
+  peakLabel: "",
+  lowTip: "",
+}); // 消费趋势
+const expenseData = ref([]); // 开销分布数据
+const summaryData = ref({
+  newTryCuisine: "西餐",
+  totalExpense: 0,
+  topCategory: "正餐",
+}); // 汇总信息
 // 图表加载状态
-const loadingTaste = ref(false)
-const loadingRadar = ref(false)
-const loadingConsume = ref(false)
-const loadingExpense = ref(false)
+const loadingTaste = ref(false);
+const loadingRadar = ref(false);
+const loadingConsume = ref(false);
+const loadingExpense = ref(false);
 // DOM 引用（用于图表容器）
-const tasteChartRef = ref(null)
-const radarChartRef = ref(null)
-const consumeChartRef = ref(null)
-const expenseChartRef = ref(null)
+const tasteChartRef = ref(null);
+const radarChartRef = ref(null);
+const consumeChartRef = ref(null);
+const expenseChartRef = ref(null);
 // 雷达图时间范围（近7天/近30天）
-const radarTimeRange = ref('30')
+const radarTimeRange = ref("30");
 // 图表实例
-let tasteChart = null
-let radarChart = null
-let consumeChart = null
-let expenseChart = null
+let tasteChart = null;
+let radarChart = null;
+let consumeChart = null;
+let expenseChart = null;
 // ============================================================
 // 工具函数
 // ============================================================
@@ -376,19 +607,19 @@ let expenseChart = null
  */
 const getTasteRecommend = (taste) => {
   const recommends = {
-    '辣': '川菜、湘菜餐厅推荐',
-    '甜': '浙菜、本帮菜餐厅推荐',
-    '清淡': '粤菜餐厅推荐',
-    '酸': '东南亚菜餐厅推荐',
-    '咸鲜': '北京菜、鲁菜、天津菜餐厅推荐',
-    '麻辣': '火锅、麻辣烫餐厅推荐',
-    '西餐': '西餐厅推荐',
-    '日料': '日料餐厅推荐',
-    '西北': '西北菜、新疆菜餐厅推荐',
-    '小吃': '小吃、茶餐厅推荐'
-  }
-  return recommends[taste] || '更多相关餐厅'
-}
+    辣: "川菜、湘菜餐厅推荐",
+    甜: "浙菜、本帮菜餐厅推荐",
+    清淡: "粤菜餐厅推荐",
+    酸: "东南亚菜餐厅推荐",
+    咸鲜: "北京菜、鲁菜、天津菜餐厅推荐",
+    麻辣: "火锅、麻辣烫餐厅推荐",
+    西餐: "西餐厅推荐",
+    日料: "日料餐厅推荐",
+    西北: "西北菜、新疆菜餐厅推荐",
+    小吃: "小吃、茶餐厅推荐",
+  };
+  return recommends[taste] || "更多相关餐厅";
+};
 // ============================================================
 // API 请求函数
 // ============================================================
@@ -398,146 +629,137 @@ const getTasteRecommend = (taste) => {
  */
 const loadProfile = async () => {
   try {
-    const res = await axios.get('/user/profile')
+    const res = await axios.get("/user/profile");
     if (res.data.code === 200) {
-      user.value = res.data.data
-      form.preferCity = user.value.preferCity || ''
-      form.preferCuisine = user.value.preferCuisine || ''
-      const userStr = localStorage.getItem('user')
-      if (userStr) {
-        const existingUser = JSON.parse(userStr)
-        existingUser.preferCity = user.value.preferCity
-        existingUser.preferCuisine = user.value.preferCuisine
-        localStorage.setItem('user', JSON.stringify(existingUser))
-      }
+      user.value = res.data.data;
+      form.preferCity = user.value.preferCity || "";
+      form.preferCuisine = user.value.preferCuisine || "";
+      // 更新 localStorage 中的用户信息
+      updateUserInStorage({
+        preferCity: user.value.preferCity,
+        preferCuisine: user.value.preferCuisine,
+      });
     }
   } catch {
-    ElMessage.error('加载用户信息失败')
+    ElMessage.error("加载用户信息失败");
   }
-}
+};
 /**
  * 保存用户偏好设置（城市和菜系）
  */
 const saveProfile = async () => {
   try {
-    const res = await axios.put('/user/profile', form)
+    const res = await axios.put("/user/profile", form);
     if (res.data.code === 200) {
-      ElMessage.success('保存成功')
-      loadProfile()  // 重新加载
-      const userStr = localStorage.getItem('user')
-      if (userStr) {
-        const existingUser = JSON.parse(userStr)
-        existingUser.preferCity = form.preferCity
-        existingUser.preferCuisine = form.preferCuisine
-        localStorage.setItem('user', JSON.stringify(existingUser))
-      }
+      ElMessage.success("保存成功");
+      loadProfile(); // 重新加载
+      // 更新 localStorage 中的用户信息
+      updateUserInStorage({
+        preferCity: form.preferCity,
+        preferCuisine: form.preferCuisine,
+      });
     } else {
-      ElMessage.error(res.data.message || '保存失败')
+      ElMessage.error(res.data.message || "保存失败");
     }
   } catch {
-    ElMessage.error('保存失败')
+    ElMessage.error("保存失败");
   }
-}
+};
 /**
  * 头像上传成功回调
  */
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
-    user.value.avatar = res.data
-    const userStr = localStorage.getItem('user')
-    if (userStr) {
-      const storedUser = JSON.parse(userStr)
-      storedUser.avatar = res.data
-      localStorage.setItem('user', JSON.stringify(storedUser))
-    }
-    window.dispatchEvent(new Event('user-updated'))  // 触发全局更新事件
-    ElMessage.success('头像更新成功')
+    user.value.avatar = res.data;
+    // 更新 localStorage 中的用户头像
+    updateUserInStorage({ avatar: res.data });
+    ElMessage.success("头像更新成功");
   }
-}
+};
 /**
  * 头像上传前的校验
  */
 const beforeAvatarUpload = (file) => {
-  const isImage = file.type.startsWith('image/')
-  if (!isImage) ElMessage.error('请上传图片文件')
-  return isImage
-}
+  const isImage = file.type.startsWith("image/");
+  if (!isImage) ElMessage.error("请上传图片文件");
+  return isImage;
+};
 /**
  * 获取头像完整 URL（若为相对路径则原样返回）
  */
 const getAvatarUrl = (path) => {
-  if (!path) return ''
-  return path.startsWith('http') ? path : path
-}
+  if (!path) return "";
+  return path.startsWith("http") ? path : path;
+};
 // ============================================================
 // 加载各类列表数据
 // ============================================================
 const loadFavorites = async () => {
-  loadingFavorites.value = true
+  loadingFavorites.value = true;
   try {
-    const res = await axios.get('/favorites/list')
+    const res = await axios.get("/favorites/list");
     if (res.data.code === 200) {
-      favorites.value = res.data.data.records || []
+      favorites.value = res.data.data.records || [];
     }
   } finally {
-    loadingFavorites.value = false
+    loadingFavorites.value = false;
   }
-}
+};
 const loadReviews = async () => {
-  loadingReviews.value = true
+  loadingReviews.value = true;
   try {
-    const res = await axios.get('/user/reviews')
+    const res = await axios.get("/user/reviews");
     if (res.data.code === 200) {
-      reviews.value = res.data.data?.records || res.data.data || []
+      reviews.value = res.data.data?.records || res.data.data || [];
     }
   } finally {
-    loadingReviews.value = false
+    loadingReviews.value = false;
   }
-}
+};
 const loadSuggestions = async () => {
-  loadingSuggestions.value = true
+  loadingSuggestions.value = true;
   try {
-    const res = await axios.get('/suggestion/my')
+    const res = await axios.get("/suggestion/my");
     if (res.data.code === 200) {
-      suggestions.value = res.data.data?.records || res.data.data || []
+      suggestions.value = res.data.data?.records || res.data.data || [];
     }
   } finally {
-    loadingSuggestions.value = false
+    loadingSuggestions.value = false;
   }
-}
+};
 const loadUserFeedbacks = async () => {
-  loadingFeedbacks.value = true
+  loadingFeedbacks.value = true;
   try {
-    const res = await axios.get('/feedback/user')
+    const res = await axios.get("/feedback/user");
     if (res.data.code === 200) {
-      userFeedbacks.value = res.data.data?.records || res.data.data || []
+      userFeedbacks.value = res.data.data?.records || res.data.data || [];
     }
   } finally {
-    loadingFeedbacks.value = false
+    loadingFeedbacks.value = false;
   }
-}
+};
 const loadOrders = async () => {
-  loadingOrders.value = true
+  loadingOrders.value = true;
   try {
-    const res = await axios.get('/orders/my')
+    const res = await axios.get("/orders/my");
     if (res.data.code === 200) {
-      orders.value = res.data.data?.records || res.data.data || []
+      orders.value = res.data.data?.records || res.data.data || [];
     }
   } finally {
-    loadingOrders.value = false
+    loadingOrders.value = false;
   }
-}
+};
 const loadReservations = async () => {
-  loadingReservations.value = true
+  loadingReservations.value = true;
   try {
-    const res = await axios.get('/reservations/my')
+    const res = await axios.get("/reservations/my");
     if (res.data.code === 200) {
-      reservations.value = res.data.data?.records || res.data.data || []
+      reservations.value = res.data.data?.records || res.data.data || [];
     }
   } finally {
-    loadingReservations.value = false
+    loadingReservations.value = false;
   }
-}
+};
 // ============================================================
 // 列表项操作函数
 // ============================================================
@@ -547,35 +769,37 @@ const loadReservations = async () => {
  */
 const removeFavorite = async (id) => {
   try {
-    await axios.delete(`/favorites/${id}`)
-    ElMessage.success('已取消收藏')
-    loadFavorites()
+    await axios.delete(`/favorites/${id}`);
+    ElMessage.success("已取消收藏");
+    loadFavorites();
   } catch {
-    ElMessage.error('操作失败')
+    ElMessage.error("操作失败");
   }
-}
+};
 /**
  * 删除评论
  */
 const deleteReview = async (id) => {
   try {
-    await axios.delete(`/reviews/${id}`)
-    ElMessage.success('评论已删除')
-    loadReviews()
+    await axios.delete(`/reviews/${id}`);
+    ElMessage.success("评论已删除");
+    loadReviews();
   } catch {
-    ElMessage.error('删除失败')
+    ElMessage.error("删除失败");
   }
-}
+};
 /**
  * 取消预约（状态设为 3-已取消）
  */
 const cancelReservation = async (id) => {
   try {
-    await axios.put(`/reservations/${id}/status`, null, { params: { status: 3 } })
-    ElMessage.success('预约已取消')
-    loadReservations()
+    await axios.put(`/reservations/${id}/status`, null, {
+      params: { status: 3 },
+    });
+    ElMessage.success("预约已取消");
+    loadReservations();
   } catch {
-    ElMessage.error('操作失败')
+    ElMessage.error("操作失败");
   }
 }
 const loadFilters = async () => {
@@ -596,43 +820,55 @@ const loadFilters = async () => {
 const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
 const goToRoute = (route) => router.push(route)
 // 时间格式化
-const formatTime = (time) => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : ''
-const formatTimeShort = (time) => time ? new Date(time).toLocaleDateString('zh-CN') : ''
+const formatTime = (time) =>
+  time ? new Date(time).toLocaleString("zh-CN", { hour12: false }) : "";
+const formatTimeShort = (time) =>
+  time ? new Date(time).toLocaleDateString("zh-CN") : "";
 const formatDate = (date) => {
-  if (!date) return ''
-  return new Date(date).toLocaleDateString('zh-CN')
-}
+  if (!date) return "";
+  return new Date(date).toLocaleDateString("zh-CN");
+};
 
 // 订单状态标签类型
 const getOrderStatusType = (status) => {
-  const map = { 0: 'warning', 1: 'success', 2: 'info', 3: 'danger' }
-  return map[status] || 'info'
-}
+  const map = { 0: "warning", 1: "success", 2: "info", 3: "danger" };
+  return map[status] || "info";
+};
 // 预约状态标签类型
 const getReservationStatusType = (status) => {
   switch (status) {
-    case 0: return 'warning'
-    case 1: return 'success'
-    case 2: return 'info'
-    case 3: return 'danger'
-    default: return 'default'
+    case 0:
+      return "warning";
+    case 1:
+      return "success";
+    case 2:
+      return "info";
+    case 3:
+      return "danger";
+    default:
+      return "default";
   }
-}
+};
 // 预约状态文本
 const getReservationStatusText = (status) => {
   switch (status) {
-    case 0: return '待确认'
-    case 1: return '已确认'
-    case 2: return '已完成'
-    case 3: return '已取消'
-    default: return '未知'
+    case 0:
+      return "待确认";
+    case 1:
+      return "已确认";
+    case 2:
+      return "已完成";
+    case 3:
+      return "已取消";
+    default:
+      return "未知";
   }
-}
+};
 // 格式化金额
 const formatMoney = (value) => {
-  if (!value) return '0.00'
-  return Number(value).toFixed(2)
-}
+  if (!value) return "0.00";
+  return Number(value).toFixed(2);
+};
 // ============================================================
 // 加载图表数据并初始化图表
 // ============================================================
@@ -641,118 +877,131 @@ const formatMoney = (value) => {
  * 加载口味偏好数据（饼图）
  */
 const loadTasteData = async () => {
-  loadingTaste.value = true
+  loadingTaste.value = true;
   try {
-    const res = await axios.get('/user/stats/taste')
+    const res = await axios.get("/user/stats/taste");
     if (res.data.code === 200) {
-      tasteData.value = res.data.data || []
+      tasteData.value = res.data.data || [];
     }
   } catch (e) {
-    console.error('加载口味数据失败', e)
+    console.error("加载口味数据失败", e);
     // 降级模拟数据
     tasteData.value = [
-      { name: '辣', value: 35, percent: 35 },
-      { name: '甜', value: 20, percent: 20 },
-      { name: '清淡', value: 15, percent: 15 },
-      { name: '酸', value: 10, percent: 10 },
-      { name: '咸鲜', value: 12, percent: 12 },
-      { name: '麻辣', value: 8, percent: 8 }
-    ]
+      { name: "辣", value: 35, percent: 35 },
+      { name: "甜", value: 20, percent: 20 },
+      { name: "清淡", value: 15, percent: 15 },
+      { name: "酸", value: 10, percent: 10 },
+      { name: "咸鲜", value: 12, percent: 12 },
+      { name: "麻辣", value: 8, percent: 8 },
+    ];
   } finally {
-    loadingTaste.value = false
-    nextTick(initTasteChart)
+    loadingTaste.value = false;
+    nextTick(initTasteChart);
   }
-}
+};
 /**
  * 加载雷达图数据（菜系偏好）
  * @param {number} days - 统计天数（7 或 30）
  */
 const loadRadarData = async (days = 30) => {
-  loadingRadar.value = true
+  loadingRadar.value = true;
   try {
-    const res = await axios.get('/user/stats/cuisine', { params: { days } })
+    const res = await axios.get("/user/stats/cuisine", { params: { days } });
     if (res.data.code === 200) {
-      radarData.value = res.data.data || { indicators: [], values: [] }
+      radarData.value = res.data.data || { indicators: [], values: [] };
     }
   } catch (e) {
-    console.error('加载雷达数据失败', e)
+    console.error("加载雷达数据失败", e);
     radarData.value = {
-      indicators: ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐'],
-      values: days === 7 ? [85, 50, 65, 95, 30, 45, 25] : [80, 60, 70, 90, 40, 55, 30]
-    }
+      indicators: ["川菜", "粤菜", "日料", "火锅", "烘焙", "小吃", "西餐"],
+      values:
+        days === 7
+          ? [85, 50, 65, 95, 30, 45, 25]
+          : [80, 60, 70, 90, 40, 55, 30],
+    };
   } finally {
-    loadingRadar.value = false
+    loadingRadar.value = false;
     nextTick(() => {
       if (radarChart) {
-        updateRadarChart()
+        updateRadarChart();
       } else {
-        initRadarChart()
+        initRadarChart();
       }
-    })
+    });
   }
-}
+};
 /**
  * 雷达图时间范围切换
  */
 const onRangeChange = (val) => {
-  loadRadarData(parseInt(val))
-}
+  loadRadarData(parseInt(val));
+};
 /**
  * 加载消费频次趋势数据（折线图）
  */
 const loadConsumeData = async () => {
-  loadingConsume.value = true
+  loadingConsume.value = true;
   try {
-    const res = await axios.get('/user/stats/consume')
+    const res = await axios.get("/user/stats/consume");
     if (res.data.code === 200) {
-      consumeData.value = res.data.data || { dates: [], values: [], peakDate: '', peakLabel: '', lowTip: '' }
+      consumeData.value = res.data.data || {
+        dates: [],
+        values: [],
+        peakDate: "",
+        peakLabel: "",
+        lowTip: "",
+      };
     }
   } catch (e) {
-    console.error('加载消费数据失败', e)
+    console.error("加载消费数据失败", e);
   } finally {
-    loadingConsume.value = false
-    nextTick(initConsumeChart)
+    loadingConsume.value = false;
+    nextTick(initConsumeChart);
   }
-}
+};
 /**
  * 加载饮食开销分布数据（饼图）
  */
 const loadExpenseData = async () => {
-  loadingExpense.value = true
+  loadingExpense.value = true;
   try {
-    const res = await axios.get('/user/stats/expense')
+    const res = await axios.get("/user/stats/expense");
     if (res.data.code === 200) {
-      expenseData.value = res.data.data || []
+      expenseData.value = res.data.data || [];
     }
   } catch (e) {
-    console.error('加载开销数据失败', e)
+    console.error("加载开销数据失败", e);
     // 降级模拟数据
     expenseData.value = [
-      { name: '正餐', value: 1200 },
-      { name: '奶茶甜品', value: 350 },
-      { name: '夜宵', value: 200 },
-      { name: '小吃', value: 150 },
-      { name: '外卖', value: 400 },
-      { name: '堂食', value: 300 }
-    ]
+      { name: "正餐", value: 1200 },
+      { name: "奶茶甜品", value: 350 },
+      { name: "夜宵", value: 200 },
+      { name: "小吃", value: 150 },
+      { name: "外卖", value: 400 },
+      { name: "堂食", value: 300 },
+    ];
   } finally {
-    loadingExpense.value = false
-    nextTick(initExpenseChart)
+    loadingExpense.value = false;
+    nextTick(initExpenseChart);
   }
-}
+};
 /**
  * 加载汇总信息（用于展示总支出等）
  */
 const loadSummary = async () => {
   try {
-    const res = await axios.get('/user/stats/summary')
+    const res = await axios.get("/user/stats/summary");
     if (res.data.code === 200) {
-      summaryData.value = res.data.data || { newTryCuisine: '西餐', totalExpense: 0, topCategory: '正餐' }
+      summaryData.value = res.data.data || {
+        newTryCuisine: "西餐",
+        totalExpense: 0,
+        topCategory: "正餐",
+      };
     }
   } catch (e) {
-    console.error('加载汇总数据失败', e)
+    console.error("加载汇总数据失败", e);
   }
-}
+};
 // ============================================================
 // 图表初始化函数
 // ============================================================
@@ -761,267 +1010,322 @@ const loadSummary = async () => {
  * 初始化口味偏好饼图
  */
 const initTasteChart = () => {
-  if (!tasteChartRef.value) return
+  if (!tasteChartRef.value) return;
   // 若容器尺寸为0，跳过（可能尚未渲染完成）
-  if (tasteChartRef.value.clientWidth === 0 || tasteChartRef.value.clientHeight === 0) return
+  if (
+    tasteChartRef.value.clientWidth === 0 ||
+    tasteChartRef.value.clientHeight === 0
+  )
+    return;
   if (tasteChart) {
-    tasteChart.dispose()
-    tasteChart = null
+    tasteChart.dispose();
+    tasteChart = null;
   }
-  tasteChart = echarts.init(tasteChartRef.value)
-  const data = tasteData.value.map(item => ({
+  tasteChart = echarts.init(tasteChartRef.value);
+  const data = tasteData.value.map((item) => ({
     name: item.name,
     value: item.value,
     itemStyle: {
-      color: {
-        '辣': '#e74c3c',
-        '甜': '#f39c12',
-        '清淡': '#27ae60',
-        '酸': '#3498db',
-        '咸鲜': '#8e44ad',
-        '麻辣': '#c0392b'
-      }[item.name] || '#e67e22'
-    }
-  }))
+      color:
+        {
+          辣: "#e74c3c",
+          甜: "#f39c12",
+          清淡: "#27ae60",
+          酸: "#3498db",
+          咸鲜: "#8e44ad",
+          麻辣: "#c0392b",
+        }[item.name] || "#e67e22",
+    },
+  }));
   const option = {
     tooltip: {
-      trigger: 'item',
+      trigger: "item",
       formatter: (params) => {
         return `<div style="font-weight:bold;color:${params.color}">${params.name}</div>
                 <div>占比：${params.percent}%</div>
-                <div style="color:#e67e22">推荐：${getTasteRecommend(params.name)}</div>`
-      }
+                <div style="color:#e67e22">推荐：${getTasteRecommend(params.name)}</div>`;
+      },
     },
     legend: {
-      orient: 'vertical',
+      orient: "vertical",
       right: 10,
-      top: 'center',
-      textStyle: { fontSize: 12 }
+      top: "center",
+      textStyle: { fontSize: 12 },
     },
-    series: [{
-      name: '口味偏好',
-      type: 'pie',
-      radius: ['40%', '70%'],
-      center: ['40%', '50%'],
-      avoidLabelOverlap: false,
-      itemStyle: {
-        borderRadius: 8,
-        borderColor: '#fff',
-        borderWidth: 2
-      },
-      label: { show: false },
-      emphasis: {
-        label: {
-          show: true,
-          fontSize: 14,
-          fontWeight: 'bold'
-        },
+    series: [
+      {
+        name: "口味偏好",
+        type: "pie",
+        radius: ["40%", "70%"],
+        center: ["40%", "50%"],
+        avoidLabelOverlap: false,
         itemStyle: {
-          shadowBlur: 10,
-          shadowOffsetX: 0,
-          shadowColor: 'rgba(0, 0, 0, 0.4)'
-        }
+          borderRadius: 8,
+          borderColor: "#fff",
+          borderWidth: 2,
+        },
+        label: { show: false },
+        emphasis: {
+          label: {
+            show: true,
+            fontSize: 14,
+            fontWeight: "bold",
+          },
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: "rgba(0, 0, 0, 0.4)",
+          },
+        },
+        data: data,
       },
-      data: data
-    }]
-  }
-  tasteChart.setOption(option)
+    ],
+  };
+  tasteChart.setOption(option);
   // 点击饼图跳转到搜索页并传递口味参数
-  tasteChart.on('click', (params) => {
-    router.push(`/search?flavor=${encodeURIComponent(params.name)}`)
-  })
-}
+  tasteChart.on("click", (params) => {
+    router.push(`/search?flavor=${encodeURIComponent(params.name)}`);
+  });
+};
 /**
  * 初始化雷达图
  */
 const initRadarChart = () => {
-  if (!radarChartRef.value) return
-  if (radarChartRef.value.clientWidth === 0 || radarChartRef.value.clientHeight === 0) return
+  if (!radarChartRef.value) return;
+  if (
+    radarChartRef.value.clientWidth === 0 ||
+    radarChartRef.value.clientHeight === 0
+  )
+    return;
   if (radarChart) {
-    radarChart.dispose()
-    radarChart = null
+    radarChart.dispose();
+    radarChart = null;
   }
-  radarChart = echarts.init(radarChartRef.value)
-  updateRadarChart()
-}
+  radarChart = echarts.init(radarChartRef.value);
+  updateRadarChart();
+};
 /**
  * 更新雷达图（数据变化时调用）
  */
 const updateRadarChart = () => {
-  if (!radarChart) return
-  const indicators = radarData.value.indicators || ['川菜', '粤菜', '日料', '火锅', '烘焙', '小吃', '西餐']
-  const values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30]
+  if (!radarChart) return;
+  const indicators = radarData.value.indicators || [
+    "川菜",
+    "粤菜",
+    "日料",
+    "火锅",
+    "烘焙",
+    "小吃",
+    "西餐",
+  ];
+  const values = radarData.value.values || [80, 60, 70, 90, 40, 55, 30];
   const option = {
-    tooltip: { trigger: 'item' },
+    tooltip: { trigger: "item" },
     radar: {
-      indicator: indicators.map(name => ({ name, max: 100 })),
-      center: ['50%', '55%'],
-      radius: '65%',
+      indicator: indicators.map((name) => ({ name, max: 100 })),
+      center: ["50%", "55%"],
+      radius: "65%",
       axisName: {
-        color: '#2c3e50',
-        fontSize: 12
+        color: "#2c3e50",
+        fontSize: 12,
       },
       splitArea: {
         areaStyle: {
-          color: ['rgba(243, 156, 18, 0.05)', 'rgba(243, 156, 18, 0.1)', 'rgba(243, 156, 18, 0.15)', 'rgba(243, 156, 18, 0.2)']
-        }
-      }
+          color: [
+            "rgba(243, 156, 18, 0.05)",
+            "rgba(243, 156, 18, 0.1)",
+            "rgba(243, 156, 18, 0.15)",
+            "rgba(243, 156, 18, 0.2)",
+          ],
+        },
+      },
     },
-    series: [{
-      type: 'radar',
-      data: [{
-        value: values,
-        name: '菜系偏好',
-        areaStyle: {
-          color: 'rgba(230, 126, 34, 0.3)'
-        },
-        lineStyle: {
-          color: '#e67e22',
-          width: 2
-        },
-        itemStyle: {
-          color: '#e67e22'
-        }
-      }]
-    }]
-  }
-  radarChart.setOption(option)
-}
+    series: [
+      {
+        type: "radar",
+        data: [
+          {
+            value: values,
+            name: "菜系偏好",
+            areaStyle: {
+              color: "rgba(230, 126, 34, 0.3)",
+            },
+            lineStyle: {
+              color: "#e67e22",
+              width: 2,
+            },
+            itemStyle: {
+              color: "#e67e22",
+            },
+          },
+        ],
+      },
+    ],
+  };
+  radarChart.setOption(option);
+};
 /**
  * 初始化消费频次趋势折线图
  */
 const initConsumeChart = () => {
-  if (!consumeChartRef.value) return
-  if (consumeChartRef.value.clientWidth === 0 || consumeChartRef.value.clientHeight === 0) return
+  if (!consumeChartRef.value) return;
+  if (
+    consumeChartRef.value.clientWidth === 0 ||
+    consumeChartRef.value.clientHeight === 0
+  )
+    return;
   if (consumeChart) {
-    consumeChart.dispose()
-    consumeChart = null
+    consumeChart.dispose();
+    consumeChart = null;
   }
-  consumeChart = echarts.init(consumeChartRef.value)
-  const dates = consumeData.value.dates || []
-  const values = consumeData.value.values || []
+  consumeChart = echarts.init(consumeChartRef.value);
+  const dates = consumeData.value.dates || [];
+  const values = consumeData.value.values || [];
   if (dates.length === 0) {
     // 若数据为空，生成模拟数据
-    const now = new Date()
+    const now = new Date();
     for (let i = 29; i >= 0; i--) {
-      const d = new Date(now)
-      d.setDate(d.getDate() - i)
-      dates.push(`${d.getMonth() + 1}/${d.getDate()}`)
-      values.push(Math.floor(Math.random() * 5) + 1)
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      dates.push(`${d.getMonth() + 1}/${d.getDate()}`);
+      values.push(Math.floor(Math.random() * 5) + 1);
     }
-    consumeData.value.dates = dates
-    consumeData.value.values = values
+    consumeData.value.dates = dates;
+    consumeData.value.values = values;
   }
   const option = {
     tooltip: {
-      trigger: 'axis',
+      trigger: "axis",
       formatter: (params) => {
-        const val = params[0].value
-        return `${params[0].name}<br/>用餐次数：${val}次`
-      }
+        const val = params[0].value;
+        return `${params[0].name}<br/>用餐次数：${val}次`;
+      },
     },
     grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      top: '10%',
-      containLabel: true
+      left: "3%",
+      right: "4%",
+      bottom: "3%",
+      top: "10%",
+      containLabel: true,
     },
     xAxis: {
-      type: 'category',
+      type: "category",
       boundaryGap: false,
       data: dates,
-      axisLabel: { fontSize: 10, interval: 4 }
+      axisLabel: { fontSize: 10, interval: 4 },
     },
     yAxis: {
-      type: 'value',
-      name: '次数',
+      type: "value",
+      name: "次数",
       min: 0,
-      max: 6
+      max: 6,
     },
-    series: [{
-      name: '消费频次',
-      type: 'line',
-      smooth: true,
-      data: values,
-      lineStyle: { color: '#e67e22', width: 2 },
-      areaStyle: {
-        color: {
-          type: 'linear',
-          x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0, color: 'rgba(230, 126, 34, 0.4)' },
-            { offset: 1, color: 'rgba(230, 126, 34, 0.05)' }
-          ]
-        }
+    series: [
+      {
+        name: "消费频次",
+        type: "line",
+        smooth: true,
+        data: values,
+        lineStyle: { color: "#e67e22", width: 2 },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: "rgba(230, 126, 34, 0.4)" },
+              { offset: 1, color: "rgba(230, 126, 34, 0.05)" },
+            ],
+          },
+        },
+        itemStyle: { color: "#e67e22" },
+        markPoint: {
+          data: [
+            { type: "max", name: "峰值", itemStyle: { color: "#e74c3c" } },
+          ],
+          symbolSize: 40,
+          label: { fontSize: 10 },
+        },
       },
-      itemStyle: { color: '#e67e22' },
-      markPoint: {
-        data: [{ type: 'max', name: '峰值', itemStyle: { color: '#e74c3c' } }],
-        symbolSize: 40,
-        label: { fontSize: 10 }
-      }
-    }]
-  }
-  consumeChart.setOption(option)
-}
+    ],
+  };
+  consumeChart.setOption(option);
+};
 /**
  * 初始化饮食开销分布饼图
  */
 const initExpenseChart = () => {
-  if (!expenseChartRef.value) return
-  if (expenseChartRef.value.clientWidth === 0 || expenseChartRef.value.clientHeight === 0) return
+  if (!expenseChartRef.value) return;
+  if (
+    expenseChartRef.value.clientWidth === 0 ||
+    expenseChartRef.value.clientHeight === 0
+  )
+    return;
   if (expenseChart) {
-    expenseChart.dispose()
-    expenseChart = null
+    expenseChart.dispose();
+    expenseChart = null;
   }
-  expenseChart = echarts.init(expenseChartRef.value)
-  const data = expenseData.value.length > 0 ? expenseData.value : [
-    { name: '正餐', value: 1200 },
-    { name: '奶茶甜品', value: 350 },
-    { name: '夜宵', value: 200 },
-    { name: '小吃', value: 150 },
-    { name: '外卖', value: 400 },
-    { name: '堂食', value: 300 }
-  ]
-  const colors = ['#e67e22', '#f39c12', '#e74c3c', '#27ae60', '#3498db', '#8e44ad']
+  expenseChart = echarts.init(expenseChartRef.value);
+  const data =
+    expenseData.value.length > 0
+      ? expenseData.value
+      : [
+          { name: "正餐", value: 1200 },
+          { name: "奶茶甜品", value: 350 },
+          { name: "夜宵", value: 200 },
+          { name: "小吃", value: 150 },
+          { name: "外卖", value: 400 },
+          { name: "堂食", value: 300 },
+        ];
+  const colors = [
+    "#e67e22",
+    "#f39c12",
+    "#e74c3c",
+    "#27ae60",
+    "#3498db",
+    "#8e44ad",
+  ];
   const option = {
     tooltip: {
-      trigger: 'item',
+      trigger: "item",
       formatter: (params) => {
         return `<div style="font-weight:bold">${params.name}</div>
-                <div>¥${params.value}（${params.percent}%）</div>`
-      }
+                <div>¥${params.value}（${params.percent}%）</div>`;
+      },
     },
     legend: {
-      orient: 'horizontal',
+      orient: "horizontal",
       bottom: 5,
-      textStyle: { fontSize: 11 }
+      textStyle: { fontSize: 11 },
     },
-    series: [{
-      name: '开销分布',
-      type: 'pie',
-      radius: ['35%', '55%'],
-      center: ['50%', '45%'],
-      roseType: 'area',
-      itemStyle: {
-        borderRadius: 5,
-        borderColor: '#fff',
-        borderWidth: 2
+    series: [
+      {
+        name: "开销分布",
+        type: "pie",
+        radius: ["35%", "55%"],
+        center: ["50%", "45%"],
+        roseType: "area",
+        itemStyle: {
+          borderRadius: 5,
+          borderColor: "#fff",
+          borderWidth: 2,
+        },
+        label: {
+          show: true,
+          formatter: "{b}\n¥{c}",
+          fontSize: 11,
+        },
+        data: data.map((d, i) => ({
+          ...d,
+          itemStyle: { color: colors[i % colors.length] },
+        })),
       },
-      label: {
-        show: true,
-        formatter: '{b}\n¥{c}',
-        fontSize: 11
-      },
-      data: data.map((d, i) => ({
-        ...d,
-        itemStyle: { color: colors[i % colors.length] }
-      }))
-    }]
-  }
-  expenseChart.setOption(option)
-}
+    ],
+  };
+  expenseChart.setOption(option);
+};
 // ============================================================
 // 窗口 resize 处理
 // ============================================================
@@ -1065,8 +1369,8 @@ onMounted(async () => {
     loadFilters()
   ])
   // 3. 等待 DOM 更新后初始化图表
-  await nextTick()
-  initAllCharts()
+  await nextTick();
+  initAllCharts();
   // 4. 窗口大小变化时自适应
   window.addEventListener('resize', handleResize)
 })

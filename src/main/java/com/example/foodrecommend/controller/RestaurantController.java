@@ -77,31 +77,45 @@ public class RestaurantController {
         return ApiResult.success(restaurantMapper.selectList(null));
     }
 
-    // 接口2：分页查询餐厅（支持城市、菜系、关键词筛选）
+    // 接口2：分页查询餐厅（支持多城市、多菜系、价格区间、关键词筛选）
 
     /**
-     *
+     * 分页查询餐厅列表，支持多条件组合筛选
+     * 
+     * 【多值参数说明】
+     * - cities: 支持多个城市，用逗号分隔（如 "北京,上海"）或数组形式
+     * - cuisines: 支持多个菜系，用逗号分隔（如 "川菜,粤菜"）或数组形式
+     * - 后端使用 IN 查询实现多值匹配
+     * 
      * @param pageNum 页码
      * @param pageSize 每页数量
-     * @param city 城市
-     * @param cuisine 菜系
-     * @param keyword 关键词
+     * @param cities 城市列表（逗号分隔或数组，如 "北京,上海"）
+     * @param cuisines 菜系列表（逗号分隔或数组，如 "川菜,粤菜"）
+     * @param keyword 关键词（匹配餐厅名称、地址、简介）
+     * @param minPrice 最低人均价格
+     * @param maxPrice 最高人均价格
      * @return ApiResult<Page<Restaurant>> 分页结果
      */
     @GetMapping("/page")
     public ApiResult<Page<Restaurant>> pageQuery(
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
-            @Parameter(description = "每页大小", example = "5") @RequestParam(defaultValue = "5") Integer pageSize,
-            @Parameter(description = "城市", example = "北京") @RequestParam(required = false) String city,
-            @Parameter(description = "菜系", example = "川菜") @RequestParam(required = false) String cuisine,
-            @Parameter(description = "关键词", example = "火锅") @RequestParam(required = false) String keyword) {
+            @Parameter(description = "每页大小", example = "10") @RequestParam(defaultValue = "10") Integer pageSize,
+            @Parameter(description = "城市列表（逗号分隔，如北京,上海）", example = "北京,上海") @RequestParam(required = false) List<String> cities,
+            @Parameter(description = "菜系列表（逗号分隔，如川菜,粤菜）", example = "川菜,粤菜") @RequestParam(required = false) List<String> cuisines,
+            @Parameter(description = "关键词", example = "火锅") @RequestParam(required = false) String keyword,
+            @Parameter(description = "最低人均价格", example = "50") @RequestParam(required = false) BigDecimal minPrice,
+            @Parameter(description = "最高人均价格", example = "200") @RequestParam(required = false) BigDecimal maxPrice) {
         //1.创建查询条件包装器
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
-        //2.城市筛选
-        if (StringUtils.hasText(city)) wrapper.eq("city", city);
-        //3.菜系筛选
-        if (StringUtils.hasText(cuisine)) wrapper.eq("category", cuisine);
-        //4.关键词搜索
+        //2.多城市筛选（IN 查询）
+        if (cities != null && !cities.isEmpty()) {
+            wrapper.in("city", cities);
+        }
+        //3.多菜系筛选（IN 查询），注意数据库列名为 category
+        if (cuisines != null && !cuisines.isEmpty()) {
+            wrapper.in("category", cuisines);
+        }
+        //4.关键词搜索（匹配名称、地址、简介）
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like("name", keyword)
                     .or()
@@ -109,13 +123,21 @@ public class RestaurantController {
                     .or()
                     .like("description", keyword));
         }
-        //5.按评分降序排列
+        //5.最低价格筛选（大于等于）
+        if (minPrice != null) {
+            wrapper.ge("avg_price", minPrice);
+        }
+        //6.最高价格筛选（小于等于）
+        if (maxPrice != null) {
+            wrapper.le("avg_price", maxPrice);
+        }
+        //7.按评分降序排列
         wrapper.orderByDesc("rating");
-        //6.创建分页对象
+        //8.创建分页对象
         Page<Restaurant> page = new Page<>(pageNum, pageSize);
-        //7.执行分页查询
+        //9.执行分页查询
         restaurantMapper.selectPage(page, wrapper);
-        //8.返回分页结果
+        //10.返回分页结果
         return ApiResult.success(page);
     }
     //接口3：获取餐厅详情
@@ -480,12 +502,18 @@ public class RestaurantController {
         return ApiResult.success(data);
     }
 
-    // 接口13： 快捷推荐接口（支持城市、菜系、口味、价格筛选）
+    // 接口13： 快捷推荐接口（支持多城市、多菜系、口味、价格筛选）
 
     /**
-     *
-     * @param city 城市
-     * @param cuisine 菜系
+     * 快捷推荐餐厅列表，支持多条件组合筛选
+     * 
+     * 【多值参数说明】
+     * - cities: 支持多个城市，用逗号分隔（如 "北京,上海"）或数组形式
+     * - cuisines: 支持多个菜系，用逗号分隔（如 "川菜,粤菜"）或数组形式
+     * - 后端使用 IN 查询实现多值匹配
+     * 
+     * @param cities 城市列表（逗号分隔或数组，如北京,上海）
+     * @param cuisines 菜系列表（逗号分隔或数组，如川菜,粤菜）
      * @param taste 口味关键词
      * @param minPrice 最低价格
      * @param maxPrice 最高价格
@@ -493,35 +521,36 @@ public class RestaurantController {
      */
     @GetMapping("/quick-recommend")
     public ApiResult<List<Map<String, Object>>> quickRecommend(
-            @Parameter(description = "城市", example = "北京") @RequestParam(required = false) String city,
-            @Parameter(description = "菜系", example = "川菜") @RequestParam(required = false) String cuisine,
+            @Parameter(description = "城市列表（逗号分隔，如北京,上海）", example = "北京,上海") @RequestParam(required = false) List<String> cities,
+            @Parameter(description = "菜系列表（逗号分隔，如川菜,粤菜）", example = "川菜,粤菜") @RequestParam(required = false) List<String> cuisines,
             @Parameter(description = "口味关键词", example = "麻辣") @RequestParam(required = false) String taste,
             @Parameter(description = "最低价格", example = "50") @RequestParam(required = false) BigDecimal minPrice,
             @Parameter(description = "最高价格", example = "200") @RequestParam(required = false) BigDecimal maxPrice) {
         //1.创建查询条件
         QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
-        if (StringUtils.hasText(city)) {
-            wrapper.eq("city", city);
+        //2.多城市筛选（IN 查询）
+        if (cities != null && !cities.isEmpty()) {
+            wrapper.in("city", cities);
         }
-        //2.城市筛选
-        if (StringUtils.hasText(cuisine)) {
-            wrapper.eq("category", cuisine);
+        //3.多菜系筛选（IN 查询），注意数据库列名为 category
+        if (cuisines != null && !cuisines.isEmpty()) {
+            wrapper.in("category", cuisines);
         }
-        //3.菜系筛选
+        //4.口味关键词筛选
         if (StringUtils.hasText(taste)) {
             wrapper.like("description", taste);
         }
-        //4.口味关键词筛选
+        //5.最低价格筛选（大于等于）
         if (minPrice != null) {
             wrapper.ge("avg_price", minPrice);
         }
-        //5.价格区间筛选
+        //6.最高价格筛选（小于等于）
         if (maxPrice != null) {
             wrapper.le("avg_price", maxPrice);
         }
-        //6.按评分降序排列
+        //7.按评分降序排列
         wrapper.orderByDesc("rating");
-        //7.执行查询，限制10条
+        //8.执行查询，限制10条
         List<Restaurant> list = restaurantMapper.selectList(wrapper);
         //8.转换为前端需要的格式
         List<Map<String, Object>> result = list.stream().map(r -> {

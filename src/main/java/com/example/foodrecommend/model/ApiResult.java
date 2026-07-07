@@ -70,7 +70,7 @@ public class ApiResult<T> {
     }
 
     /**
-     * 创建失败响应
+     * 创建失败响应（默认状态码 500）
      *
      * 使用状态码 500，message 为具体的错误描述，data 固定为 null
      *

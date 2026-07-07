@@ -110,7 +110,9 @@
             class="filter-chip"
             :class="{ active: priceRange && priceRange.label === range.label }"
             @click="selectPrice(range)"
-          >{{ range.label }}</button>
+          >
+            {{ range.label }}
+          </button>
         </div>
       </div>
 
@@ -163,7 +165,7 @@
       </div>
     </div>
 
-     <!-- 空状态：无数据时显示 Element Plus 的 empty 组件 -->
+    <!-- 空状态：无数据时显示 Element Plus 的 empty 组件 -->
     <div v-if="!loading && restaurants.length === 0" class="empty-state">
       <el-empty description="没有找到符合条件的餐厅，换个条件试试吧~" />
     </div>
@@ -421,30 +423,41 @@ const resetFilters = () => {
 /**
  * 加载餐厅列表（核心搜索函数）
  * 流程：
- * 1. 构建请求参数（页码、每页大小、关键词、单城市、单菜系）
- * 2. 调用后端 /restaurants/page 接口获取原始数据
- * 3. 前端进行二次过滤（多城市、多菜系、价格区间）
- * 4. 前端排序
- * 5. 手动分页（由于前端过滤后总数据变化）
+ * 1. 构建请求参数（页码、每页大小、关键词、多城市、多菜系、价格区间）
+ * 2. 调用后端 /restaurants/page 接口进行数据库级筛选和分页
+ * 3. 直接使用后端返回的分页结果
  *
+ * 【优化说明】
+ * 原代码在前端进行二次过滤（多城市、多菜系、价格区间），需要一次性加载所有数据。
+ * 现在改为后端支持多值查询（IN 查询），所有筛选条件都在数据库层面完成，
+ * 前端只需传递参数，后端返回分页结果，性能大幅提升。
  */
 const loadRestaurants = async () => {
   loading.value = true;
   try {
     // ----- 1. 构建请求参数 -----
     const params = {
-      pageNum: 1,   // 后端分页仅用于获取所有数据，传入1和较大size
-      pageSize: 1000,   // 一次性加载所有数据（避免多次请求），若数据量极大需优化
+      pageNum: pageNum.value, // 使用当前页码，后端完成分页
+      pageSize: pageSize.value, // 使用当前每页大小，后端完成分页
       keyword: keyword.value.trim() || undefined,
     };
 
-    // 如果只选了一个城市，传给后端
-    if (activeCities.value.length === 1) {
-      params.city = activeCities.value[0];
+    // 多城市筛选：直接传给后端（数组形式，后端自动解析为 IN 查询）
+    if (activeCities.value.length > 0) {
+      params.cities = activeCities.value;
     }
-    // 如果只选了一个菜系，传给后端
-    if (activeCuisines.value.length === 1) {
-      params.cuisine = activeCuisines.value[0];
+    // 多菜系筛选：直接传给后端（数组形式，后端自动解析为 IN 查询）
+    if (activeCuisines.value.length > 0) {
+      params.cuisines = activeCuisines.value;
+    }
+    // 价格区间筛选：传给后端
+    if (priceRange.value) {
+      if (priceRange.value.min) {
+        params.minPrice = priceRange.value.min;
+      }
+      if (priceRange.value.max) {
+        params.maxPrice = priceRange.value.max;
+      }
     }
     // ----- 2. 请求后端 -----
     console.log("📤 请求参数:", params);
@@ -452,50 +465,13 @@ const loadRestaurants = async () => {
 
     const res = await axios.get("/restaurants/page", { params });
     if (res.data.code === 200) {
-      let list = res.data.data.records || [];
-
-      // ----- 3. 前端二次过滤 -----
-      // 多城市多选过滤（若选择了多个城市，保留匹配的）
-      if (activeCities.value.length > 1) {
-        list = list.filter((r) => activeCities.value.includes(r.city));
-      }
-      // 多菜系多选过滤（前端处理）
-      if (activeCuisines.value.length > 1) {
-        list = list.filter((r) => activeCuisines.value.includes(r.cuisine));
-      }
-      // 价格区间过滤（前端处理）
-      if (priceRange.value) {
-        list = list.filter((r) => {
-          const price = Number(r.avgPrice) || 0;
-          if (priceRange.value.min && price < priceRange.value.min)
-            return false;
-          if (priceRange.value.max && price >= priceRange.value.max)
-            return false;
-          return true;
-        });
-      }
-
-      // ----- 4. 排序 -----
-      if (sortBy.value === "rating") {
-        list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
-      } else if (sortBy.value === "price_asc") {
-        list.sort(
-          (a, b) => (Number(a.avgPrice) || 0) - (Number(b.avgPrice) || 0),
-        );
-      } else if (sortBy.value === "price_desc") {
-        list.sort(
-          (a, b) => (Number(b.avgPrice) || 0) - (Number(a.avgPrice) || 0),
-        );
-      } else if (sortBy.value === "newest") {
-        list.sort((a, b) => (b.id || 0) - (a.id || 0));
-      }
-      // ----- 5. 手动分页 -----
-      total.value = list.length;  // 总记录数
-      const start = (pageNum.value - 1) * pageSize.value;
-      restaurants.value = list.slice(start, start + pageSize.value);
+      // ----- 3. 使用后端返回的分页结果 -----
+      // 后端已完成筛选、排序和分页，前端直接使用即可
+      restaurants.value = res.data.data.records || [];
+      total.value = res.data.data.total || 0;
 
       console.log(
-        `✅ 找到 ${total.value} 家餐厅，当前显示 ${restaurants.value.length} 家`,
+        `✅ 找到 ${total.value} 家餐厅，当前显示第 ${pageNum.value} 页共 ${restaurants.value.length} 家`,
       );
     }
   } catch (e) {

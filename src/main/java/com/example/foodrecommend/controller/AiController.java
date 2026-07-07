@@ -22,9 +22,15 @@ import java.util.stream.Collectors;
  * AI 智能推荐与对话控制器
  * 提供美食词云、智能推荐卡片、快速提问、基于关键词的餐厅推荐以及流式 AI 对话等功能。
  * 该控制器集成了 Coze AI 平台，通过配置不同的 Bot ID 实现不同场景的智能问答。
+ * 
+ * ==================== 权限要求 ====================
+ * - 词云、推荐卡片、快速提问、关键词推荐：公共接口，允许匿名访问
+ * - AI对话接口（/api/ai/chat/stream）：需要登录，支持 user、manager、boss 角色
+ * - 更新餐厅关键词：需要 manager 角色（管理员操作）
  */
 @RestController
 @RequestMapping("/api/ai")
+@RequireRole({"user", "manager", "boss"})
 public class AiController {
 
     private static final Logger log = LoggerFactory.getLogger(AiController.class);
@@ -34,6 +40,7 @@ public class AiController {
      */
     @Autowired
     private CozeService cozeService;
+
 
     @Autowired
     private RestaurantMapper restaurantMapper;
@@ -46,13 +53,13 @@ public class AiController {
     //推荐智能体Bot ID
     @Value("${coze.api.bot.recommend}")
     private String recommendBotId;
-    //路线规划智能体Bot ID
+
     @Value("${coze.api.bot.route}")
     private String routeBotId;
-    //预算管理智能体Bot ID
+
     @Value("${coze.api.bot.budget}")
     private String budgetBotId;
-    //避坑智能体Bot ID
+
     @Value("${coze.api.bot.avoid-pit}")
     private String avoidPitBotId;
 
@@ -63,6 +70,7 @@ public class AiController {
      * @return ApiResult<List<Map<String, Object>>> 词云数据
      */
     @GetMapping("/word-cloud")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<List<Map<String, Object>>> getWordCloud() {
         List<Map<String, Object>> words = new ArrayList<>();
         List<String> dishNames = dishCuisineMapMapper.selectAllDishNames();
@@ -88,6 +96,7 @@ public class AiController {
      * @return ApiResult<List<Map<String, Object>>> 推荐卡片列表
      */
     @GetMapping("/recommendations")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<List<Map<String, Object>>> getRecommendations() {
         List<Restaurant> all = restaurantMapper.selectList(null); //查询所有餐厅
 
@@ -142,6 +151,7 @@ public class AiController {
      * @return ApiResult<List<String>> 建议文本列表
      */
     @GetMapping("/quick-starts")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<List<String>> getQuickStarts() {
         List<String> suggestions = Arrays.asList(
                 "推荐一家北京好吃的烤鸭店",
@@ -161,6 +171,7 @@ public class AiController {
      * @return ApiResult<String> 操作结果消息
      */
     @GetMapping("/update-restaurant-keywords")
+    @RequireRole("manager")
     public ApiResult<String> updateRestaurantKeywords() {
         List<Restaurant> all = restaurantMapper.selectList(null);
         int count = 0;
@@ -187,6 +198,7 @@ public class AiController {
      * @return ApiResult<Map<String, Object>> 包含推荐的餐厅、菜品名、价格和理由
      */
     @PostMapping("/recommend-by-keyword")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<Map<String, Object>> recommendByKeyword(@RequestBody Map<String, String> request) {
         String keyword = request.get("keyword");
         if (keyword == null || keyword.trim().isEmpty()) {
@@ -250,16 +262,31 @@ public class AiController {
     //接口6：流式AI对话接口（SSE）
     //根据传入的 botType 选择对应的智能体，将用户消息转发给 Coze 平台，并以流式方式返回 AI 的回复（逐词/逐句输出）。
     /**
+     * 流式 AI 对话接口（Server-Sent Events）
+     * <p>
+     * 核心功能：
+     * 1. 根据 botType 映射到对应的 Coze 智能体 Bot ID
+     * 2. 从请求中动态获取用户ID（由 JwtAuthenticationFilter 设置）
+     * 3. 将用户消息转发给 CozeService，支持流式响应
+     * 4. 用户ID不再硬编码，而是从登录态动态获取
+     * <p>
+     * 用户ID获取逻辑：
+     * - 已登录用户：从 request.getAttribute("userId") 获取，格式为 "user-{userId}"
+     * - 未登录用户：生成临时标识，格式为 "anonymous-{timestamp}"
      *
-     * @param botType 智能体类型
-     * @param userMessage 用户输入的文本
-     * @return Flux<String> SSE 格式的数据流（每个事件格式为 "data: xxx"）
+     * @param botType     智能体类型：recommend(美食推荐)/route(路线规划)/budget(预算管理)/avoidPit(避坑指南)
+     * @param userMessage 用户输入的文本消息
+     * @param request     HTTP 请求对象，用于获取用户登录态信息
+     * @return Flux<String> SSE 格式的数据流，每个事件为前端期望的 JSON 格式 {"type": "answer", "content": "..."}
      */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.TEXT_PLAIN_VALUE)
     public Flux<String> chatStream(
             @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
+            @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
             @RequestParam String botType,
-            @RequestBody String userMessage) {
+            @RequestBody String userMessage,
+            HttpServletRequest request) {
+        // 1. 根据类型获取对应的 Bot ID
         String botId = getBotIdByType(botType);
         if (botId == null) {
             log.warn("无效的智能体类型: {}", botType);

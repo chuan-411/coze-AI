@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Feedback;
@@ -19,9 +20,16 @@ import java.util.stream.Collectors;
  * 反馈控制器
  * 提供用户反馈的提交、查询、商家回复等功能。
  * 支持匿名反馈（userId 可为空），用户登录后可查看自己的历史反馈。
+ * 
+ * ==================== 权限要求 ====================
+ * - 提交反馈：允许匿名访问（allowAnonymous = true），登录用户会记录用户ID
+ * - 查询餐厅反馈列表：公共接口，无需登录
+ * - 回复反馈：需要 manager 或 boss 角色（商家回复自己餐厅的反馈）
+ * - 查询个人反馈：需要 user、manager、boss 角色（仅能查看自己的反馈）
  */
 @RestController
 @RequestMapping("/api/feedback")
+@RequireRole({"user", "manager", "boss"})
 public class FeedbackController {
     /**
      * 反馈数据访问对象
@@ -49,6 +57,7 @@ public class FeedbackController {
      * @return ApiResult<String> 提交结果消息
      */
     @PostMapping("/submit")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<String> submitFeedback(
             @Parameter(description = "餐厅ID", example = "1") @RequestParam Long restaurantId,
             @Parameter(description = "反馈内容", example = "菜品很好吃") @RequestParam String content,
@@ -88,6 +97,7 @@ public class FeedbackController {
      * @return ApiResult<Page<Feedback>> 分页反馈列表
      */
     @GetMapping("/restaurant/{restaurantId}")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<Page<Feedback>> getFeedbackByRestaurant(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
@@ -108,6 +118,7 @@ public class FeedbackController {
      * @return ApiResult<String> 操作结果
      */
     @PutMapping("/{id}/reply")
+    @RequireRole({"manager", "boss"})
     public ApiResult<String> replyFeedback(
             @Parameter(description = "反馈ID", example = "1") @PathVariable Long id,
             @Parameter(description = "回复内容", example = "谢谢您的评价") @RequestParam String reply) {

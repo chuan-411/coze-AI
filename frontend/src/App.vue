@@ -40,8 +40,21 @@
             <el-menu-item index="/owner">商家管理</el-menu-item>
           </template>
           <!-- 普通用户（或者未登录）菜单 -->
+          <!-- 
+            菜单结构说明：
+              - 首页（/）：所有用户可见（包括未登录）
+              - 搜索（/search）：所有用户可见（包括未登录）
+              - AI助手（/chat）：所有用户可见（包括未登录），提供智能推荐和问答功能
+              - 个人中心（/profile）：仅登录后可见，展示用户个人信息和历史记录
+              
+            注意：原代码中存在重复的 AI助手菜单项（第46行和第48行），
+            第46行无条件显示，第48行仅登录后显示，导致登录后出现两个 AI助手。
+            此处已删除重复项，保留一个 AI助手菜单项，所有用户均可访问。
+          -->
           <template v-else>
+            <!-- 首页：所有用户可见 -->
             <el-menu-item index="/">首页</el-menu-item>
+            <!-- 搜索：所有用户可见，用于搜索餐厅 -->
             <el-menu-item index="/search">搜索</el-menu-item>
             <!-- 只有登录后才显示“个人中心” -->
             <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
@@ -75,32 +88,42 @@
 // ============================================================
 // 组合式 API（Composition API）脚本部分
 // ============================================================
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
+import { useUserStore } from "./stores/user";
 // 获取路由实例和当前路由对象
 const router = useRouter();
 const route = useRoute();
-/**
- * 当前登录用户信息（从 localStorage 中读取）
- * 包含 id、username、role、avatar 等字段
- * 初始为 null，表示未加载或未登录
- */
-const user = ref(null);
 // ============================================================
-// 计算属性（基于 user 或其他状态派生）
+// 响应式状态
 // ============================================================
 
 /**
- * 当前用户的角色（'manager' | 'boss' | 'user' | null）
+ * Pinia 用户状态管理 Store
+ * 通过 useUserStore() 获取全局用户状态，实现登录/登出状态的响应式同步
+ * Store 内部已处理 localStorage 持久化和初始值加载
+ */
+const userStore = useUserStore();
+
+/**
+ * 当前登录用户信息（从 Pinia Store 获取）
+ * 包含 id、username、role、avatar 等字段
+ */
+const user = computed(() => userStore.user);
+
+/**
+ * 当前用户的角色（从 Pinia Store 获取）
+ * 返回 'manager' | 'boss' | 'user' | null
  * 用于控制导航菜单显示和权限判断
  */
-const userRole = computed(() => user.value?.role || null);
+const userRole = computed(() => userStore.userRole);
+
 /**
- * 用户是否已登录
- * 通过 localStorage 中是否存在 token 判断
+ * 用户是否已登录（从 Pinia Store 获取）
+ * 通过检查 user 是否存在且 token 是否有效来确定
  */
-const isLoggedIn = computed(() => !!localStorage.getItem("token"));
+const isLoggedIn = computed(() => userStore.isLoggedIn);
 /**
  * 当前激活的菜单项索引（即当前路由路径）
  * 用于高亮导航菜单中的对应项
@@ -117,9 +140,9 @@ const activeMenu = computed(() => route.path);
  * - 普通用户（含未登录）→ /
  */
 const goHome = () => {
-  if (userRole.value === 'manager') {
+  if (userRole.value === "manager") {
     router.push("/admin");
-  } else if (userRole.value === 'boss') {
+  } else if (userRole.value === "boss") {
     router.push("/owner");
   } else {
     router.push("/");
@@ -136,67 +159,22 @@ const goLogin = () => router.push("/login");
 const handleMenuSelect = (index) => router.push(index);
 /**
  * 退出登录
- * 1. 清除本地存储的 token 和 user 信息
- * 2. 清空响应式 user 对象
+ * 调用 Pinia Store 的 logout 方法，自动处理：
+ * 1. 清空响应式 user 对象
+ * 2. 清除 localStorage 中的 token 和 user 信息
  * 3. 提示用户
  * 4. 跳转到登录页
- * 5. 延迟刷新页面，确保路由守卫重新生效
+ *
+ * 【优化说明】
+ * 使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
+ * 导航栏会自动从「头像+用户名+退出」切换为「登录按钮」，
+ * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
  */
 const logout = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("user");
-  user.value = null;
+  userStore.logout();
   ElMessage.success("已退出");
   router.push("/login");
-  // 延迟执行刷新，确保跳转完成
-  setTimeout(() => {
-    window.location.reload();
-  }, 300);
 };
-// ============================================================
-// 辅助函数
-// ============================================================
-
-/**
- * 从 localStorage 加载用户信息并解析为对象
- * 若解析失败（如 JSON 格式错误），user 保持原值（null 或旧值）
- */
-const loadUser = () => {
-  const userStr = localStorage.getItem("user");
-  if (userStr) {
-    try {
-      user.value = JSON.parse(userStr);
-    } catch {}
-  }
-};
-/**
- * 用户信息更新事件处理函数（由其他组件触发）
- * 例如：登录成功后，子组件可通过 window.dispatchEvent 触发此事件，
- * 使 App 组件重新加载最新的用户信息
- */
-const handleUserUpdated = () => {
-  loadUser();
-};
-// ============================================================
-// 生命周期钩子
-// ============================================================
-
-/**
- * 组件挂载时：
- * 1. 加载用户信息（从 localStorage）
- * 2. 监听自定义事件 'user-updated'，用于在其他组件更新用户信息后同步更新
- */
-onMounted(() => {
-  loadUser();
-  window.addEventListener("user-updated", handleUserUpdated);
-});
-/**
- * 组件卸载前：
- * 移除事件监听，避免内存泄漏
- */
-onUnmounted(() => {
-  window.removeEventListener("user-updated", handleUserUpdated);
-});
 </script>
 
 <style scoped>

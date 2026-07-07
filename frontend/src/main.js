@@ -16,11 +16,11 @@ import 'element-plus/dist/index.css'
 // 引入所有图标
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
-const app = createApp(App)
+const app = createApp(App);
 
 // 注册所有图标
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
+  app.component(key, component);
 }
 
 // 配置 Element Plus 中文 locale（组件通过 vite 插件按需自动导入）
@@ -30,7 +30,10 @@ app.config.globalProperties.$ELEMENT = { locale: zhCn }
 app.directive('lazy', lazyLoad)
 
 // 路由
-app.use(router)
+app.use(router);
+
+// Pinia 状态管理
+app.use(createPinia());
 
 // 挂载
-app.mount('#app')
+app.mount("#app");

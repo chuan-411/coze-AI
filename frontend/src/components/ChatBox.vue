@@ -39,7 +39,8 @@
               class="filter-tag"
               :class="{ active: selectedCity === city }"
               @click="selectCity(city)"
-            >{{ city }}</el-tag>
+              >{{ city }}</el-tag
+            >
           </div>
         </div>
         <div class="filter-section">
@@ -51,7 +52,8 @@
               class="filter-tag"
               :class="{ active: selectedCuisine === cuisine }"
               @click="selectCuisine(cuisine)"
-            >{{ cuisine }}</el-tag>
+              >{{ cuisine }}</el-tag
+            >
           </div>
         </div>
         <div class="filter-section">
@@ -63,30 +65,36 @@
               class="filter-tag"
               :class="{ active: selectedTaste === taste }"
               @click="selectTaste(taste)"
-            >{{ taste }}</el-tag>
+              >{{ taste }}</el-tag
+            >
           </div>
         </div>
         <div class="filter-section">
           <span class="filter-label">💰 价格</span>
-            <div class="filter-tags">
-              <el-tag
-                v-for="price in priceOptions"
-                :key="price.value"
-                class="filter-tag"
-                :class="{ active: selectedPrice === price.value }"
-                @click="selectPrice(price.value)"
-              >{{ price.label }}</el-tag>
-            </div>
-          </div>
-          <div class="recommend-btn-wrapper">
-            <el-button type="primary" @click="quickRecommend" :disabled="isLoading">
-              🎯 开始推荐
-            </el-button>
-            <el-button @click="resetFilters" v-if="hasSelectedFilters">
-              🔄 重置
-            </el-button>
+          <div class="filter-tags">
+            <el-tag
+              v-for="price in priceOptions"
+              :key="price.value"
+              class="filter-tag"
+              :class="{ active: selectedPrice === price.value }"
+              @click="selectPrice(price.value)"
+              >{{ price.label }}</el-tag
+            >
           </div>
         </div>
+        <div class="recommend-btn-wrapper">
+          <el-button
+            type="primary"
+            @click="quickRecommend"
+            :disabled="isLoading"
+          >
+            🎯 开始推荐
+          </el-button>
+          <el-button @click="resetFilters" v-if="hasSelectedFilters">
+            🔄 重置
+          </el-button>
+        </div>
+      </div>
       <!-- ===== 路线规划模式 ===== -->
       <div v-if="props.botType === 'route'" class="quick-filters">
         <div class="filter-section">
@@ -104,7 +112,8 @@
                 :key="'origin-' + city"
                 class="filter-tag"
                 @click="routeOrigin = city"
-              >{{ city }}</el-tag>
+                >{{ city }}</el-tag
+              >
             </div>
           </div>
         </div>
@@ -123,7 +132,8 @@
                 :key="'dest-' + city"
                 class="filter-tag"
                 @click="routeDestination = city"
-              >{{ city }}</el-tag>
+                >{{ city }}</el-tag
+              >
             </div>
           </div>
         </div>
@@ -136,7 +146,8 @@
               class="filter-tag"
               :class="{ active: selectedTransport === mode.value }"
               @click="selectTransport(mode.value)"
-            >{{ mode.label }}</el-tag>
+              >{{ mode.label }}</el-tag
+            >
           </div>
         </div>
         <div class="recommend-btn-wrapper">
@@ -165,7 +176,8 @@
                 :key="restaurant"
                 class="filter-tag"
                 @click="budgetRestaurant = restaurant"
-              >{{ restaurant }}</el-tag>
+                >{{ restaurant }}</el-tag
+              >
             </div>
           </div>
         </div>
@@ -178,7 +190,8 @@
               class="filter-tag"
               :class="{ active: selectedPeople === num.value }"
               @click="selectPeople(num.value)"
-            >{{ num.label }}</el-tag>
+              >{{ num.label }}</el-tag
+            >
           </div>
         </div>
         <div class="filter-section">
@@ -190,7 +203,8 @@
               class="filter-tag"
               :class="{ active: selectedPurpose === purpose.value }"
               @click="selectPurpose(purpose.value)"
-            >{{ purpose.label }}</el-tag>
+              >{{ purpose.label }}</el-tag
+            >
           </div>
         </div>
         <div class="recommend-btn-wrapper">
@@ -213,7 +227,8 @@
               class="filter-tag"
               :class="{ active: selectedAvoidCity === city }"
               @click="selectAvoidCity(city)"
-            >{{ city }}</el-tag>
+              >{{ city }}</el-tag
+            >
           </div>
         </div>
         <div class="filter-section">
@@ -225,11 +240,16 @@
               class="filter-tag"
               :class="{ active: selectedAvoidType === type.value }"
               @click="selectAvoidType(type.value)"
-            >{{ type.label }}</el-tag>
+              >{{ type.label }}</el-tag
+            >
           </div>
         </div>
         <div class="recommend-btn-wrapper">
-          <el-button type="primary" @click="quickAvoidPit" :disabled="isLoading">
+          <el-button
+            type="primary"
+            @click="quickAvoidPit"
+            :disabled="isLoading"
+          >
             ⚠️ 查看避雷
           </el-button>
           <el-button @click="resetAvoidPit" v-if="hasAvoidInput">
@@ -242,14 +262,17 @@
         <!-- 欢迎界面（无消息时） -->
         <div v-if="messages.length === 0" class="welcome">
           <p>👋 你好！我是你的智能美食助手</p>
-          <p class="hint">{{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问</p>
+          <p class="hint">
+            {{ currentBotLabel }}模式 · 试试下面的问题，或者直接输入你的疑问
+          </p>
           <div class="preset-questions">
             <el-tag
               v-for="q in presetQuestions"
               :key="q"
               class="preset-tag"
               @click="askPresetQuestion(q)"
-            >{{ q }}</el-tag>
+              >{{ q }}</el-tag
+            >
           </div>
         </div>
         <!-- 消息列表 -->
@@ -288,44 +311,51 @@
  * ChatBox 组件脚本
  * 核心功能：消息的发送与接收、流式输出、历史存储、筛选面板交互、定位集成
  */
-import { ref, watch, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  ref,
+  watch,
+  onMounted,
+  nextTick,
+  computed,
+  onBeforeUnmount,
+} from "vue";
+import { ElMessage } from "element-plus";
 // ============================================================
 // Props 定义
 // ============================================================
 const props = defineProps({
-  initialMessage: { type: String, default: '' },  // 初始消息（从外部传入）
-  botType: { type: String, default: 'recommend' }  // 智能体类型：recommend/route/budget/avoidPit
-})
+  initialMessage: { type: String, default: "" }, // 初始消息（从外部传入）
+  botType: { type: String, default: "recommend" }, // 智能体类型：recommend/route/budget/avoidPit
+});
 // ============================================================
 // 状态变量
 // ============================================================
 
 // 当前智能体标签
 const botLabels = {
-  recommend: '美食推荐',
-  route: '路线规划',
-  budget: '预算测算',
-  avoidPit: '避雷测评'
-}
-const currentBotLabel = computed(() => botLabels[props.botType] || '美食推荐')
+  recommend: "美食推荐",
+  route: "路线规划",
+  budget: "预算测算",
+  avoidPit: "避雷测评",
+};
+const currentBotLabel = computed(() => botLabels[props.botType] || "美食推荐");
 // 本地存储键名（基于用户ID，实现多用户隔离）
 const getStorageKey = () => {
-  const userStr = localStorage.getItem('user')
+  const userStr = localStorage.getItem("user");
   if (userStr) {
     try {
-      const user = JSON.parse(userStr)
-      return `chatMessages_${user.id}`
+      const user = JSON.parse(userStr);
+      return `chatMessages_${user.id}`;
     } catch {}
   }
-  return 'chatMessages_guest'
-}
+  return "chatMessages_guest";
+};
 const getPresetsKey = () => {
-  const userStr = localStorage.getItem('user')
+  const userStr = localStorage.getItem("user");
   if (userStr) {
     try {
-      const user = JSON.parse(userStr)
-      return `chat_presets_${user.id}`
+      const user = JSON.parse(userStr);
+      return `chat_presets_${user.id}`;
     } catch {}
   }
   return 'chat_presets_guest'
@@ -336,151 +366,196 @@ const generateMessageId = () => {
 }
 
 // 消息列表
-const messages = ref([])
+const messages = ref([]);
 // 预设问题（动态更新）
 const presetQuestions = ref([
-  '推荐一家特色餐厅',
-  '附近有什么好吃的？',
-  '适合美食推荐的餐厅推荐'
-])
+  "推荐一家特色餐厅",
+  "附近有什么好吃的？",
+  "适合美食推荐的餐厅推荐",
+]);
 // 输入框
-const userInput = ref('')
+const userInput = ref("");
 // 当前选中的智能体类型
-const selectedBot = ref(props.botType)
+const selectedBot = ref(props.botType);
 // 加载状态（控制按钮和进度条）
-const isLoading = ref(false)
+const isLoading = ref(false);
 // 消息容器 DOM 引用
-const messagesContainer = ref(null)
+const messagesContainer = ref(null);
 // 标记是否已发送初始消息
-let initialMessageSent = false
+let initialMessageSent = false;
 // 是否正在流式输出（防止并发）
-let isStreaming = false
+let isStreaming = false;
 
 // ============================================================
 // 快捷筛选选项（所有模式共享/专用）
 // ============================================================
 
 // 城市选项（共用）
-const cityOptions = ref(['北京', '上海', '广州', '成都', '杭州', '西安', '长沙', '深圳'])
+const cityOptions = ref([
+  "北京",
+  "上海",
+  "广州",
+  "成都",
+  "杭州",
+  "西安",
+  "长沙",
+  "深圳",
+]);
 // 菜系选项（推荐模式）
-const cuisineOptions = ref(['川菜', '粤菜', '北京菜', '火锅', '日料', '浙菜', '湘菜', '西北菜', '西餐'])
+const cuisineOptions = ref([
+  "川菜",
+  "粤菜",
+  "北京菜",
+  "火锅",
+  "日料",
+  "浙菜",
+  "湘菜",
+  "西北菜",
+  "西餐",
+]);
 // 口味选项（推荐模式）
-const tasteOptions = ref(['麻辣', '清淡', '酸甜', '鲜香', '咸香', '酱香', '香辣', '原汁原味'])
+const tasteOptions = ref([
+  "麻辣",
+  "清淡",
+  "酸甜",
+  "鲜香",
+  "咸香",
+  "酱香",
+  "香辣",
+  "原汁原味",
+]);
 // 价格区间（推荐模式）
 const priceOptions = ref([
-  { label: '¥ 50以下', value: 'low', min: null, max: 50 },
-  { label: '¥ 50-100', value: 'mid-low', min: 50, max: 100 },
-  { label: '¥ 100-200', value: 'mid', min: 100, max: 200 },
-  { label: '¥ 200以上', value: 'high', min: 200, max: null }
-])
+  { label: "¥ 50以下", value: "low", min: null, max: 50 },
+  { label: "¥ 50-100", value: "mid-low", min: 50, max: 100 },
+  { label: "¥ 100-200", value: "mid", min: 100, max: 200 },
+  { label: "¥ 200以上", value: "high", min: 200, max: null },
+]);
 // 推荐模式筛选状态
-const selectedCity = ref('')
-const selectedCuisine = ref('')
-const selectedTaste = ref('')
-const selectedPrice = ref('')
+const selectedCity = ref("");
+const selectedCuisine = ref("");
+const selectedTaste = ref("");
+const selectedPrice = ref("");
 const hasSelectedFilters = computed(() => {
-  return selectedCity.value || selectedCuisine.value || selectedTaste.value || selectedPrice.value
-})
+  return (
+    selectedCity.value ||
+    selectedCuisine.value ||
+    selectedTaste.value ||
+    selectedPrice.value
+  );
+});
 
 // 路线规划模式
 const transportOptions = ref([
-  { label: '🚗 自驾', value: 'driving' },
-  { label: '🚌 公共交通', value: 'transit' },
-  { label: '🚶 步行', value: 'walking' },
-  { label: '🚲 骑行', value: 'cycling' }
-])
-const routeOrigin = ref('')
-const routeDestination = ref('')
-const selectedTransport = ref('')
+  { label: "🚗 自驾", value: "driving" },
+  { label: "🚌 公共交通", value: "transit" },
+  { label: "🚶 步行", value: "walking" },
+  { label: "🚲 骑行", value: "cycling" },
+]);
+const routeOrigin = ref("");
+const routeDestination = ref("");
+const selectedTransport = ref("");
 const hasRouteInput = computed(() => {
-  return routeOrigin.value || routeDestination.value || selectedTransport.value
-})
+  return routeOrigin.value || routeDestination.value || selectedTransport.value;
+});
 
 // 预算测算模式
 const restaurantOptions = ref([
-  '海底捞火锅', '全聚德烤鸭', '四季民福烤鸭店', '粤味轩', '老四川火锅',
-  '川味观', '樱之味日料', '杭帮菜馆', '湘味人家', '潮汕牛肉火锅'
-])
+  "海底捞火锅",
+  "全聚德烤鸭",
+  "四季民福烤鸭店",
+  "粤味轩",
+  "老四川火锅",
+  "川味观",
+  "樱之味日料",
+  "杭帮菜馆",
+  "湘味人家",
+  "潮汕牛肉火锅",
+]);
 const peopleOptions = ref([
-  { label: '👤 1人', value: 1 },
-  { label: '👥 2人', value: 2 },
-  { label: '👨‍👩‍👧 3-4人', value: 4 },
-  { label: '👨‍👩‍👧‍👦 5-6人', value: 6 },
-  { label: '👨‍👩‍👧‍👦‍👦 7-10人', value: 10 },
-  { label: '👥 10人以上', value: 15 }
-])
+  { label: "👤 1人", value: 1 },
+  { label: "👥 2人", value: 2 },
+  { label: "👨‍👩‍👧 3-4人", value: 4 },
+  { label: "👨‍👩‍👧‍👦 5-6人", value: 6 },
+  { label: "👨‍👩‍👧‍👦‍👦 7-10人", value: 10 },
+  { label: "👥 10人以上", value: 15 },
+]);
 const purposeOptions = ref([
-  { label: '🍱 日常用餐', value: 'daily' },
-  { label: '🎂 生日聚会', value: 'birthday' },
-  { label: '💼 商务宴请', value: 'business' },
-  { label: '❤️ 情侣约会', value: 'date' },
-  { label: '👨‍👩‍👧 家庭聚餐', value: 'family' },
-  { label: '🎉 朋友聚会', value: 'friends' }
-])
-const budgetRestaurant = ref('')
-const selectedPeople = ref('')
-const selectedPurpose = ref('')
+  { label: "🍱 日常用餐", value: "daily" },
+  { label: "🎂 生日聚会", value: "birthday" },
+  { label: "💼 商务宴请", value: "business" },
+  { label: "❤️ 情侣约会", value: "date" },
+  { label: "👨‍👩‍👧 家庭聚餐", value: "family" },
+  { label: "🎉 朋友聚会", value: "friends" },
+]);
+const budgetRestaurant = ref("");
+const selectedPeople = ref("");
+const selectedPurpose = ref("");
 const hasBudgetInput = computed(() => {
-  return budgetRestaurant.value || selectedPeople || selectedPurpose.value
-})
+  return budgetRestaurant.value || selectedPeople || selectedPurpose.value;
+});
 
 // 避雷测评模式
 const avoidTypes = ref([
-  { label: '💸 价格虚高', value: 'price' },
-  { label: '🍝 菜品难吃', value: 'food' },
-  { label: '😠 服务差', value: 'service' },
-  { label: '🐭 卫生差', value: 'hygiene' },
-  { label: '⏰ 排队久', value: 'queue' },
-  { label: '🎭 名不符实', value: 'fake' }
-])
-const selectedAvoidCity = ref('')
-const selectedAvoidType = ref('')
+  { label: "💸 价格虚高", value: "price" },
+  { label: "🍝 菜品难吃", value: "food" },
+  { label: "😠 服务差", value: "service" },
+  { label: "🐭 卫生差", value: "hygiene" },
+  { label: "⏰ 排队久", value: "queue" },
+  { label: "🎭 名不符实", value: "fake" },
+]);
+const selectedAvoidCity = ref("");
+const selectedAvoidType = ref("");
 const hasAvoidInput = computed(() => {
-  return selectedAvoidCity.value || selectedAvoidType.value
-})
+  return selectedAvoidCity.value || selectedAvoidType.value;
+});
 // ============================================================
 // 推荐模式筛选交互函数
 // ============================================================
 const selectCity = (city) => {
-  selectedCity.value = selectedCity.value === city ? '' : city
-}
+  selectedCity.value = selectedCity.value === city ? "" : city;
+};
 
 const selectCuisine = (cuisine) => {
-  selectedCuisine.value = selectedCuisine.value === cuisine ? '' : cuisine
-}
+  selectedCuisine.value = selectedCuisine.value === cuisine ? "" : cuisine;
+};
 
 const selectTaste = (taste) => {
-  selectedTaste.value = selectedTaste.value === taste ? '' : taste
-}
+  selectedTaste.value = selectedTaste.value === taste ? "" : taste;
+};
 
 const selectPrice = (price) => {
-  selectedPrice.value = selectedPrice.value === price ? '' : price
-}
+  selectedPrice.value = selectedPrice.value === price ? "" : price;
+};
 
 const resetFilters = () => {
-  selectedCity.value = ''
-  selectedCuisine.value = ''
-  selectedTaste.value = ''
-  selectedPrice.value = ''
-}
+  selectedCity.value = "";
+  selectedCuisine.value = "";
+  selectedTaste.value = "";
+  selectedPrice.value = "";
+};
 // ============================================================
 // 快速推荐（调用后端接口获取推荐餐厅）
 // ============================================================
 const quickRecommend = async () => {
-  isLoading.value = true
-  
-  const priceRange = priceOptions.value.find(p => p.value === selectedPrice.value)
-  const params = new URLSearchParams()
-  if (selectedCity.value) params.append('city', selectedCity.value)
-  if (selectedCuisine.value) params.append('cuisine', selectedCuisine.value)
-  if (selectedTaste.value) params.append('taste', selectedTaste.value)
-  if (priceRange?.min) params.append('minPrice', priceRange.min)
-  if (priceRange?.max) params.append('maxPrice', priceRange.max)
+  isLoading.value = true;
+
+  const priceRange = priceOptions.value.find(
+    (p) => p.value === selectedPrice.value,
+  );
+  const params = new URLSearchParams();
+  if (selectedCity.value) params.append("city", selectedCity.value);
+  if (selectedCuisine.value) params.append("cuisine", selectedCuisine.value);
+  if (selectedTaste.value) params.append("taste", selectedTaste.value);
+  if (priceRange?.min) params.append("minPrice", priceRange.min);
+  if (priceRange?.max) params.append("maxPrice", priceRange.max);
 
   try {
-    const response = await fetch(`/api/restaurants/quick-recommend?${params.toString()}`)
-    const data = await response.json()
-    
+    const response = await fetch(
+      `/api/restaurants/quick-recommend?${params.toString()}`,
+    );
+    const data = await response.json();
+
     if (data.code === 200 && data.data && data.data.length > 0) {
       const restaurants = data.data || []
       let reply = `根据你的筛选条件，为你推荐以下餐厅：\n\n`
@@ -510,74 +585,76 @@ const quickRecommend = async () => {
     messages.value.push({ id: generateMessageId(), role: 'ai', content: '推荐服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
-    isLoading.value = false
-    nextTick(scrollToBottom)
+    isLoading.value = false;
+    nextTick(scrollToBottom);
   }
-}
+};
 
 const getFilterSummary = () => {
-  const parts = []
-  if (selectedCity.value) parts.push(`城市：${selectedCity.value}`)
-  if (selectedCuisine.value) parts.push(`菜系：${selectedCuisine.value}`)
-  if (selectedTaste.value) parts.push(`口味：${selectedTaste.value}`)
+  const parts = [];
+  if (selectedCity.value) parts.push(`城市：${selectedCity.value}`);
+  if (selectedCuisine.value) parts.push(`菜系：${selectedCuisine.value}`);
+  if (selectedTaste.value) parts.push(`口味：${selectedTaste.value}`);
   if (selectedPrice.value) {
-    const price = priceOptions.value.find(p => p.value === selectedPrice.value)
-    if (price) parts.push(`价格：${price.label}`)
+    const price = priceOptions.value.find(
+      (p) => p.value === selectedPrice.value,
+    );
+    if (price) parts.push(`价格：${price.label}`);
   }
-  return `推荐条件：${parts.join('，')}`
-}
+  return `推荐条件：${parts.join("，")}`;
+};
 // ============================================================
 // 路线规划快捷交互
 // ============================================================
 const selectTransport = (mode) => {
-  selectedTransport.value = selectedTransport.value === mode ? '' : mode
-}
+  selectedTransport.value = selectedTransport.value === mode ? "" : mode;
+};
 
 const resetRoute = () => {
-  routeOrigin.value = ''
-  routeDestination.value = ''
-  selectedTransport.value = ''
-}
+  routeOrigin.value = "";
+  routeDestination.value = "";
+  selectedTransport.value = "";
+};
 
 const quickRoute = async () => {
   if (!routeOrigin.value.trim() || !routeDestination.value.trim()) {
-    ElMessage.warning('请输入出发地和目的地')
-    return
+    ElMessage.warning("请输入出发地和目的地");
+    return;
   }
-  
-  isLoading.value = true
-  
-  const params = new URLSearchParams()
-  params.append('origin', routeOrigin.value)
-  params.append('destination', routeDestination.value)
+
+  isLoading.value = true;
+
+  const params = new URLSearchParams();
+  params.append("origin", routeOrigin.value);
+  params.append("destination", routeDestination.value);
   if (selectedTransport.value) {
-    params.append('mode', selectedTransport.value)
+    params.append("mode", selectedTransport.value);
   }
 
   try {
-    const response = await fetch(`/api/route/plan?${params.toString()}`)
-    const data = await response.json()
-    
+    const response = await fetch(`/api/route/plan?${params.toString()}`);
+    const data = await response.json();
+
     if (data.code === 200 && data.data) {
-      const route = data.data
-      let reply = `根据你的需求，为你规划以下路线：\n\n`
-      
-      reply += `**路线概览**\n`
-      reply += `🚀 出发地：${route.origin || routeOrigin.value}\n`
-      reply += `🎯 目的地：${route.destination || routeDestination.value}\n`
-      reply += `🚗 出行方式：${route.modeLabel || getTransportLabel(selectedTransport.value)}\n`
-      if (route.distance) reply += `📏 距离：${route.distance}\n`
-      if (route.duration) reply += `⏱️ 预计时间：${route.duration}\n\n`
-      
+      const route = data.data;
+      let reply = `根据你的需求，为你规划以下路线：\n\n`;
+
+      reply += `**路线概览**\n`;
+      reply += `🚀 出发地：${route.origin || routeOrigin.value}\n`;
+      reply += `🎯 目的地：${route.destination || routeDestination.value}\n`;
+      reply += `🚗 出行方式：${route.modeLabel || getTransportLabel(selectedTransport.value)}\n`;
+      if (route.distance) reply += `📏 距离：${route.distance}\n`;
+      if (route.duration) reply += `⏱️ 预计时间：${route.duration}\n\n`;
+
       if (route.steps && route.steps.length > 0) {
-        reply += `**详细路线**\n`
+        reply += `**详细路线**\n`;
         route.steps.forEach((step, index) => {
-          reply += `${index + 1}. ${step.direction || ''} ${step.instruction || ''}\n`
-          if (step.distance) reply += `   距离：${step.distance}\n`
-          if (step.duration) reply += `   时间：${step.duration}\n\n`
-        })
+          reply += `${index + 1}. ${step.direction || ""} ${step.instruction || ""}\n`;
+          if (step.distance) reply += `   距离：${step.distance}\n`;
+          if (step.duration) reply += `   时间：${step.duration}\n\n`;
+        });
       } else if (route.description) {
-        reply += `**路线说明**\n${route.description}\n\n`
+        reply += `**路线说明**\n${route.description}\n\n`;
       }
       
       reply += `你可以继续问我：还有其他路线吗？沿途有什么美食推荐？或者需要导航？`
@@ -596,77 +673,81 @@ const quickRoute = async () => {
     messages.value.push({ id: generateMessageId(), role: 'ai', content: '路线规划服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
-    isLoading.value = false
-    nextTick(scrollToBottom)
+    isLoading.value = false;
+    nextTick(scrollToBottom);
   }
-}
+};
 
 const getRouteSummary = () => {
-  const transportLabel = getTransportLabel(selectedTransport.value)
-  return `路线规划：${routeOrigin.value} → ${routeDestination.value} ${transportLabel ? '，' + transportLabel : ''}`
-}
+  const transportLabel = getTransportLabel(selectedTransport.value);
+  return `路线规划：${routeOrigin.value} → ${routeDestination.value} ${transportLabel ? "，" + transportLabel : ""}`;
+};
 
 const getTransportLabel = (mode) => {
-  const transport = transportOptions.value.find(t => t.value === mode)
-  return transport ? transport.label : ''
-}
+  const transport = transportOptions.value.find((t) => t.value === mode);
+  return transport ? transport.label : "";
+};
 // ============================================================
 // 预算测算快捷交互
 // ============================================================
 const selectPeople = (num) => {
-  selectedPeople.value = selectedPeople.value === num ? '' : num
-}
+  selectedPeople.value = selectedPeople.value === num ? "" : num;
+};
 const selectPurpose = (purpose) => {
-  selectedPurpose.value = selectedPurpose.value === purpose ? '' : purpose
-}
+  selectedPurpose.value = selectedPurpose.value === purpose ? "" : purpose;
+};
 
 const resetBudget = () => {
-  budgetRestaurant.value = ''
-  selectedPeople.value = ''
-  selectedPurpose.value = ''
-}
+  budgetRestaurant.value = "";
+  selectedPeople.value = "";
+  selectedPurpose.value = "";
+};
 
 const quickBudget = async () => {
   if (!budgetRestaurant.value.trim()) {
-    ElMessage.warning('请输入餐厅名称')
-    return
+    ElMessage.warning("请输入餐厅名称");
+    return;
   }
-  
-  isLoading.value = true
-  
-  const params = new URLSearchParams()
-  params.append('restaurant', budgetRestaurant.value)
-  if (selectedPeople.value) params.append('people', selectedPeople.value)
-  if (selectedPurpose.value) params.append('purpose', selectedPurpose.value)
+
+  isLoading.value = true;
+
+  const params = new URLSearchParams();
+  params.append("restaurant", budgetRestaurant.value);
+  if (selectedPeople.value) params.append("people", selectedPeople.value);
+  if (selectedPurpose.value) params.append("purpose", selectedPurpose.value);
 
   try {
-    const response = await fetch(`/api/budget/calculate?${params.toString()}`)
-    const data = await response.json()
-    
+    const response = await fetch(`/api/budget/calculate?${params.toString()}`);
+    const data = await response.json();
+
     if (data.code === 200 && data.data) {
-      const budget = data.data
-      let reply = `根据你的需求，为你计算以下预算：\n\n`
-      
-      reply += `**预算概览**\n`
-      reply += `🍽️ 餐厅：${budget.restaurant || budgetRestaurant.value}\n`
-      if (budget.avgPrice) reply += `💰 人均消费：¥${budget.avgPrice}\n`
-      if (selectedPeople.value) reply += `👥 用餐人数：${selectedPeople.value}人\n`
+      const budget = data.data;
+      let reply = `根据你的需求，为你计算以下预算：\n\n`;
+
+      reply += `**预算概览**\n`;
+      reply += `🍽️ 餐厅：${budget.restaurant || budgetRestaurant.value}\n`;
+      if (budget.avgPrice) reply += `💰 人均消费：¥${budget.avgPrice}\n`;
+      if (selectedPeople.value)
+        reply += `👥 用餐人数：${selectedPeople.value}人\n`;
       if (selectedPurpose.value) {
-        const purpose = purposeOptions.value.find(p => p.value === selectedPurpose.value)
-        reply += `🎉 用餐用途：${purpose ? purpose.label : selectedPurpose.value}\n`
+        const purpose = purposeOptions.value.find(
+          (p) => p.value === selectedPurpose.value,
+        );
+        reply += `🎉 用餐用途：${purpose ? purpose.label : selectedPurpose.value}\n`;
       }
-      if (budget.totalBudget) reply += `💵 预计总预算：¥${budget.totalBudget}\n\n`
-      
+      if (budget.totalBudget)
+        reply += `💵 预计总预算：¥${budget.totalBudget}\n\n`;
+
       if (budget.detail) {
-        reply += `**费用明细**\n`
+        reply += `**费用明细**\n`;
         budget.detail.forEach((item, index) => {
-          reply += `${index + 1}. ${item.name}：¥${item.amount}\n`
-        })
-        reply += '\n'
+          reply += `${index + 1}. ${item.name}：¥${item.amount}\n`;
+        });
+        reply += "\n";
       }
-      
+
       if (budget.tips) {
-        reply += `**省钱小贴士**\n${budget.tips}\n\n`
+        reply += `**省钱小贴士**\n${budget.tips}\n\n`;
       }
       
       reply += `你可以继续问我：这家餐厅有什么优惠活动？还有其他价位相似的餐厅推荐吗？`
@@ -685,58 +766,60 @@ const quickBudget = async () => {
     messages.value.push({ id: generateMessageId(), role: 'ai', content: '预算测算服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
-    isLoading.value = false
-    nextTick(scrollToBottom)
+    isLoading.value = false;
+    nextTick(scrollToBottom);
   }
-}
+};
 
 const getBudgetSummary = () => {
-  const parts = [`餐厅：${budgetRestaurant.value}`]
-  if (selectedPeople.value) parts.push(`人数：${selectedPeople.value}人`)
+  const parts = [`餐厅：${budgetRestaurant.value}`];
+  if (selectedPeople.value) parts.push(`人数：${selectedPeople.value}人`);
   if (selectedPurpose.value) {
-    const purpose = purposeOptions.value.find(p => p.value === selectedPurpose.value)
-    parts.push(`用途：${purpose ? purpose.label : selectedPurpose.value}`)
+    const purpose = purposeOptions.value.find(
+      (p) => p.value === selectedPurpose.value,
+    );
+    parts.push(`用途：${purpose ? purpose.label : selectedPurpose.value}`);
   }
-  return `预算测算：${parts.join('，')}`
-}
+  return `预算测算：${parts.join("，")}`;
+};
 
 // ============================================================
 // 避雷测评快捷交互
 // ============================================================
 
 const selectAvoidCity = (city) => {
-  selectedAvoidCity.value = selectedAvoidCity.value === city ? '' : city
-}
+  selectedAvoidCity.value = selectedAvoidCity.value === city ? "" : city;
+};
 
 const selectAvoidType = (type) => {
-  selectedAvoidType.value = selectedAvoidType.value === type ? '' : type
-}
+  selectedAvoidType.value = selectedAvoidType.value === type ? "" : type;
+};
 
 const resetAvoidPit = () => {
-  selectedAvoidCity.value = ''
-  selectedAvoidType.value = ''
-}
+  selectedAvoidCity.value = "";
+  selectedAvoidType.value = "";
+};
 
 const quickAvoidPit = async () => {
   if (!selectedAvoidCity.value) {
-    ElMessage.warning('请选择地区')
-    return
+    ElMessage.warning("请选择地区");
+    return;
   }
-  
-  isLoading.value = true
-  
-  const params = new URLSearchParams()
-  params.append('city', selectedAvoidCity.value)
-  if (selectedAvoidType.value) params.append('type', selectedAvoidType.value)
+
+  isLoading.value = true;
+
+  const params = new URLSearchParams();
+  params.append("city", selectedAvoidCity.value);
+  if (selectedAvoidType.value) params.append("type", selectedAvoidType.value);
 
   try {
-    const response = await fetch(`/api/avoid-pit/list?${params.toString()}`)
-    const data = await response.json()
-    
+    const response = await fetch(`/api/avoid-pit/list?${params.toString()}`);
+    const data = await response.json();
+
     if (data.code === 200 && data.data && data.data.length > 0) {
-      const avoidList = data.data
-      let reply = `根据你的需求，以下是${selectedAvoidCity.value}的避雷餐厅列表：\n\n`
-      
+      const avoidList = data.data;
+      let reply = `根据你的需求，以下是${selectedAvoidCity.value}的避雷餐厅列表：\n\n`;
+
       avoidList.forEach((item, index) => {
         reply += `${index + 1}. **${item.name}**\n`
         reply += `   ⚠️ 避雷原因：${item.reason}\n`
@@ -762,50 +845,60 @@ const quickAvoidPit = async () => {
     messages.value.push({ id: generateMessageId(), role: 'ai', content: '避雷测评服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
-    isLoading.value = false
-    nextTick(scrollToBottom)
+    isLoading.value = false;
+    nextTick(scrollToBottom);
   }
-}
+};
 
 const getAvoidSummary = () => {
-  const type = avoidTypes.value.find(t => t.value === selectedAvoidType.value)
-  return `避雷测评：${selectedAvoidCity.value} ${type ? '，' + type.label : ''}`
-}
+  const type = avoidTypes.value.find(
+    (t) => t.value === selectedAvoidType.value,
+  );
+  return `避雷测评：${selectedAvoidCity.value} ${type ? "，" + type.label : ""}`;
+};
 // ============================================================
 // 工具函数
 // ============================================================
 
 // 格式化消息内容（换行转 <br>）
 const formatContent = (content) => {
-  if (!content) return ''
-  return content.replace(/\n/g, '<br>')
-}
+  if (!content) return "";
+  return content.replace(/\n/g, "<br>");
+};
 // 滚动到消息列表底部
 const scrollToBottom = () => {
   nextTick(() => {
     if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
     }
-  })
-}
+  });
+};
 
 // 加载当前用户的消息历史
 const loadCurrentMessages = () => {
-  const saved = localStorage.getItem(getStorageKey())
+  const saved = localStorage.getItem(getStorageKey());
   if (saved) {
-    try { messages.value = JSON.parse(saved) } catch { messages.value = [] }
+    try {
+      messages.value = JSON.parse(saved);
+    } catch {
+      messages.value = [];
+    }
   }
-}
+};
 
 // 监听消息变化，自动保存到 localStorage
-watch(messages, (newMessages) => {
-  if (newMessages.length > 0) {
-    localStorage.setItem(getStorageKey(), JSON.stringify(newMessages))
-  }
-  if (!isLoading.value) {
-    nextTick(scrollToBottom)
-  }
-}, { deep: true })
+watch(
+  messages,
+  (newMessages) => {
+    if (newMessages.length > 0) {
+      localStorage.setItem(getStorageKey(), JSON.stringify(newMessages));
+    }
+    if (!isLoading.value) {
+      nextTick(scrollToBottom);
+    }
+  },
+  { deep: true },
+);
 
 // ============================================================
 // 定位相关（高德地图逆地理编码）
@@ -813,112 +906,157 @@ watch(messages, (newMessages) => {
 const getUserPosition = () => {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
-      resolve(null)
-      return
+      resolve(null);
+      return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude })
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
       },
       () => resolve(null),
-      { timeout: 15000, enableHighAccuracy: false, maximumAge: 120000 }
-    )
-  })
-}
+      { timeout: 15000, enableHighAccuracy: false, maximumAge: 120000 },
+    );
+  });
+};
 
 const getAddressFromCoords = async (lat, lng) => {
   try {
-    const key = 'd25efe01f7c467538b9c8efd59c4f601'    // 高德地图 Web API Key
-    const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`
-    const res = await fetch(url)
-    const data = await res.json()
-    if (data.status === '1' && data.regeocode) {
-      const addr = data.regeocode.addressComponent
-      const city = addr.city || addr.province || ''
-      const district = addr.district || ''
-      return city + district
+    const key = "d25efe01f7c467538b9c8efd59c4f601"; // 高德地图 Web API Key
+    const url = `https://restapi.amap.com/v3/geocode/regeo?location=${lng},${lat}&key=${key}&output=json`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.status === "1" && data.regeocode) {
+      const addr = data.regeocode.addressComponent;
+      const city = addr.city || addr.province || "";
+      const district = addr.district || "";
+      return city + district;
     }
-    return null
-  } catch { return null }
-}
+    return null;
+  } catch {
+    return null;
+  }
+};
 // 判断用户消息是否需要获取位置（包含附近、周边等关键词）
 const needLocation = (text) => {
-  if (!text) return false
-  const keywords = ['附近', '周边', '当前位置', '附近有什么', '离我', '在这里', '我附近', '旁边的', '周围的']
-  return keywords.some(kw => text.includes(kw))
-}
+  if (!text) return false;
+  const keywords = [
+    "附近",
+    "周边",
+    "当前位置",
+    "附近有什么",
+    "离我",
+    "在这里",
+    "我附近",
+    "旁边的",
+    "周围的",
+  ];
+  return keywords.some((kw) => text.includes(kw));
+};
 
 // ============================================================
 // 预设问题提取与处理
 // ============================================================
 const extractPresets = (reply) => {
-  const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/)
+  const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/);
   if (match) {
-    const questionsText = match[1].trim()
-    let questions = []
-    const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g)
-    if (numbered) questions = numbered.map(q => q.replace(/^\d+[.、]\s*/, '').replace(/[，。？！]$/, '').trim())
+    const questionsText = match[1].trim();
+    let questions = [];
+    const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g);
+    if (numbered)
+      questions = numbered.map((q) =>
+        q
+          .replace(/^\d+[.、]\s*/, "")
+          .replace(/[，。？！]$/, "")
+          .trim(),
+      );
     if (questions.length === 0) {
-      const parts = questionsText.split(/[、，,，\n]+/)
-      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
+      const parts = questionsText.split(/[、，,，\n]+/);
+      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
     }
     if (questions.length === 0) {
-      const parts = questionsText.split(/[？?]+/)
-      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
+      const parts = questionsText.split(/[？?]+/);
+      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
     }
     if (questions.length === 0) {
-      const parts = questionsText.split('\n')
-      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
+      const parts = questionsText.split("\n");
+      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
     }
     if (questions.length === 0) {
-      const parts = questionsText.split(/[，,]+/)
-      questions = parts.map(s => s.trim()).filter(s => s.length > 3)
+      const parts = questionsText.split(/[，,]+/);
+      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
     }
-    questions = questions.map(q => q.replace(/[，。、！!]+$/, '').trim())
+    questions = questions.map((q) => q.replace(/[，。、！!]+$/, "").trim());
     if (questions.length > 0) {
-      presetQuestions.value = questions.slice(0, 3)
-      localStorage.setItem(getPresetsKey(), JSON.stringify(presetQuestions.value))
-      return true
+      presetQuestions.value = questions.slice(0, 3);
+      localStorage.setItem(
+        getPresetsKey(),
+        JSON.stringify(presetQuestions.value),
+      );
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 const cleanReply = (reply) => {
-  const index = reply.search(/你可以继续问我[：:]/)
-  if (index !== -1) return reply.substring(0, index).trim()
-  return reply.trim()
-}
+  const index = reply.search(/你可以继续问我[：:]/);
+  if (index !== -1) return reply.substring(0, index).trim();
+  return reply.trim();
+};
 
 function askPresetQuestion(question) {
-  userInput.value = question
-  sendMessage()
+  userInput.value = question;
+  sendMessage();
 }
 
 // ============================================================
 // 核心发送消息（流式 SSE）
 // ============================================================
+/**
+ * 发送消息到后端并处理流式响应（Server-Sent Events）
+ * <p>
+ * 核心流程：
+ * 1. 校验输入和状态（避免重复发送）
+ * 2. 如果消息包含位置关键词，获取浏览器定位并附加到消息中
+ * 3. 将用户消息添加到消息列表
+ * 4. 构建请求头（包含 Authorization Token，后端需验证登录态）
+ * 5. 通过 fetch API 调用后端流式接口
+ * 6. 逐块读取响应，实时更新 UI
+ * <p>
+ * 注意事项：
+ * - 使用 fetch API 而非 axios，因为需要手动处理 SSE 流
+ * - 必须手动添加 Authorization 头（axios 会自动添加，但 fetch 不会）
+ * - Token 从 localStorage 获取，后端通过 JWT 验证用户身份
+ */
 async function sendMessage() {
-  if (!userInput.value.trim() || isLoading.value) return
+  // 1. 校验：空消息或正在加载时不发送
+  if (!userInput.value.trim() || isLoading.value) return;
+  // 2. 校验：上一个流式请求未完成时不发送
   if (isStreaming) {
-    ElMessage.warning('正在处理上一个问题，请稍候...')
-    return
+    ElMessage.warning("正在处理上一个问题，请稍候...");
+    return;
   }
 
-  let userMsg = userInput.value
-  // 如果消息包含位置关键词，尝试获取浏览器定位
+  let userMsg = userInput.value;
+
+  // 3. 位置处理：如果消息包含位置关键词（如"附近"、"周边"等），尝试获取浏览器定位
   if (needLocation(userMsg)) {
     try {
-      const pos = await getUserPosition()
+      const pos = await getUserPosition();
       if (pos) {
-        const addr = await getAddressFromCoords(pos.latitude, pos.longitude)
+        const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
         if (addr) {
-          userMsg = `我的位置在：${addr}。${userMsg}`
+          userMsg = `我的位置在：${addr}。${userMsg}`;
         } else {
-          userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`
+          userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`;
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+      /* ignore */
+    }
   }
   // 添加用户消息
   messages.value.push({ id: generateMessageId(), role: 'user', content: userMsg })
@@ -943,7 +1081,7 @@ async function sendMessage() {
     })
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
+      throw new Error(`HTTP error! status: ${response.status}`);
     }
 
     const reader = response.body.getReader()
@@ -952,16 +1090,21 @@ async function sendMessage() {
     let fullReply = ''
 
     while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+      const { done, value } = await reader.read();
+      if (done) {
+        console.log("[ChatBox] 流式响应读取完成");
+        break;
+      }
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
+      const chunk = decoder.decode(value, { stream: true });
+      console.log("[ChatBox] 收到数据块:", chunk);
+      buffer += chunk;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
 
       for (const line of lines) {
-        const trimmedLine = line.trim()
-        if (!trimmedLine) continue
+        const trimmedLine = line.trim();
+        if (!trimmedLine) continue;
 
         // 提取 data: 前缀后的内容（Spring WebFlux 自动添加）
         let content = trimmedLine
@@ -1003,18 +1146,17 @@ async function sendMessage() {
     messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
-
   } catch (error) {
-    console.error('请求失败:', error)
-    if (!error.message?.includes('aborted')) {
-      messages.value[aiMsgIndex].content = '（请求失败，请重试）'
-      ElMessage.error('请求失败，请检查网络')
+    console.error("请求失败:", error);
+    if (!error.message?.includes("aborted")) {
+      messages.value[aiMsgIndex].content = "（请求失败，请重试）";
+      ElMessage.error("请求失败，请检查网络");
     }
   } finally {
-    isLoading.value = false
-    isStreaming = false
-    initialMessageSent = false
-    nextTick(scrollToBottom)
+    isLoading.value = false;
+    isStreaming = false;
+    initialMessageSent = false;
+    nextTick(scrollToBottom);
   }
 }
 
@@ -1022,63 +1164,84 @@ async function sendMessage() {
 // 暴露给父组件的方法
 // ============================================================
 const clearMessages = () => {
-  messages.value = []
-  presetQuestions.value = ['推荐一家特色餐厅', '附近有什么好吃的？', '适合美食推荐的餐厅推荐']
-  initialMessageSent = false
-  localStorage.removeItem(getStorageKey())
-  localStorage.removeItem(getPresetsKey())
-  window.__pendingStream = null
-}
+  messages.value = [];
+  presetQuestions.value = [
+    "推荐一家特色餐厅",
+    "附近有什么好吃的？",
+    "适合美食推荐的餐厅推荐",
+  ];
+  initialMessageSent = false;
+  localStorage.removeItem(getStorageKey());
+  localStorage.removeItem(getPresetsKey());
+  window.__pendingStream = null;
+};
 
 // ===== 加载历史消息 =====
 const loadHistoryMessages = (historyMessages) => {
-  if (!historyMessages || historyMessages.length === 0) return
-  messages.value = JSON.parse(JSON.stringify(historyMessages))
-  initialMessageSent = true
-  nextTick(scrollToBottom)
-}
+  if (!historyMessages || historyMessages.length === 0) return;
+  messages.value = JSON.parse(JSON.stringify(historyMessages));
+  initialMessageSent = true;
+  nextTick(scrollToBottom);
+};
 
 defineExpose({
   clearMessages,
   loadHistoryMessages,
-  messages
-})
+  messages,
+});
 // ============================================================
 // 监听初始消息（从父组件传入）
 // ============================================================
-watch(() => props.initialMessage, (newVal) => {
-  if (newVal && newVal.trim() && !initialMessageSent) {
-    initialMessageSent = true
-    userInput.value = newVal
-    nextTick(() => {
-      sendMessage()
-    })
-  }
-}, { immediate: true })
+watch(
+  () => props.initialMessage,
+  (newVal) => {
+    if (newVal && newVal.trim() && !initialMessageSent) {
+      initialMessageSent = true;
+      userInput.value = newVal;
+      nextTick(() => {
+        sendMessage();
+      });
+    }
+  },
+  { immediate: true },
+);
 // ============================================================
 // 监听 botType 变化，更新预设问题
 // ============================================================
-watch(() => props.botType, (newVal) => {
-  if (newVal) {
-    selectedBot.value = newVal
-    const botNames = { recommend: '美食推荐', route: '路线规划', budget: '预算测算', avoidPit: '避雷测评' }
-    presetQuestions.value = [`推荐一家特色餐厅`, `附近有什么好吃的？`, `适合${botNames[newVal] || ''}的餐厅推荐`]
-  }
-}, { immediate: true })
+watch(
+  () => props.botType,
+  (newVal) => {
+    if (newVal) {
+      selectedBot.value = newVal;
+      const botNames = {
+        recommend: "美食推荐",
+        route: "路线规划",
+        budget: "预算测算",
+        avoidPit: "避雷测评",
+      };
+      presetQuestions.value = [
+        `推荐一家特色餐厅`,
+        `附近有什么好吃的？`,
+        `适合${botNames[newVal] || ""}的餐厅推荐`,
+      ];
+    }
+  },
+  { immediate: true },
+);
 // ============================================================
 // 生命周期
 // ============================================================
 onMounted(() => {
-  loadCurrentMessages()
+  loadCurrentMessages();
   if (window.__pendingStream) {
-    window.__pendingStream = null
+    window.__pendingStream = null;
   }
-  scrollToBottom()
-})
+  scrollToBottom();
+});
 // ===== 组件卸载时，不取消请求 =====
 onBeforeUnmount(() => {
   // 什么都不做，让请求继续
-})
+});
 </script>
 
 <style scoped>
@@ -1125,9 +1288,18 @@ onBeforeUnmount(() => {
   animation: loading 1.8s infinite ease-in-out;
 }
 @keyframes loading {
-  0% { left: -100%; width: 30%; }
-  50% { left: 30%; width: 40%; }
-  100% { left: 100%; width: 30%; }
+  0% {
+    left: -100%;
+    width: 30%;
+  }
+  50% {
+    left: 30%;
+    width: 40%;
+  }
+  100% {
+    left: 100%;
+    width: 30%;
+  }
 }
 .loading-text {
   position: relative;
@@ -1136,7 +1308,7 @@ onBeforeUnmount(() => {
   background: #fff;
   padding: 0 10px;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 /* 消息列表 */
 .messages {
@@ -1151,15 +1323,20 @@ onBeforeUnmount(() => {
   color: #666;
   padding: 30px 0;
 }
-.welcome p { margin: 8px 0; }
-.hint { font-size: 13px; color: #999; }
+.welcome p {
+  margin: 8px 0;
+}
+.hint {
+  font-size: 13px;
+  color: #999;
+}
 /* 快捷筛选面板 */
 .quick-filters {
   background: #fff;
   border-radius: 12px;
   padding: 16px;
   margin: 20px 20px 0;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   text-align: left;
 }
 
@@ -1255,14 +1432,16 @@ onBeforeUnmount(() => {
   display: flex;
   margin-bottom: 14px;
 }
-.message.user { justify-content: flex-end; }
+.message.user {
+  justify-content: flex-end;
+}
 .bubble {
   max-width: 80%;
   padding: 10px 16px;
   border-radius: 16px;
   line-height: 1.7;
   word-break: break-word;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 .message.user .bubble {
   background: #e67e22;
@@ -1288,5 +1467,7 @@ onBeforeUnmount(() => {
   background: #fff;
   flex-shrink: 0;
 }
-.input-area .el-input { flex: 1; }
+.input-area .el-input {
+  flex: 1;
+}
 </style>

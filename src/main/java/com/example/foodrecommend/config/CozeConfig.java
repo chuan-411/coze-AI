@@ -7,12 +7,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.client.WebClient;
 
+
 /**
  * Coze AI 平台客户端配置类
- *
+ * <p>
  * 该类用于配置与 Coze API 交互的 WebClient 实例，集中管理 API 的基础 URL 和认证信息。
- *
  * 通过此类，整个应用可以复用同一个 WebClient 实例，避免重复配置，提高代码可维护性。
+ * <p>
+ * 配置项说明：
+ * - coze.api.base-url: Coze API 的基础 URL（如 https://api.coze.cn）
+ * - coze.api.pat: 个人访问令牌（Personal Access Token），用于 Bearer Token 认证
  */
 @Configuration
 public class CozeConfig {
@@ -26,8 +30,8 @@ public class CozeConfig {
     private String pat;
 
     /**
-     * 创建用于调用 Coze API 的 WebClient Bean。
-     *
+     * 创建用于调用 Coze API 的 WebClient Bean
+     * <p>
      * 该 Bean 配置了：
      * - 基础 URL（所有请求的前缀）
      * - 默认请求头 Authorization（Bearer Token 认证）

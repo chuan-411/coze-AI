@@ -35,43 +35,130 @@ const Reviews = () => import("../views/Reviews.vue");
  * 路由配置数组
  * 每个路由对象包含：
  * - path: URL 路径
- * - component: 对应的 Vue 组件
+ * - component: 对应的 Vue 组件（使用动态导入实现懒加载）
  * - name: 可选，命名路由（便于编程式导航）
  * - meta: 元信息，用于权限控制
  */
 const routes = [
-  { path: "/", component: Home, meta: { requiresAuth: false } },
-  { path: "/search", component: Search, meta: { requiresAuth: false } },
-  { path: "/login", component: Login, meta: { requiresAuth: false } },
-  { path: "/chat", component: ChatView, meta: { requiresAuth: false } },
-  { path: "/profile", component: Profile, meta: { requiresAuth: true } },
-  { path: "/restaurant/:id", component: Detail, meta: { requiresAuth: false } },
+  /**
+   * 首页路由（首屏核心路由）
+   * 使用动态导入，仅在访问时加载组件代码
+   */
+  { 
+    path: "/", 
+    component: () => import("../views/Home.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * 搜索页路由
+   * 用户主动搜索时才加载，延迟加载不影响首屏
+   */
+  { 
+    path: "/search", 
+    component: () => import("../views/Search.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * 登录页路由（首屏核心路由）
+   * 用户未登录时的入口页面
+   */
+  { 
+    path: "/login", 
+    component: () => import("../views/Login.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * AI助手聊天页面
+   * 用户主动进入时才加载，包含较多资源（聊天组件、AI相关逻辑）
+   */
+  { 
+    path: "/chat", 
+    component: () => import("../views/ChatView.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * 个人中心页面（需登录）
+   * 包含用户信息、收藏、订单、反馈等多个子模块，代码体积较大
+   */
+  { 
+    path: "/profile", 
+    component: () => import("../views/Profile.vue"), 
+    meta: { requiresAuth: true } 
+  },
+  
+  /**
+   * 餐厅详情页面
+   * 用户点击餐厅卡片时才加载，包含餐厅详情、评论、菜单等
+   */
+  { 
+    path: "/restaurant/:id", 
+    component: () => import("../views/Detail.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * 管理员后台首页（需登录且角色为管理员）
+   * 包含用户管理、餐厅管理、公告管理等管理功能，代码体积较大
+   */
   {
     path: "/admin",
-    component: AdminDashboard,
+    component: () => import("../views/AdminDashboard.vue"),
     meta: { requiresAuth: true, roles: ["manager"] },
   },
+  
+  /**
+   * 商家后台首页（需登录且角色为商户）
+   * 包含订单管理、预约管理、反馈管理等商家功能
+   */
   {
     path: "/owner",
-    component: OwnerDashboard,
+    component: () => import("../views/OwnerDashboard.vue"),
     meta: { requiresAuth: true, roles: ["boss"] },
   },
-  { path: "/notices", component: NoticeList, meta: { requiresAuth: false } },
+  
+  /**
+   * 公告列表页面
+   * 用户主动查看公告时才加载
+   */
+  { 
+    path: "/notices", 
+    component: () => import("../views/NoticeList.vue"), 
+    meta: { requiresAuth: false } 
+  },
+  
+  /**
+   * 公告详情页面
+   * 用户点击公告时才加载
+   */
   {
     path: "/notice/:id",
-    component: NoticeDetail,
+    component: () => import("../views/NoticeDetail.vue"),
     meta: { requiresAuth: false },
   },
+  
+  /**
+   * 收藏页面（需登录）
+   * 用户主动查看收藏时才加载
+   */
   {
     path: "/favorites",
     name: "Favorites",
-    component: Favorites,
+    component: () => import("../views/Favorites.vue"),
     meta: { requiresAuth: true },
   },
+  
+  /**
+   * 评论页面（需登录）
+   * 用户主动查看评论时才加载
+   */
   {
     path: "/reviews",
     name: "Reviews",
-    component: Reviews,
+    component: () => import("../views/Reviews.vue"),
     meta: { requiresAuth: true },
   },
 ];

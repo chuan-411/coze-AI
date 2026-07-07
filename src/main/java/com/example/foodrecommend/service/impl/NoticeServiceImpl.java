@@ -7,6 +7,7 @@ import com.example.foodrecommend.service.NoticeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 /**
  * 公告服务实现类
@@ -58,18 +59,28 @@ public class NoticeServiceImpl implements NoticeService {
     /**
      * 创建新公告
      * @param notice 公告实体（ID 应为 null，由数据库生成）
+     * 注意：手动设置创建时间和更新时间，因为项目中未配置 MetaObjectHandler 自动填充
      */
     @Override
     public void create(Notice notice) {
+        LocalDateTime now = LocalDateTime.now();
+        notice.setCreateTime(now);
+        notice.setUpdateTime(now);
+        // 默认状态为草稿（0），若未指定则设置为草稿
+        if (notice.getStatus() == null) {
+            notice.setStatus(0);
+        }
         noticeMapper.insert(notice);
     }
     /**
      * 更新公告信息
      *
      * @param notice 包含新数据的公告对象（必须包含 ID）
+     * 注意：手动设置更新时间，因为项目中未配置 MetaObjectHandler 自动填充
      */
     @Override
     public void update(Notice notice) {
+        notice.setUpdateTime(LocalDateTime.now());
         noticeMapper.updateById(notice);
     }
     /**

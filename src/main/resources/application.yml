@@ -58,7 +58,6 @@ coze:
     base-url: ${COZE_BASE_URL:https://api.coze.cn}
     pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}
     bot:
-      # 不同功能的bot ID
       recommend: 7654845267112116251
       route: 7654873882366181410
       budget: 7654906720103481353
@@ -69,3 +68,9 @@ jwt:
   secret: ${JWT_SECRET:}
   # JWT 过期时间
   expiration: ${JWT_EXPIRATION:86400000}
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.example.foodrecommend.service.CozeService: DEBUG

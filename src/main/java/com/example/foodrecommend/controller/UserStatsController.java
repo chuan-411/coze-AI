@@ -1,5 +1,6 @@
 package com.example.foodrecommend.controller;
 
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.UserStatsService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,6 +27,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/user/stats")
+@RequireRole({"user", "manager", "boss"})
 public class UserStatsController {
 
     @Autowired
@@ -121,6 +123,7 @@ public class UserStatsController {
      * @return ApiResult<Map<String, List<String>>> 口味到菜系的映射
      */
     @GetMapping("/flavor-cuisine-map")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<Map<String, List<String>>> getFlavorCuisineMap() {
         Map<String, List<String>> map = new LinkedHashMap<>();
         map.put("辣", Arrays.asList("川菜", "湘菜", "赣菜"));

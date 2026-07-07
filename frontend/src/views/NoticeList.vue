@@ -94,7 +94,7 @@ const loadNotices = async () => {
   try {
     const res = await axios.get('notices/public')  // 注意：路径与后端 @RequestMapping("/api/notices") 对应
     if (res.data.code === 200) {
-      notices.value = res.data.data || []
+      notices.value = res.data.data?.records || []
     } else {
       ElMessage.error(res.data.message || '加载失败')
     }

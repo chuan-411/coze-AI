@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.util.DigestUtils;
 import org.springframework.util.StringUtils;
 
 import com.example.foodrecommend.utils.PasswordValidator;
@@ -138,7 +137,7 @@ public class UserServiceImpl implements UserService {
      * @param username 用户名
      * @param password 明文密码
      * @return 登录成功的用户对象
-     * @throws RuntimeException 若用户不存在、密码错误或审核未通过
+     * @throws RuntimeException 若用户不存在、密码错误、审核未通过或账号被锁定
      */
     @Override
     public User login(String username, String password) {
@@ -182,6 +181,28 @@ public class UserServiceImpl implements UserService {
         //4.密码均不匹配
         log.warn("用户登录失败，用户名: {}, 原因: 密码错误", username);
         throw new RuntimeException("密码错误");
+    }
+
+    /**
+     * 处理登录失败
+     * 更新失败次数，超过最大次数则锁定账号
+     *
+     * @param user 用户对象
+     */
+    private void handleLoginFail(User user) {
+        int currentFailCount = user.getFailCount() != null ? user.getFailCount() : 0;
+        currentFailCount++;
+        
+        if (currentFailCount >= MAX_FAIL_COUNT) {
+            // 超过最大失败次数，锁定账号
+            user.setFailCount(currentFailCount);
+            user.setLockTime(LocalDateTime.now().plusMinutes(LOCK_DURATION_MINUTES));
+        } else {
+            // 更新失败次数
+            user.setFailCount(currentFailCount);
+        }
+        
+        userMapper.updateById(user);
     }
 
     /**
@@ -424,5 +445,50 @@ public class UserServiceImpl implements UserService {
         Page<User> pageObj = new Page<>(page, size);
         Page<User> result = userMapper.selectPage(pageObj, wrapper);
         return result.getRecords();
+    }
+    
+    /**
+     * 查询所有用户列表（分页）
+     *
+     * @param page 页码（从 1 开始）
+     * @param size 每页记录数
+     * @return 当前页的用户列表（不含已删除用户）
+     */
+    @Override
+    public List<User> listAll(int page, int size) {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        wrapper.orderByDesc("create_time");
+        Page<User> pageObj = new Page<>(page, size);
+        Page<User> result = userMapper.selectPage(pageObj, wrapper);
+        return result.getRecords();
+    }
+    
+    /**
+     * 统计用户总数（不含已删除用户）
+     *
+     * @return 用户总数
+     */
+    @Override
+    public long countAll() {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        return userMapper.selectCount(wrapper);
+    }
+    
+    /**
+     * 按审核状态统计用户数量（不含已删除用户）
+     *
+     * @param auditStatus 审核状态
+     * @return 符合条件的用户数量
+     */
+    @Override
+    public long countByAuditStatus(String auditStatus) {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(auditStatus)) {
+            wrapper.eq("audit_status", auditStatus);
+        }
+        return userMapper.selectCount(wrapper);
     }
 }

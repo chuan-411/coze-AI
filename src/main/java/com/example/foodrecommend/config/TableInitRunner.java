@@ -23,6 +23,7 @@ public class TableInitRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        createNoticeTable();
         createSuggestionTable();
         createFeedbackTable();
         createReservationTable();
@@ -39,6 +40,22 @@ public class TableInitRunner implements CommandLineRunner {
         initSeasonRecommendationData();
         updateRestaurantKeywords();
         System.out.println("===== 数据库初始化完成 =====");
+    }
+
+    private void createNoticeTable() {
+        String sql = """
+            CREATE TABLE IF NOT EXISTS `notice` (
+                `id` BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+                `title` VARCHAR(200) NOT NULL COMMENT '公告标题',
+                `content` TEXT COMMENT '公告内容',
+                `status` INT DEFAULT 0 COMMENT '状态：1-发布，0-草稿',
+                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                `is_deleted` INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告表'
+        """;
+        jdbcTemplate.execute(sql);
+        System.out.println("===== notice表创建完成 =====");
     }
 
     private void createSuggestionTable() {
@@ -81,12 +98,7 @@ public class TableInitRunner implements CommandLineRunner {
         createIndexIfNotExists("feedback", "idx_feedback_user_id", "user_id");
     }
 
-    /**
-     * 创建预约表的方法
-     * 该方法用于在数据库中创建reservation表，并设置相关字段和索引
-     */
     private void createReservationTable() {
-        // 使用多行字符串定义创建表的SQL语句
         String sql = """
             CREATE TABLE IF NOT EXISTS `reservation` (
                 `id` BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',           -- 自增主键ID
@@ -105,15 +117,10 @@ public class TableInitRunner implements CommandLineRunner {
                 `is_deleted` INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'   -- 逻辑删除标记，默认为0
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='餐厅预约表'  -- 表引擎和字符集设置
         """;
-        // 执行创建表的SQL语句
         jdbcTemplate.execute(sql);
-        // 创建用户ID索引
         createIndexIfNotExists("reservation", "idx_reservation_user_id", "user_id");
-        // 创建餐厅ID索引
         createIndexIfNotExists("reservation", "idx_reservation_restaurant_id", "restaurant_id");
-        // 创建状态索引
         createIndexIfNotExists("reservation", "idx_reservation_status", "status");
-        // 打印表创建完成的提示信息
         System.out.println("===== reservation表创建完成 =====");
     }
 

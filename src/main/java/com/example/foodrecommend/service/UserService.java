@@ -31,13 +31,22 @@ public interface UserService {
 
     // ======================== 管理员后台操作 ========================
 
-    //查询所有用户列表
+    //查询所有用户列表（不分页）
     List<User> listAll();
+    
+    //查询所有用户列表（分页）
+    List<User> listAll(int page, int size);
+    
+    //统计用户总数
+    long countAll();
 
     void updateUserRole(Long userId, String role);   // 更新用户角色
     void deleteUser(Long userId);                    // 软删除用户
-    long count();  // 统计用户总数
+    long count();  // 统计用户总数（兼容旧方法）
     void updateAuditStatus(Long userId, String status);  //更新用户审核状态
     List<User> listUsersByAuditStatus(String auditStatus, int page, int size);  //按审核状态分页查询用户列表
+    
+    //按审核状态统计用户数量
+    long countByAuditStatus(String auditStatus);
 
 }
