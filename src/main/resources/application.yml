@@ -48,11 +48,6 @@ mybatis-plus:
 server:
   port: 8081
 
-logging:
-  level:
-    com.example.foodrecommend.service.CozeService: DEBUG
-    root: INFO
-
 coze:
   api:
     base-url: ${COZE_BASE_URL:https://api.coze.cn}

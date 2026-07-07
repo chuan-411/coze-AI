@@ -163,7 +163,7 @@ public class UserServiceImpl implements UserService {
         }
 
         //3.如果 BCrypt 不匹配，尝试 MD5 + 固定盐值（兼容旧用户）
-        String md5Encrypted = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
+        String md5Encrypted = org.springframework.util.DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
         if (md5Encrypted.equals(user.getPassword())) {
             // MD5 验证通过 → 自动迁移到 BCrypt
             user.setPassword(passwordEncoder.encode(password));
@@ -193,10 +193,10 @@ public class UserServiceImpl implements UserService {
         int currentFailCount = user.getFailCount() != null ? user.getFailCount() : 0;
         currentFailCount++;
         
-        if (currentFailCount >= MAX_FAIL_COUNT) {
+        if (currentFailCount >= 5) {
             // 超过最大失败次数，锁定账号
             user.setFailCount(currentFailCount);
-            user.setLockTime(LocalDateTime.now().plusMinutes(LOCK_DURATION_MINUTES));
+            user.setLockTime(LocalDateTime.now().plusMinutes(30));
         } else {
             // 更新失败次数
             user.setFailCount(currentFailCount);
@@ -286,7 +286,7 @@ public class UserServiceImpl implements UserService {
             // BCrypt 匹配成功
         } else {
             // 尝试 MD5
-            String md5Old = DigestUtils.md5DigestAsHex((oldPassword + SALT).getBytes(StandardCharsets.UTF_8));
+            String md5Old = org.springframework.util.DigestUtils.md5DigestAsHex((oldPassword + SALT).getBytes(StandardCharsets.UTF_8));
             if (!md5Old.equals(user.getPassword())) {
                 // 都不匹配
                 return false;

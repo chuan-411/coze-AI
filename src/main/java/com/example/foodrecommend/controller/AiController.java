@@ -1,5 +1,6 @@
 package com.example.foodrecommend.controller;
 
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.DishCuisineMapMapper;
 import com.example.foodrecommend.dao.RestaurantKeywordMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
@@ -7,6 +8,7 @@ import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.CozeService;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +73,7 @@ public class AiController {
      */
     @GetMapping("/word-cloud")
     @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
+
     public ApiResult<List<Map<String, Object>>> getWordCloud() {
         List<Map<String, Object>> words = new ArrayList<>();
         List<String> dishNames = dishCuisineMapMapper.selectAllDishNames();
@@ -281,7 +284,6 @@ public class AiController {
      */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.TEXT_PLAIN_VALUE)
     public Flux<String> chatStream(
-            @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
             @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
             @RequestParam String botType,
             @RequestBody String userMessage,
