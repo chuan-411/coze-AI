@@ -17,7 +17,7 @@
     <el-card class="login-box" shadow="hover">
       <!-- 标题 -->
       <h1>🍜 美食推荐</h1>
-      <h2>{{ isLogin ? '登录' : '注册' }}</h2>
+      <h2>{{ isLogin ? "登录" : "注册" }}</h2>
       <!-- 表单：登录或注册共用 -->
       <el-form
         ref="formRef"
@@ -28,37 +28,65 @@
       >
         <!-- 用户名 -->
         <el-form-item prop="username">
-          <el-input v-model="form.username" placeholder="用户名" prefix-icon="User" />
+          <el-input
+            v-model="form.username"
+            placeholder="用户名"
+            prefix-icon="User"
+          />
         </el-form-item>
         <!-- 密码 -->
         <el-form-item prop="password">
-          <el-input v-model="form.password" type="password" placeholder="密码" prefix-icon="Lock" show-password />
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="密码"
+            prefix-icon="Lock"
+            show-password
+          />
         </el-form-item>
         <!-- 确认密码（仅注册模式显示） -->
         <el-form-item v-if="!isLogin" prop="confirmPassword">
-          <el-input v-model="form.confirmPassword" type="password" placeholder="确认密码" prefix-icon="Lock" />
+          <el-input
+            v-model="form.confirmPassword"
+            type="password"
+            placeholder="确认密码"
+            prefix-icon="Lock"
+          />
         </el-form-item>
         <!-- 邮箱（仅注册模式显示，选填） -->
         <el-form-item v-if="!isLogin" prop="email">
-          <el-input v-model="form.email" placeholder="邮箱（选填）" prefix-icon="Message" />
+          <el-input
+            v-model="form.email"
+            placeholder="邮箱（选填）"
+            prefix-icon="Message"
+          />
         </el-form-item>
         <!-- 角色选择（仅注册模式显示，选择个人或商家） -->
         <el-form-item v-if="!isLogin" prop="role">
-          <el-select v-model="form.role" placeholder="选择账号类型" style="width:100%">
+          <el-select
+            v-model="form.role"
+            placeholder="选择账号类型"
+            style="width: 100%"
+          >
             <el-option label="个人账号" value="user" />
             <el-option label="商家账号" value="boss" />
           </el-select>
         </el-form-item>
         <!-- 提交按钮 -->
         <el-form-item>
-          <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
-            {{ isLogin ? '登录' : '注册' }}
+          <el-button
+            type="primary"
+            native-type="submit"
+            :loading="loading"
+            class="submit-btn"
+          >
+            {{ isLogin ? "登录" : "注册" }}
           </el-button>
         </el-form-item>
         <!-- 切换登录/注册 -->
         <div class="switch-link">
           <span @click="toggleMode">
-            {{ isLogin ? '没有账号？立即注册' : '已有账号？去登录' }}
+            {{ isLogin ? "没有账号？立即注册" : "已有账号？去登录" }}
           </span>
         </div>
       </el-form>
@@ -81,32 +109,35 @@
  *   4. 登录成功后存储 token 和用户信息，根据角色跳转
  *   5. 注册成功后自动切换到登录模式
  */
-import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import axios from '../utils/request'
+import { ref, reactive } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import axios from "../utils/request";
+// 引入 Pinia 用户状态管理
+import { useUserStore } from "@/stores/user";
 // ============================================================
-// 路由实例
+// 路由实例和状态管理
 // ============================================================
-const router = useRouter()
+const router = useRouter();
+const userStore = useUserStore();
 // ============================================================
 // 响应式状态
 // ============================================================
 
 /** 是否为登录模式（true: 登录, false: 注册） */
-const isLogin = ref(true)
+const isLogin = ref(true);
 /** 提交按钮加载状态 */
-const loading = ref(false)
+const loading = ref(false);
 /** 表单引用（用于校验） */
-const formRef = ref()
+const formRef = ref();
 /** 表单数据对象 */
 const form = reactive({
-  username: '',
-  password: '',
-  confirmPassword: '',
-  email: '',
-  role: 'user' // 默认个人账号
-})
+  username: "",
+  password: "",
+  confirmPassword: "",
+  email: "",
+  role: "user", // 默认个人账号
+});
 // ============================================================
 // 表单校验规则
 // ============================================================
@@ -116,22 +147,22 @@ const form = reactive({
  */
 const validateConfirm = (rule, value, callback) => {
   if (value !== form.password) {
-    callback(new Error('两次密码不一致'))
+    callback(new Error("两次密码不一致"));
   } else {
-    callback()
+    callback();
   }
-}
+};
 /** 表单校验规则 */
 const rules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
+  password: [{ required: true, message: "请输入密码", trigger: "blur" }],
   confirmPassword: [
-    { required: true, message: '请再次输入密码', trigger: 'blur' },
-    { validator: validateConfirm, trigger: 'blur' }
+    { required: true, message: "请再次输入密码", trigger: "blur" },
+    { validator: validateConfirm, trigger: "blur" },
   ],
-  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }],
-  role: [{ required: true, message: '请选择账号类型', trigger: 'change' }] // 新增角色校验
-}
+  email: [{ type: "email", message: "邮箱格式不正确", trigger: "blur" }],
+  role: [{ required: true, message: "请选择账号类型", trigger: "change" }], // 新增角色校验
+};
 // ============================================================
 // 交互函数
 // ============================================================
@@ -141,14 +172,14 @@ const rules = {
  * 清空表单验证状态，重置额外字段（确认密码、邮箱、角色）
  */
 const toggleMode = () => {
-  isLogin.value = !isLogin.value
+  isLogin.value = !isLogin.value;
   // 清空注册相关字段（避免切换后残留）
-  form.confirmPassword = ''
-  form.email = ''
-  form.role = 'user' // 切换时重置为默认
+  form.confirmPassword = "";
+  form.email = "";
+  form.role = "user"; // 切换时重置为默认
   // 清除校验状态
-  formRef.value?.clearValidate()
-}
+  formRef.value?.clearValidate();
+};
 /**
  * 提交表单（登录或注册）
  * 1. 校验表单
@@ -158,64 +189,65 @@ const toggleMode = () => {
  */
 const submit = async () => {
   // 触发表单校验
-  if (!formRef.value) return
-  await formRef.value.validate()
-  loading.value = true
+  if (!formRef.value) return;
+  await formRef.value.validate();
+  loading.value = true;
   try {
     // 根据模式选择接口 URL
-    const url = isLogin.value ? '/auth/login' : '/auth/register'
+    const url = isLogin.value ? "/auth/login" : "/auth/register";
     // 构造请求体
     const payload = isLogin.value
       ? { username: form.username, password: form.password }
-      : { username: form.username, password: form.password, email: form.email, role: form.role }
-    const res = await axios.post(url, payload)
+      : {
+          username: form.username,
+          password: form.password,
+          email: form.email,
+          role: form.role,
+        };
+    const res = await axios.post(url, payload);
     if (res.data.code === 200) {
       if (isLogin.value) {
         // ===== 登录成功 =====
-        const { token, userInfo } = res.data.data
-        // 存储 token 和用户信息到 localStorage
-        localStorage.setItem('token', token)
-        localStorage.setItem('user', JSON.stringify(userInfo))
-        ElMessage.success('登录成功')
+        const { token, userInfo } = res.data.data;
+        // 使用 Pinia Store 设置用户信息，自动同步到 localStorage
+        localStorage.setItem("token", token);
+        userStore.setUser(userInfo);
+        ElMessage.success("登录成功");
 
         // 根据角色跳转到对应首页
-        const role = userInfo?.role || 'user'
+        const role = userInfo?.role || "user";
         switch (role) {
-          case 'manager':
-            router.push('/admin')
-            break
-          case 'boss':
-            router.push('/owner')
-            break
+          case "manager":
+            router.push("/admin");
+            break;
+          case "boss":
+            router.push("/owner");
+            break;
           default:
-            router.push('/')
+            router.push("/");
         }
-        // 延迟刷新页面，确保路由守卫重新生效，且 Vuex/Pinia 状态更新
-        setTimeout(() => {
-          window.location.reload()
-        }, 300)
       } else {
         // ===== 注册成功 =====
-        ElMessage.success('注册成功，请登录')
+        ElMessage.success("注册成功，请登录");
         // 切换到登录模式
-        isLogin.value = true
+        isLogin.value = true;
         // 清空表单中的密码等字段
-        form.password = ''
-        form.confirmPassword = ''
-        form.email = ''
-        form.role = 'user'
+        form.password = "";
+        form.confirmPassword = "";
+        form.email = "";
+        form.role = "user";
       }
     } else {
       // 后端返回的业务错误（如用户名已存在）
-      ElMessage.error(res.data.message || '操作失败')
+      ElMessage.error(res.data.message || "操作失败");
     }
   } catch (error) {
     // 网络错误或其他异常
-    ElMessage.error('请求失败，请检查网络')
+    ElMessage.error("请求失败，请检查网络");
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 </script>
 
 <style scoped>

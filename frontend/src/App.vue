@@ -162,16 +162,17 @@ const handleMenuSelect = (index) => router.push(index);
  * 2. 清除 localStorage 中的 token 和 user 信息
  * 3. 提示用户
  * 4. 跳转到登录页
- * 5. 延迟刷新页面，确保路由守卫重新生效
+ *
+ * 【优化说明】
+ * 原代码使用 window.location.reload() 强制刷新页面，体验不佳。
+ * 现在使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
+ * 导航栏会自动从「头像+用户名+退出」切换为「登录按钮」，
+ * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
  */
 const logout = () => {
   userStore.logout();
   ElMessage.success("已退出");
   router.push("/login");
-  // 延迟执行刷新，确保跳转完成
-  setTimeout(() => {
-    window.location.reload();
-  }, 300);
 };
 </script>
 
