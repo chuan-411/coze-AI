@@ -6,6 +6,9 @@ import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.CozeService;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -29,26 +32,24 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/ai")
 @RequireRole({"user", "manager", "boss"})
 public class AiController {
-    /**
-     * Coze AI服务层
-     */
+
+    private static final Logger logger = LoggerFactory.getLogger(AiController.class);
+
     @Autowired
     private CozeService cozeService;
-    /**
-     * 餐厅数据访问对象
-     */
+
     @Autowired
     private RestaurantMapper restaurantMapper;
-    //推荐智能体Bot ID
+
     @Value("${coze.api.bot.recommend}")
     private String recommendBotId;
-    //路线规划智能体Bot ID
+
     @Value("${coze.api.bot.route}")
     private String routeBotId;
-    //预算管理智能体Bot ID
+
     @Value("${coze.api.bot.budget}")
     private String budgetBotId;
-    //避坑智能体Bot ID
+
     @Value("${coze.api.bot.avoid-pit}")
     private String avoidPitBotId;
 
@@ -394,22 +395,54 @@ public class AiController {
     //接口6：流式AI对话接口（SSE）
     //根据传入的 botType 选择对应的智能体，将用户消息转发给 Coze 平台，并以流式方式返回 AI 的回复（逐词/逐句输出）。
     /**
+     * 流式 AI 对话接口（Server-Sent Events）
+     * <p>
+     * 核心功能：
+     * 1. 根据 botType 映射到对应的 Coze 智能体 Bot ID
+     * 2. 从请求中动态获取用户ID（由 JwtAuthenticationFilter 设置）
+     * 3. 将用户消息转发给 CozeService，支持流式响应
+     * 4. 用户ID不再硬编码，而是从登录态动态获取
+     * <p>
+     * 用户ID获取逻辑：
+     * - 已登录用户：从 request.getAttribute("userId") 获取，格式为 "user-{userId}"
+     * - 未登录用户：生成临时标识，格式为 "anonymous-{timestamp}"
      *
-     * @param botType 智能体类型
-     * @param userMessage 用户输入的文本
-     * @return Flux<String> SSE 格式的数据流（每个事件格式为 "data: xxx"）
+     * @param botType     智能体类型：recommend(美食推荐)/route(路线规划)/budget(预算管理)/avoidPit(避坑指南)
+     * @param userMessage 用户输入的文本消息
+     * @param request     HTTP 请求对象，用于获取用户登录态信息
+     * @return Flux<String> SSE 格式的数据流，每个事件为前端期望的 JSON 格式 {"type": "answer", "content": "..."}
      */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(
-            @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")  // ← 唯一改动
+            @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
             @RequestParam String botType,
-            @RequestBody String userMessage) {
+            @RequestBody String userMessage,
+            HttpServletRequest request) {
+        // 1. 根据类型获取对应的 Bot ID
         String botId = getBotIdByType(botType);
         if (botId == null) {
-            //返回错误事件
             return Flux.just("event: error\ndata: 无效的智能体类型\n\n");
         }
-        return cozeService.chatStream(botId, userMessage);
+
+        // 2. 动态获取用户ID（从请求属性中，由 JwtAuthenticationFilter 设置）
+        Long userId = (Long) request.getAttribute("userId");
+        // 已登录用户使用用户ID，未登录用户生成临时匿名标识
+        String userIdStr = userId != null ? "user-" + userId : "anonymous-" + System.currentTimeMillis();
+
+        logger.info("[AiController] 用户发起AI对话，userId={}, botType={}", userIdStr, botType);
+
+        // 3. 调用 CozeService 发起流式对话（用户ID动态传入，不再硬编码）
+        return cozeService.chatStream(botId, userIdStr, userMessage);
+    }
+
+    // 测试接口：直接返回模拟数据，用于验证前端解析逻辑
+    @PostMapping(value = "/chat/test", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
+    public Flux<String> chatTest(@RequestBody String userMessage) {
+        return Flux.just(
+                "data: {\"type\":\"answer\",\"content\":\"这是一个测试回复。\"}",
+                "data: {\"type\":\"answer\",\"content\":\"您的消息是：" + userMessage + "\"}"
+        );
     }
 
     //私有辅助方法

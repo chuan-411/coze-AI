@@ -28,14 +28,13 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 server:
-  port: 8081  # 应用启动端口
+  port: 8081 # 应用启动端口
 
 coze:
   api:
-    base-url: https://api.coze.cn   # Coze API的基础地址
-    pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}  # 用于身份验证
+    base-url: https://api.coze.cn
+    pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}
     bot:
-      # 不同功能的bot ID
       recommend: 7654845267112116251
       route: 7654873882366181410
       budget: 7654906720103481353
@@ -46,3 +45,9 @@ jwt:
   secret: ${JWT_SECRET:mySecretKeyForJwt2026FoodRecommendSystem32Bytes!}
   # 令牌过期时间
   expiration: ${JWT_EXPIRATION:86400000}
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.example.foodrecommend.service.CozeService: DEBUG
