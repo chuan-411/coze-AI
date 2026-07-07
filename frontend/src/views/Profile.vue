@@ -506,7 +506,14 @@
  *   5. 响应式适配窗口变化
  * 依赖：Vue Router, Element Plus, Axios, ECharts
  */
-import { ref, reactive, onMounted, computed, nextTick } from "vue";
+import {
+  ref,
+  reactive,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  nextTick,
+} from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElDialog } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
@@ -1367,6 +1374,46 @@ onMounted(async () => {
   initAllCharts();
   // 4. 窗口大小变化时自适应
   window.addEventListener("resize", handleResize);
+});
+
+/**
+ * 组件卸载前生命周期钩子
+ *
+ * 【清理任务】
+ * 1. 移除窗口 resize 事件监听，防止内存泄漏
+ * 2. 销毁所有 ECharts 图表实例，释放内存
+ *
+ * 【为什么需要清理】
+ * - ECharts 图表实例持有 DOM 引用，如果不销毁，组件卸载后会导致内存泄漏
+ * - resize 事件监听器如果不移除，会持续占用内存并在其他页面触发无用回调
+ * - 页面中使用了 4 个 ECharts 实例（口味偏好饼图、菜系偏好雷达图、消费频次趋势图、饮食开销分布图）
+ *   都需要在组件卸载时正确销毁
+ */
+onBeforeUnmount(() => {
+  // 1. 移除窗口 resize 事件监听
+  window.removeEventListener("resize", handleResize);
+
+  // 2. 销毁所有 ECharts 图表实例
+  // 口味偏好分析饼图
+  if (tasteChart) {
+    tasteChart.dispose();
+    tasteChart = null;
+  }
+  // 菜系偏好雷达图
+  if (radarChart) {
+    radarChart.dispose();
+    radarChart = null;
+  }
+  // 消费频次趋势折线图
+  if (consumeChart) {
+    consumeChart.dispose();
+    consumeChart = null;
+  }
+  // 饮食开销分布饼图
+  if (expenseChart) {
+    expenseChart.dispose();
+    expenseChart = null;
+  }
 });
 </script>
 
