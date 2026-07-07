@@ -6,17 +6,141 @@
  * - 超时时间设置（10秒）
  * - 请求头自动携带 JWT Token（从 localStorage 读取）
  * - 响应拦截处理 401 未授权（自动清除失效凭证并跳转登录页）
+ * - 重复请求取消：在请求拦截器中自动取消正在进行的相同请求
  *
  * 设计理念：
  * 1. 单例实例：全局复用同一个 axios 实例，避免重复配置。
- * 2. 拦截器分离：请求拦截器负责添加凭证，响应拦截器负责统一错误处理。
- * 3. 无侵入式：业务代码无需关心 Token 管理和 401 处理，专注于业务逻辑。
+ * 2. 拦截器分离：请求拦截器负责添加凭证和去重，响应拦截器负责统一错误处理。
+ * 3. 无侵入式：业务代码无需关心 Token 管理、401 处理和重复请求，专注于业务逻辑。
  *
  * 使用方法：
  *   import request from '@/utils/request'
  *   const response = await request.get('/users/profile')
  */
 import axios from 'axios'
+
+// ======================== 重复请求取消机制 ========================
+
+/**
+ * 用于存储当前正在进行的请求
+ * Key: 请求标识（由 method + url + 请求参数拼接而成）
+ * Value: CancelToken 的 cancel 函数，用于取消请求
+ */
+const pendingRequests = new Map()
+
+/**
+ * 生成请求唯一标识
+ * 
+ * 【设计说明】
+ * 请求标识需要能够区分不同的请求，同时对于完全相同的请求（同一接口、同一参数）应该返回相同的标识。
+ * 
+ * 【生成规则】
+ * 标识格式：{method}_{url}_{请求参数序列化}
+ * - method: 请求方法（GET/POST/PUT/DELETE等），转为大写
+ * - url: 请求路径（如 /api/users/profile）
+ * - 请求参数序列化：GET 请求使用 URL 参数，POST/PUT 请求使用请求体（JSON 序列化）
+ * 
+ * 【注意事项】
+ * 1. 对于 GET 请求，参数通常在 URL 中，需要将 URL 参数也纳入标识计算
+ * 2. 对于 POST/PUT 请求，参数在请求体中，需要序列化请求体
+ * 3. 请求头中的 Token 不参与标识计算（同一用户的相同请求应视为重复）
+ * 
+ * @param {Object} config - Axios 请求配置对象
+ * @returns {string} 请求唯一标识
+ */
+const generateRequestKey = (config) => {
+    // 获取请求方法，转为大写（GET/POST/PUT/DELETE）
+    const method = config.method?.toUpperCase() || 'GET'
+    // 获取请求完整路径（包含 baseURL）
+    const url = config.url || ''
+    
+    // 根据请求方法处理参数
+    let params = ''
+    if (method === 'GET') {
+        // GET 请求：参数在 params 中或 URL 查询字符串中
+        if (config.params) {
+            // 将 params 对象转为排序后的字符串，确保相同参数不同顺序生成相同标识
+            params = JSON.stringify(Object.keys(config.params).sort().reduce((acc, key) => {
+                acc[key] = config.params[key]
+                return acc
+            }, {}))
+        } else if (config.url?.includes('?')) {
+            // 如果 URL 中包含查询字符串，提取并排序
+            const queryString = config.url.split('?')[1]
+            const queryParams = new URLSearchParams(queryString)
+            const sortedParams = new URLSearchParams(Array.from(queryParams.entries()).sort())
+            params = sortedParams.toString()
+        }
+    } else {
+        // POST/PUT/DELETE 等请求：参数在 data 中
+        if (config.data) {
+            // 将 data 对象转为排序后的字符串
+            params = JSON.stringify(Object.keys(config.data).sort().reduce((acc, key) => {
+                acc[key] = config.data[key]
+                return acc
+            }, {}))
+        }
+    }
+    
+    // 拼接生成唯一标识
+    return `${method}_${url}_${params}`
+}
+
+/**
+ * 添加请求到待取消列表
+ * 
+ * 在请求发送前，将该请求的 cancel 函数存储起来，以便后续相同请求可以取消它。
+ * 
+ * @param {Object} config - Axios 请求配置对象
+ */
+const addPendingRequest = (config) => {
+    // 生成请求唯一标识
+    const requestKey = generateRequestKey(config)
+    
+    // 为请求创建 CancelToken
+    config.cancelToken = config.cancelToken || new axios.CancelToken((cancel) => {
+        // 将 cancel 函数存入 pendingRequests
+        pendingRequests.set(requestKey, cancel)
+    })
+}
+
+/**
+ * 移除请求从待取消列表
+ * 
+ * 在请求完成（成功或失败）后，将该请求从 pendingRequests 中移除，释放资源。
+ * 
+ * @param {Object} config - Axios 请求配置对象
+ */
+const removePendingRequest = (config) => {
+    // 生成请求唯一标识
+    const requestKey = generateRequestKey(config)
+    
+    // 从 pendingRequests 中删除该请求
+    pendingRequests.delete(requestKey)
+}
+
+/**
+ * 取消重复请求
+ * 
+ * 当检测到相同的请求正在进行时，取消之前的请求，并从待取消列表中移除。
+ * 
+ * @param {Object} config - Axios 请求配置对象
+ */
+const cancelPendingRequest = (config) => {
+    // 生成请求唯一标识
+    const requestKey = generateRequestKey(config)
+    
+    // 检查是否存在相同的请求正在进行
+    if (pendingRequests.has(requestKey)) {
+        // 获取之前请求的 cancel 函数并执行，取消该请求
+        const cancel = pendingRequests.get(requestKey)
+        cancel(`已取消重复请求: ${requestKey}`)
+        
+        // 从待取消列表中移除已取消的请求
+        pendingRequests.delete(requestKey)
+    }
+}
+
 // ======================== 创建 Axios 实例 ========================
 
 /**
@@ -31,21 +155,42 @@ const instance = axios.create({
 // ======================== 请求拦截器 ========================
 
 /**
- * 请求拦截器：在请求发送前自动添加 Authorization 头
- *
- * 业务逻辑：
- * 1. 从 localStorage 读取存储的 JWT Token（键名为 'token'）。
- * 2. 若 Token 存在，则在请求头中添加 `Authorization: Bearer ${token}`。
- * 3. 后端通过 JwtInterceptor 解析该 Token，获取 userId。
- *
+ * 请求拦截器：在请求发送前执行以下操作
+ * 
+ * 【处理流程】
+ * 1. 取消重复请求：检查当前请求是否与正在进行的请求重复，若重复则取消之前的请求
+ * 2. 添加请求到待取消列表：将当前请求的 cancel 函数存入 pendingRequests
+ * 3. 添加 Authorization 头：从 localStorage 读取 JWT Token 并添加到请求头
+ * 
+ * 【重复请求判断逻辑】
+ * - 使用 generateRequestKey 生成请求唯一标识
+ * - 若标识已存在于 pendingRequests 中，说明存在重复请求
+ * - 取消旧请求，保留新请求（新请求会覆盖旧请求的 cancel 函数）
+ * 
+ * 【应用场景】
+ * - 用户快速点击搜索按钮
+ * - 页面多次触发相同的数据加载
+ * - 防抖失效或未配置的场景
  */
 instance.interceptors.request.use(config => {
+    // 步骤1：取消重复请求（如果存在相同请求正在进行）
+    cancelPendingRequest(config)
+    
+    // 步骤2：将当前请求添加到待取消列表
+    addPendingRequest(config)
+    
+    // 步骤3：添加 Authorization 头（从 localStorage 读取 JWT Token）
     const token = localStorage.getItem('token')
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
     }
+    
     return config
 }, error => {
+    // 请求发送失败时，确保清理待取消列表中的请求
+    if (error.config) {
+        removePendingRequest(error.config)
+    }
     return Promise.reject(error)
 })
 
@@ -53,22 +198,32 @@ instance.interceptors.request.use(config => {
 
 /**
  * 响应拦截器：统一处理 HTTP 响应和错误
- *
- * 核心功能：
- * 1. 成功响应：直接透传，不做额外处理（业务数据由调用方解析）。
- * 2. 错误响应：捕获 401 状态码，执行“未授权”处理逻辑。
- *
- * 401 处理流程（自动登录失效）：
+ * 
+ * 【处理流程】
+ * 1. 清理待取消列表：无论成功还是失败，都从 pendingRequests 中移除该请求
+ * 2. 成功响应：直接透传，不做额外处理（业务数据由调用方解析）
+ * 3. 错误响应：捕获 401 状态码，执行“未授权”处理逻辑
+ * 
+ * 【401 处理流程（自动登录失效）】
  * 1. 清除 localStorage 中的 token 和 user 信息（清理失效凭证）。
  * 2. 使用 window.location.href 强制跳转至登录页（刷新页面，重置应用状态）。
- *
- * 注意：
+ * 
+ * 【注意事项】
  * - 此拦截器不会阻止业务代码中的 catch 块，调用方仍需自行处理业务异常（如 400、500）。
+ * - 取消请求的错误也会进入此拦截器，需要正确处理（不会触发 401）。
  */
 instance.interceptors.response.use(response => {
+    // 请求成功完成，从待取消列表中移除
+    removePendingRequest(response.config)
+    
     // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
     return response
 }, error => {
+    // 请求失败（包括取消请求、网络错误、HTTP 错误等），从待取消列表中移除
+    if (error.config) {
+        removePendingRequest(error.config)
+    }
+    
     // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
     if (error.response && error.response.status === 401) {
         localStorage.removeItem('token')
@@ -76,8 +231,10 @@ instance.interceptors.response.use(response => {
         // 强制跳转登录页（使用 window.location 确保页面刷新，重置所有状态）
         window.location.href = '/login'
     }
+    
     // 将错误继续抛出，供业务代码中的 catch 块处理
     return Promise.reject(error)
 })
+
 // ======================== 导出实例 ========================
 export default instance
