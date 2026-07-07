@@ -16,34 +16,106 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *
  * ==================== 设计原则 ====================
  * 1. 关注点分离：过滤器做认证（你是谁），拦截器做授权（你能做什么）
- * 2. 最小权限原则：只拦截需要权限控制的路径（/api/admin/** 和 /api/owner/**）
+ * 2. 最小权限原则：只拦截需要权限控制的路径，公共接口不拦截
  * 3. 可扩展性：通过注册机制，可以方便地添加更多拦截器
  * 4. 静态资源隔离：上传文件路径与项目路径解耦，便于部署和维护
+ * 5. 安全优先：默认拦截所有 API 路径，显式排除无需权限控制的公共接口
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    /**
+     * JWT工具类（通过构造注入）
+     */
     private final JwtUtils jwtUtils;
 
+    /**
+     * 构造函数：注入 JWT 工具类依赖
+     * 
+     * @param jwtUtils JWT 工具类实例
+     */
     public WebConfig(JwtUtils jwtUtils) {
         this.jwtUtils = jwtUtils;
     }
-    // ==================== Bean 声名 ====================
+
+    /**
+     * 权限拦截器 Bean 声明
+     * 
+     * @return PermissionInterceptor 实例，用于基于角色的访问控制
+     */
     @Bean
     public PermissionInterceptor permissionInterceptor() {
         return new PermissionInterceptor(jwtUtils);
     }
-    // ==================== 静态资源映射 ====================
+
+    /**
+     * 静态资源映射配置
+     * 
+     * 将 /uploads/** 路径映射到本地文件系统的 uploads 目录，
+     * 用于访问用户上传的头像、餐厅图片等静态资源。
+     * 
+     * @param registry 资源处理器注册表
+     */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations("file:" + System.getProperty("user.dir") + "/uploads/");
     }
-    // ==================== 拦截器配置 ==========
+
+    /**
+     * 拦截器配置
+     * 
+     * 注册权限拦截器，拦截所有需要权限控制的 API 路径：
+     * - /api/admin/**：管理员接口
+     * - /api/owner/**：商家接口
+     * - /api/user/**：用户个人信息接口（含统计）
+     * - /api/favorites/**：收藏接口
+     * - /api/reservations/**：预约接口
+     * - /api/feedback/**：反馈接口
+     * - /api/suggestion/**：建议接口
+     * - /api/ai/**：AI相关接口
+     * - /api/reviews/**：评论接口
+     * - /api/orders/**：订单接口
+     * - /api/upload/**：文件上传接口
+     * 
+     * 排除无需权限控制的公共接口：
+     * - 登录/注册接口
+     * - 公共查询接口（餐厅列表、搜索、详情等）
+     * - 推荐接口（热门推荐、相似餐厅等）
+     * - 公告接口（公开公告查询）
+     * 
+     * @param registry 拦截器注册表
+     */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(permissionInterceptor())
-                .addPathPatterns("/api/admin/**", "/api/owner/**")
-                .excludePathPatterns("/api/admin/login", "/api/owner/login");
+                // 需要权限控制的 API 路径
+                .addPathPatterns(
+                        "/api/admin/**",
+                        "/api/owner/**",
+                        "/api/user/**",
+                        "/api/favorites/**",
+                        "/api/reservations/**",
+                        "/api/feedback/**",
+                        "/api/suggestion/**",
+                        "/api/ai/**",
+                        "/api/reviews/**",
+                        "/api/orders/**",
+                        "/api/upload/**"
+                )
+                // 无需权限控制的公共接口（登录、注册、公共查询等）
+                .excludePathPatterns(
+                        "/api/admin/login",
+                        "/api/owner/login",
+                        "/api/auth/login",
+                        "/api/auth/register",
+                        "/api/auth/logout",
+                        "/api/restaurants/**",
+                        "/api/recommend/**",
+                        "/api/notices/**",
+                        "/api/route/**",
+                        "/api/budget/**",
+                        "/api/avoid-pit/**"
+                );
     }
 }

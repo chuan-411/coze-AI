@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.ReservationMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -26,9 +27,14 @@ import java.util.stream.Collectors;
  * 餐厅预约控制器
  * 提供预约的创建、查询（个人预约、餐厅预约列表）、状态更新等 RESTful API。
  * 所有操作均需用户登录，通过 HttpServletRequest 中的 userId 属性识别当前用户。
+ * 
+ * ==================== 权限要求 ====================
+ * - 创建预约、查询个人预约：user、manager、boss 均可访问
+ * - 查询餐厅预约、更新预约状态：manager、boss 可访问（商家管理自己餐厅的预约）
  */
 @RestController
 @RequestMapping("/api/reservations")
+@RequireRole({"user", "manager", "boss"})
 public class ReservationController {
     /**
      * SLF4J 日志记录器
@@ -235,6 +241,7 @@ public class ReservationController {
      * @return ApiResult<List<Map<String, Object>>> 包含预约信息及用户名的列表
      */
     @GetMapping("/restaurant/{restaurantId}")
+    @RequireRole({"manager", "boss"})
     public ApiResult<List<Map<String, Object>>> getRestaurantReservations(
             @PathVariable Long restaurantId,
             HttpServletRequest request) {
@@ -295,6 +302,7 @@ public class ReservationController {
      * @return ApiResult<String> 操作结果消息
      */
     @PutMapping("/{id}/status")
+    @RequireRole({"manager", "boss"})
     public ApiResult<String> updateReservationStatus(
             @PathVariable Long id,
             @RequestParam Integer status,

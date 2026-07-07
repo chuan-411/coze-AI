@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.FavoriteService;
@@ -13,9 +14,22 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * 收藏控制器
+ * 
+ * ==================== 核心功能 ====================
+ * 1. 添加收藏
+ * 2. 取消收藏
+ * 3. 检查是否已收藏
+ * 4. 获取收藏列表（分页）
+ * 5. 获取收藏数量
+ * 6. 批量检查收藏状态
+ * 
+ * ==================== 权限要求 ====================
+ * 所有接口均需用户登录，支持 user、manager、boss 三种角色访问。
+ * 用户只能访问自己的收藏数据，业务层已实现数据隔离。
  */
 @RestController
 @RequestMapping("/api/favorites")
+@RequireRole({"user", "manager", "boss"})
 public class FavoriteController {
     /**
      * 收藏业务服务层

@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.SuggestionMapper;
 import com.example.foodrecommend.entity.Suggestion;
 import com.example.foodrecommend.model.ApiResult;
@@ -16,9 +17,16 @@ import java.util.List;
  * 提供用户建议的提交、查询（全部、个人）、回复及状态更新等 RESTful API。
  * 提交建议支持匿名（userId 可为 null），查询个人建议需登录。
  * 管理员可查看所有建议并进行回复和状态变更。
+ * 
+ * ==================== 权限要求 ====================
+ * - 提交建议：允许匿名访问（allowAnonymous = true），登录用户会记录用户ID
+ * - 查询所有建议：需要 manager 角色（管理员查看）
+ * - 查询个人建议：需要 user、manager、boss 角色（仅能查看自己的建议）
+ * - 回复建议、更新状态：需要 manager 角色（管理员操作）
  */
 @RestController
 @RequestMapping("/api/suggestion")
+@RequireRole({"user", "manager", "boss"})
 public class SuggestionController {
     /**
      * 建议数据访问对象
@@ -42,6 +50,7 @@ public class SuggestionController {
      * @return ApiResult<String> 提交结果消息
      */
     @PostMapping("/submit")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<String> submitSuggestion(
             @Parameter(description = "建议类型", example = "菜品建议") @RequestParam String type,
             @Parameter(description = "标题", example = "增加素食选项") @RequestParam String title,
@@ -82,6 +91,7 @@ public class SuggestionController {
      * @return ApiResult<Page<Suggestion>> 分页建议列表
      */
     @GetMapping("/list")
+    @RequireRole("manager")
     public ApiResult<Page<Suggestion>> getSuggestions(
             @Parameter(description = "状态筛选：pending/processed/rejected", example = "pending") @RequestParam(required = false) String status,
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
@@ -131,6 +141,7 @@ public class SuggestionController {
      * @return ApiResult<String> 操作结果
      */
     @PutMapping("/{id}/reply")
+    @RequireRole("manager")
     public ApiResult<String> replySuggestion(
             @Parameter(description = "建议ID", example = "1") @PathVariable Long id,
             @Parameter(description = "回复内容", example = "感谢建议，我们会考虑") @RequestParam String reply,
@@ -159,6 +170,7 @@ public class SuggestionController {
      * @return ApiResult<String> 操作结果
      */
     @PutMapping("/{id}/status")
+    @RequireRole("manager")
     public ApiResult<String> updateStatus(
             @Parameter(description = "建议ID", example = "1") @PathVariable Long id,
             @Parameter(description = "新状态", example = "processed") @RequestParam String status) {
