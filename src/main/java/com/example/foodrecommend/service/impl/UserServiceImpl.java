@@ -382,4 +382,49 @@ public class UserServiceImpl implements UserService {
         Page<User> result = userMapper.selectPage(pageObj, wrapper);
         return result.getRecords();
     }
+    
+    /**
+     * 查询所有用户列表（分页）
+     *
+     * @param page 页码（从 1 开始）
+     * @param size 每页记录数
+     * @return 当前页的用户列表（不含已删除用户）
+     */
+    @Override
+    public List<User> listAll(int page, int size) {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        wrapper.orderByDesc("create_time");
+        Page<User> pageObj = new Page<>(page, size);
+        Page<User> result = userMapper.selectPage(pageObj, wrapper);
+        return result.getRecords();
+    }
+    
+    /**
+     * 统计用户总数（不含已删除用户）
+     *
+     * @return 用户总数
+     */
+    @Override
+    public long countAll() {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        return userMapper.selectCount(wrapper);
+    }
+    
+    /**
+     * 按审核状态统计用户数量（不含已删除用户）
+     *
+     * @param auditStatus 审核状态
+     * @return 符合条件的用户数量
+     */
+    @Override
+    public long countByAuditStatus(String auditStatus) {
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(auditStatus)) {
+            wrapper.eq("audit_status", auditStatus);
+        }
+        return userMapper.selectCount(wrapper);
+    }
 }

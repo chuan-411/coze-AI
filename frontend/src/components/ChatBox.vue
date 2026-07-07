@@ -1107,7 +1107,7 @@ async function sendMessage() {
     //    参数：botType（智能体类型，正式接口需要）
     //    请求体：用户消息（JSON 字符串）
     //    测试模式：使用 /api/ai/chat/test 验证前端解析逻辑
-    const useTestApi = false; // 设置为 true 使用测试接口
+    const useTestApi = true; // 设置为 true 使用测试接口
     const apiUrl = useTestApi
       ? `/api/ai/chat/test`
       : `/api/ai/chat/stream?botType=${selectedBot.value}`;
@@ -1128,11 +1128,18 @@ async function sendMessage() {
     let buffer = "";
     let fullReply = "";
 
+    console.log("[ChatBox] 开始读取流式响应...");
+
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        console.log("[ChatBox] 流式响应读取完成");
+        break;
+      }
 
-      buffer += decoder.decode(value, { stream: true });
+      const chunk = decoder.decode(value, { stream: true });
+      console.log("[ChatBox] 收到数据块:", chunk);
+      buffer += chunk;
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
 
@@ -1146,15 +1153,20 @@ async function sendMessage() {
         }
         if (data === "[DONE]" || data === "event:") continue;
 
+        console.log("[ChatBox] 解析行:", data);
+
         try {
           const parsed = JSON.parse(data);
+          console.log("[ChatBox] 解析结果:", parsed);
+          console.log("[ChatBox] type字段:", parsed.type);
+          console.log("[ChatBox] content字段:", parsed.content);
 
-          // 关键：只处理 type === 'answer' 的内容，忽略 reasoning_content 等
           if (parsed.type === "answer") {
-            // content 可能是字符串，也可能是空
             const text = parsed.content || "";
+            console.log("[ChatBox] 提取文本:", text);
             if (text && typeof text === "string") {
               fullReply += text;
+              console.log("[ChatBox] fullReply更新为:", fullReply);
               messages.value[aiMsgIndex].content = fullReply;
               localStorage.setItem(
                 getStorageKey(),
@@ -1163,8 +1175,7 @@ async function sendMessage() {
             }
           }
         } catch (e) {
-          // 忽略非 JSON 行
-          console.debug("跳过非 JSON 行:", data);
+          console.debug("[ChatBox] 跳过非 JSON 行:", data, "错误:", e.message);
         }
       }
     }

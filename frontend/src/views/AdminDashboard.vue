@@ -468,14 +468,18 @@ const currentSuggestion = ref(null);
 
 /**
  * 加载用户列表（支持审核状态筛选，但当前未使用）
+ * 后端返回 Page 对象，数据在 records 字段中
  */
 const loadUsers = async () => {
   try {
     const params = userStatusFilter.value ? { status: userStatusFilter.value } : {};
     const res = await axios.get("admin/users", { params });
     if (res.data.code === 200) {
+      // 后端返回 Page 对象，需从 records 字段提取数据
+      const data = res.data.data || {};
+      const records = data.records || data; // 兼容旧版（非分页）和新版（分页）
       // 确保每个用户都有 auditStatus 字段，若后端未返回则默认 pending
-      users.value = (res.data.data || []).map(u => ({
+      users.value = records.map(u => ({
         ...u,
         auditStatus: u.auditStatus || 'pending'
       }));
@@ -485,34 +489,65 @@ const loadUsers = async () => {
   }
 };
 
+/**
+ * 加载餐厅列表
+ * 后端返回 Page 对象，数据在 records 字段中
+ */
 const loadRestaurants = async () => {
   try {
     const res = await axios.get("admin/restaurants");
-    if (res.data.code === 200) restaurants.value = res.data.data || [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      restaurants.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载餐厅失败", e);
   }
 };
+
+/**
+ * 加载订单列表
+ * 后端返回 Page 对象，数据在 records 字段中
+ */
 const loadOrders = async () => {
   try {
     const res = await axios.get("admin/orders");
-    if (res.data.code === 200) orders.value = res.data.data || [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      orders.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载订单失败", e);
   }
 };
+
+/**
+ * 加载评论列表
+ * 后端返回 Page 对象，数据在 records 字段中
+ */
 const loadReviews = async () => {
   try {
     const res = await axios.get("admin/reviews");
-    if (res.data.code === 200) reviews.value = res.data.data || [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      reviews.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载评论失败", e);
   }
 };
+
+/**
+ * 加载公告列表
+ * 后端返回 Page 对象，数据在 records 字段中
+ */
 const loadNotices = async () => {
   try {
     const res = await axios.get("admin/notices");
-    if (res.data.code === 200) notices.value = res.data.data || [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      notices.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载公告失败", e);
   }

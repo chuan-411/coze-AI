@@ -440,8 +440,8 @@ public class AiController {
     @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public Flux<String> chatTest(@RequestBody String userMessage) {
         return Flux.just(
-                "data: {\"type\":\"answer\",\"content\":\"这是一个测试回复。\"}",
-                "data: {\"type\":\"answer\",\"content\":\"您的消息是：" + userMessage + "\"}"
+                "data: {\"type\":\"answer\",\"content\":\"这是一个测试回复。\"}\n\n",
+                "data: {\"type\":\"answer\",\"content\":\"您的消息是：" + userMessage + "\"}\n\n"
         );
     }
 

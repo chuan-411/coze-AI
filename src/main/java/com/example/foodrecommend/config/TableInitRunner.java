@@ -13,6 +13,7 @@ public class TableInitRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        createNoticeTable();
         createSuggestionTable();
         createFeedbackTable();
         createReservationTable();
@@ -22,6 +23,22 @@ public class TableInitRunner implements CommandLineRunner {
         fixAdminAndBossAuditStatus();
         addIsDeletedColumnToAllTables();
         System.out.println("===== 数据库初始化完成 =====");
+    }
+
+    private void createNoticeTable() {
+        String sql = """
+            CREATE TABLE IF NOT EXISTS `notice` (
+                `id` BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+                `title` VARCHAR(200) NOT NULL COMMENT '公告标题',
+                `content` TEXT COMMENT '公告内容',
+                `status` INT DEFAULT 0 COMMENT '状态：1-发布，0-草稿',
+                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                `is_deleted` INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告表'
+        """;
+        jdbcTemplate.execute(sql);
+        System.out.println("===== notice表创建完成 =====");
     }
 
     private void createSuggestionTable() {

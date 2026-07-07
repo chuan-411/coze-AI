@@ -1,8 +1,12 @@
 package com.example.foodrecommend.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.annotation.RequireRole;
+import com.example.foodrecommend.dao.NoticeMapper;
 import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
+import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.dao.UserMapper;
 import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
@@ -53,6 +57,10 @@ public class AdminController {
     @Autowired
     private RestaurantMapper restaurantMapper;  //餐厅数据访问对象（批量查询餐厅）
     @Autowired
+    private ReviewMapper reviewMapper;  //评论数据访问对象（用于分页查询）
+    @Autowired
+    private NoticeMapper noticeMapper;  //公告数据访问对象（用于分页查询）
+    @Autowired
     private JwtUtils jwtUtils;  // JWT工具类（解析Token中的用户ID）
     // ===== 获取当前登录用户ID（从请求头 Authorization 中解析） =====
     private Long getCurrentUserId(HttpServletRequest request) {
@@ -69,25 +77,35 @@ public class AdminController {
     }
     // ======================== 用户管理 ========================
 
-    //接口1：获取用户列表
+    //接口1：获取用户列表（支持分页）
     /**
-     *
+     * 获取用户列表（支持分页和状态筛选）
+     * 
      * @param status 审核状态（可选，如 "pending", "approved", "rejected"）
-     * @return ApiResult<List<User>> 用户列表（不含密码）
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<User>> 分页用户列表（不含密码）
      */
     @GetMapping("/users")
-    public ApiResult<List<User>> listUsers(
-            @RequestParam(required = false) String status) {
+    public ApiResult<Page<User>> listUsers(
+            @RequestParam(required = false) String status,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        Page<User> page = new Page<>(pageNum, pageSize);
         List<User> users;
+        long total;
+        
         if (status != null && !status.isEmpty()) {
-            // 使用正确的方法名，并传入分页参数（page=1, size=999）
-            users = userService.listUsersByAuditStatus(status, 1, 999);
+            users = userService.listUsersByAuditStatus(status, pageNum, pageSize);
+            total = userService.countByAuditStatus(status);
         } else {
-            users = userService.listAll();
+            users = userService.listAll(pageNum, pageSize);
+            total = userService.countAll();
         }
-        // 脱敏处理：移除密码字段
         users.forEach(user -> user.setPassword(null));
-        return ApiResult.success(users);
+        page.setRecords(users);
+        page.setTotal(total);
+        return ApiResult.success(page);
     }
     // 接口2：审核用户接口
 
@@ -160,13 +178,21 @@ public class AdminController {
     }
 
     // ======================== 餐厅管理 ========================
-    //接口1：获取所有餐厅列表
+    //接口1：获取所有餐厅列表（支持分页）
     /**
-     * @return ApiResult<List<Restaurant>> 餐厅列表
+     * 获取餐厅列表（支持分页）
+     * 
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Restaurant>> 分页餐厅列表
      */
     @GetMapping("/restaurants")
-    public ApiResult<List<Restaurant>> listRestaurants() {
-        return ApiResult.success(restaurantService.listAll());
+    public ApiResult<Page<Restaurant>> listRestaurants(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        Page<Restaurant> page = new Page<>(pageNum, pageSize);
+        restaurantMapper.selectPage(page, new QueryWrapper<Restaurant>().orderByDesc("create_time"));
+        return ApiResult.success(page);
     }
     //接口2：创建新餐厅
 
@@ -215,14 +241,71 @@ public class AdminController {
     }
 
     // ======================== 评论管理 ========================
-    //接口1：获取所有评论
+    //接口1：获取所有评论（支持分页）
     /**
-     * 获取所有评论（含详细信息，如用户、餐厅等，通过 DTO 返回）
-     * @return ApiResult<List<ReviewDTO>> 评论详情列表
+     * 获取所有评论（含详细信息，如用户、餐厅等，通过 DTO 返回，支持分页）
+     * 
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<ReviewDTO>> 分页评论详情列表
      */
     @GetMapping("/reviews")
-    public ApiResult<List<ReviewDTO>> listReviews() {
-        return ApiResult.success(reviewService.listAllWithDetails());
+    public ApiResult<Page<ReviewDTO>> listReviews(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        // 分页查询评论
+        Page<Review> page = new Page<>(pageNum, pageSize);
+        reviewMapper.selectPage(page, new QueryWrapper<Review>().orderByDesc("create_time"));
+        List<Review> reviews = page.getRecords();
+        
+        if (reviews.isEmpty()) {
+            Page<ReviewDTO> resultPage = new Page<>();
+            resultPage.setRecords(new ArrayList<>());
+            resultPage.setTotal(0);
+            return ApiResult.success(resultPage);
+        }
+        
+        // 批量查询用户和餐厅
+        List<Long> userIds = reviews.stream().map(Review::getUserId).distinct().collect(Collectors.toList());
+        List<Long> restaurantIds = reviews.stream().map(Review::getRestaurantId).distinct().collect(Collectors.toList());
+        
+        // 必须使用 final 变量，因为 Lambda 表达式中引用的局部变量必须是 final 或 effectively final
+        final Map<Long, String> userMap;
+        if (!userIds.isEmpty()) {
+            userMap = userMapper.selectBatchIds(userIds).stream()
+                    .collect(Collectors.toMap(User::getId, User::getUsername));
+        } else {
+            userMap = new HashMap<>();
+        }
+        
+        final Map<Long, String> restaurantMap;
+        if (!restaurantIds.isEmpty()) {
+            restaurantMap = restaurantMapper.selectBatchIds(restaurantIds).stream()
+                    .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+        } else {
+            restaurantMap = new HashMap<>();
+        }
+        
+        // 组装DTO
+        List<ReviewDTO> dtoList = reviews.stream().map(review -> {
+            ReviewDTO dto = new ReviewDTO();
+            dto.setId(review.getId());
+            dto.setUsername(userMap.getOrDefault(review.getUserId(), "未知用户"));
+            dto.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
+            dto.setRating(review.getRating());
+            dto.setComment(review.getComment());
+            dto.setCreateTime(review.getCreateTime());
+            return dto;
+        }).collect(Collectors.toList());
+        
+        Page<ReviewDTO> resultPage = new Page<>();
+        resultPage.setRecords(dtoList);
+        resultPage.setTotal(page.getTotal());
+        resultPage.setCurrent(page.getCurrent());
+        resultPage.setSize(page.getSize());
+        resultPage.setPages(page.getPages());
+        
+        return ApiResult.success(resultPage);
     }
     //接口2：删除评论
 
@@ -239,14 +322,23 @@ public class AdminController {
     }
 
     // ======================== 订单管理 ========================
-    //接口1：获取所有订单
+    //接口1：获取所有订单（支持分页）
     /**
-     * 获取所有订单（包含用户名和餐厅名）
-     * @return ApiResult<List<Map<String, Object>>> 订单详情列表
+     * 获取所有订单（包含用户名和餐厅名，支持分页）
+     * 
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Map<String, Object>>> 分页订单详情列表
      */
     @GetMapping("/orders")
-    public ApiResult<List<Map<String, Object>>> listOrders() {
-        List<Order> orders = orderMapper.selectList(null);
+    public ApiResult<Page<Map<String, Object>>> listOrders(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        // 分页查询订单
+        Page<Order> page = new Page<>(pageNum, pageSize);
+        orderMapper.selectPage(page, new QueryWrapper<Order>().orderByDesc("create_time"));
+        List<Order> orders = page.getRecords();
+        
         //提取用户ID
         List<Long> userIds = orders.stream()
                 .map(Order::getUserId)
@@ -286,8 +378,16 @@ public class AdminController {
             map.put("updateTime", order.getUpdateTime());
             return map;
         }).collect(Collectors.toList());
+        
+        // 组装分页结果
+        Page<Map<String, Object>> resultPage = new Page<>();
+        resultPage.setRecords(result);
+        resultPage.setTotal(page.getTotal());
+        resultPage.setCurrent(page.getCurrent());
+        resultPage.setSize(page.getSize());
+        resultPage.setPages(page.getPages());
 
-        return ApiResult.success(result);
+        return ApiResult.success(resultPage);
     }
     //接口2：更新订单状态
 
@@ -319,14 +419,21 @@ public class AdminController {
     }
 
     // ======================== 公告管理 ========================
-    //接口1：获取所有公告
+    //接口1：获取所有公告（支持分页）
     /**
-     *
-     * @return ApiResult<List<Notice>> 公告列表
+     * 获取所有公告（支持分页）
+     * 
+     * @param pageNum 页码（默认1）
+     * @param pageSize 每页数量（默认10）
+     * @return ApiResult<Page<Notice>> 分页公告列表
      */
     @GetMapping("/notices")
-    public ApiResult<List<Notice>> listNotices() {
-        return ApiResult.success(noticeService.listAll());
+    public ApiResult<Page<Notice>> listNotices(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        Page<Notice> page = new Page<>(pageNum, pageSize);
+        noticeMapper.selectPage(page, new QueryWrapper<Notice>().orderByDesc("create_time"));
+        return ApiResult.success(page);
     }
     //接口2：发布新公告
 
