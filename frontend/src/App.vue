@@ -43,7 +43,6 @@
           <template v-else>
             <el-menu-item index="/">首页</el-menu-item>
             <el-menu-item index="/search">搜索</el-menu-item>
-            <el-menu-item index="/chat">AI助手</el-menu-item>
             <!-- 只有登录后才显示“个人中心” -->
             <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
             <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
@@ -69,8 +68,6 @@
         <router-view />
       </el-main>
     </el-container>
-
-    <!-- ❌ 全局 AI 助手已删除 -->
   </div>
 </template>
 

@@ -10,6 +10,7 @@ import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
+import com.example.foodrecommend.service.CacheService;
 import com.example.foodrecommend.service.RecommendService;
 import com.example.foodrecommend.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +63,12 @@ public class RecommendServiceImpl implements RecommendService {
     private ReviewMapper reviewMapper;
 
     /**
+     * 缓存服务
+     */
+    @Autowired
+    private CacheService cacheService;
+
+    /**
      * 相似餐厅的最大计算数量
      */
     private static final int MAX_SIMILARITY_CALCULATION = 50;
@@ -88,7 +95,14 @@ public class RecommendServiceImpl implements RecommendService {
      * 4. 价格偏好：常消费的价格区间
      */
     @Override
+    @SuppressWarnings("unchecked")
     public Map<String, Object> getUserProfile(Long userId) {
+        // 尝试从缓存获取
+        Object cached = cacheService.getCache(CacheService.USER_PROFILE_KEY + userId);
+        if (cached != null) {
+            return (Map<String, Object>) cached;
+        }
+
         Map<String, Object> profile = new LinkedHashMap<>();
         
         // 1. 获取用户基本信息
@@ -112,6 +126,8 @@ public class RecommendServiceImpl implements RecommendService {
         Map<String, Object> preferences = calculateUserPreferences(userId, favoriteRestaurantIds, orderedRestaurantIds);
         profile.put("preferences", preferences);
 
+        // 缓存结果，有效期30分钟
+        cacheService.setCache(CacheService.USER_PROFILE_KEY + userId, profile, 30);
         return profile;
     }
 
@@ -312,7 +328,14 @@ public class RecommendServiceImpl implements RecommendService {
      * 6. 按餐厅被相似用户推荐的次数排序，返回Top-N
      */
     @Override
+    @SuppressWarnings("unchecked")
     public List<Restaurant> recommendByUserCF(Long userId, int limit) {
+        // 尝试从缓存获取
+        Object cached = cacheService.getCache(CacheService.RECOMMEND_USERCF_KEY + userId);
+        if (cached != null) {
+            return (List<Restaurant>) cached;
+        }
+
         // 1. 获取当前用户交互过的餐厅ID
         Set<Long> userInteractedIds = new HashSet<>();
         userInteractedIds.addAll(getFavoriteRestaurantIds(userId));
@@ -363,12 +386,16 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 6. 按得分排序并返回
-        return recommendedScores.entrySet().stream()
+        List<Restaurant> result = recommendedScores.entrySet().stream()
                 .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
                 .limit(limit)
                 .map(entry -> restaurantMapper.selectById(entry.getKey()))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+
+        // 缓存结果，有效期30分钟
+        cacheService.setCache(CacheService.RECOMMEND_USERCF_KEY + userId, result, 30);
+        return result;
     }
 
     /**
@@ -454,7 +481,14 @@ public class RecommendServiceImpl implements RecommendService {
      * 其中 N(i) 表示交互过餐厅i的用户集合
      */
     @Override
+    @SuppressWarnings("unchecked")
     public List<Restaurant> recommendByItemCF(Long userId, int limit) {
+        // 尝试从缓存获取
+        Object cached = cacheService.getCache(CacheService.RECOMMEND_ITEMCF_KEY + userId);
+        if (cached != null) {
+            return (List<Restaurant>) cached;
+        }
+
         // 1. 获取当前用户交互过的餐厅ID
         Set<Long> userInteractedIds = new HashSet<>();
         userInteractedIds.addAll(getFavoriteRestaurantIds(userId));
@@ -510,12 +544,16 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 4. 按得分排序并返回
-        return itemSimilarities.entrySet().stream()
+        List<Restaurant> result = itemSimilarities.entrySet().stream()
                 .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
                 .limit(limit)
                 .map(entry -> restaurantMapper.selectById(entry.getKey()))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+
+        // 缓存结果，有效期30分钟
+        cacheService.setCache(CacheService.RECOMMEND_ITEMCF_KEY + userId, result, 30);
+        return result;
     }
 
     /**
@@ -556,9 +594,15 @@ public class RecommendServiceImpl implements RecommendService {
      * 5. 综合得分 = 城市得分 * 0.3 + 菜系得分 * 0.4 + 价格得分 * 0.2 + 口味得分 * 0.1
      */
     @Override
+    @SuppressWarnings("unchecked")
     public List<Restaurant> recommendByProfile(Long userId, int limit) {
+        // 尝试从缓存获取（与其他推荐算法保持一致的缓存策略）
+        Object cached = cacheService.getCache(CacheService.RECOMMEND_PROFILE_KEY + userId);
+        if (cached != null) {
+            return (List<Restaurant>) cached;
+        }
+
         Map<String, Object> profile = getUserProfile(userId);
-        @SuppressWarnings("unchecked")
         Map<String, Object> preferences = (Map<String, Object>) profile.get("preferences");
 
         if (preferences == null || preferences.isEmpty()) {
@@ -566,12 +610,9 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 获取用户偏好
-        @SuppressWarnings("unchecked")
         Map<String, Double> cuisinePreferences = (Map<String, Double>) preferences.get("cuisinePreferences");
-        @SuppressWarnings("unchecked")
         Map<String, Double> cityPreferences = (Map<String, Double>) preferences.get("cityPreferences");
         String priceRange = (String) preferences.get("priceRange");
-        @SuppressWarnings("unchecked")
         List<String> flavorKeywords = (List<String>) preferences.get("flavorKeywords");
 
         // 获取用户已交互过的餐厅ID（排除这些餐厅）
@@ -602,11 +643,15 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 按得分排序并返回
-        return scoredRestaurants.stream()
+        List<Restaurant> result = scoredRestaurants.stream()
                 .sorted((a, b) -> Double.compare((Double) b.get("score"), (Double) a.get("score")))
                 .limit(limit)
                 .map(item -> (Restaurant) item.get("restaurant"))
                 .collect(Collectors.toList());
+
+        // 缓存结果，有效期30分钟（与其他推荐算法保持一致）
+        cacheService.setCache(CacheService.RECOMMEND_PROFILE_KEY + userId, result, 30);
+        return result;
     }
 
     /**
@@ -736,7 +781,15 @@ public class RecommendServiceImpl implements RecommendService {
      * 热度得分 = 评分 * 0.4 + 销量 * 0.3 + 收藏量 * 0.3
      */
     @Override
+    @SuppressWarnings("unchecked")
     public List<Restaurant> getHotRecommendations(int limit) {
+        // 尝试从缓存获取
+        Object cached = cacheService.getCache(CacheService.HOT_RECOMMEND_KEY);
+        if (cached != null) {
+            List<Restaurant> cachedList = (List<Restaurant>) cached;
+            return cachedList.size() >= limit ? cachedList.subList(0, limit) : cachedList;
+        }
+
         List<Restaurant> allRestaurants = restaurantMapper.selectList(null);
 
         // 计算每个餐厅的热度得分
@@ -751,9 +804,13 @@ public class RecommendServiceImpl implements RecommendService {
                 .limit(limit)
                 .collect(Collectors.toList());
 
-        return scoredRestaurants.stream()
+        List<Restaurant> result = scoredRestaurants.stream()
                 .map(item -> (Restaurant) item.get("restaurant"))
                 .collect(Collectors.toList());
+
+        // 缓存结果，有效期1小时
+        cacheService.setCache(CacheService.HOT_RECOMMEND_KEY, result, 60);
+        return result;
     }
 
     /**

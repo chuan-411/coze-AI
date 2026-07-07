@@ -2,9 +2,12 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.dao.OrderMapper;
+import com.example.foodrecommend.dao.FavoriteMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.service.CacheService;
 import com.example.foodrecommend.service.RecommendService;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.utils.JwtUtils;
@@ -41,10 +44,27 @@ public class RestaurantController {
     private RestaurantMapper restaurantMapper;
 
     @Autowired
+    private OrderMapper orderMapper;
+
+    @Autowired
+    private FavoriteMapper favoriteMapper;
+
+    @Autowired
     private RecommendService recommendService;
 
     @Autowired
     private JwtUtils jwtUtils;
+
+    @Autowired
+    private CacheService cacheService;
+
+    /**
+     * 缓存键常量
+     */
+    private static final String CACHE_KEY_CITIES = "restaurant_cities";
+    private static final String CACHE_KEY_CUISINES = "restaurant_cuisines";
+    private static final String CACHE_KEY_FILTERS = "restaurant_filters";
+    private static final long CACHE_TIMEOUT_HOURS = 24;
 
     // 接口1：获取所有餐厅列表
 
@@ -259,7 +279,14 @@ public class RestaurantController {
      * @return ApiResult<List<String>> 城市列表
      */
     @GetMapping("/cities")
+    @SuppressWarnings("unchecked")
     public ApiResult<List<String>> getCities() {
+        // 尝试从缓存获取城市列表，减少数据库全表扫描
+        Object cached = cacheService.getCache(CACHE_KEY_CITIES);
+        if (cached != null) {
+            return ApiResult.success((List<String>) cached);
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cities = all.stream()
                 .map(Restaurant::getCity)
@@ -267,6 +294,9 @@ public class RestaurantController {
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
+
+        // 缓存城市列表，有效期24小时（城市数据不经常变化）
+        cacheService.setCache(CACHE_KEY_CITIES, cities, CACHE_TIMEOUT_HOURS * 60);
         return ApiResult.success(cities);
     }
 
@@ -277,7 +307,14 @@ public class RestaurantController {
      * @return ApiResult<List<String>> 菜系列表
      */
     @GetMapping("/cuisines")
+    @SuppressWarnings("unchecked")
     public ApiResult<List<String>> getCuisines() {
+        // 尝试从缓存获取菜系列表，减少数据库全表扫描
+        Object cached = cacheService.getCache(CACHE_KEY_CUISINES);
+        if (cached != null) {
+            return ApiResult.success((List<String>) cached);
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cuisines = all.stream()
                 .map(Restaurant::getCuisine)
@@ -285,6 +322,9 @@ public class RestaurantController {
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
+
+        // 缓存菜系列表，有效期24小时（菜系数据不经常变化）
+        cacheService.setCache(CACHE_KEY_CUISINES, cuisines, CACHE_TIMEOUT_HOURS * 60);
         return ApiResult.success(cuisines);
     }
 
@@ -299,9 +339,15 @@ public class RestaurantController {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
                     Map<String, Object> item = new LinkedHashMap<>();
-                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-                    int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
-                            + (r.getId().intValue() * 37) % 1200 + 500;
+                    QueryWrapper<com.example.foodrecommend.entity.Order> orderWrapper = new QueryWrapper<>();
+                    orderWrapper.eq("restaurant_id", r.getId());
+                    Long salesLong = orderMapper.selectCount(orderWrapper);
+                    Integer sales = salesLong != null ? salesLong.intValue() : 0;
+                    if (sales == 0) {
+                        BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                        sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
+                                + (r.getId().intValue() * 37) % 1200 + 500;
+                    }
                     item.put("id", r.getId());
                     item.put("name", r.getName());
                     item.put("cuisine", r.getCuisine());
@@ -328,9 +374,15 @@ public class RestaurantController {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
                     Map<String, Object> item = new LinkedHashMap<>();
-                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-                    int favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
-                            + (r.getId().intValue() * 53) % 600 + 120;
+                    QueryWrapper<com.example.foodrecommend.entity.Favorite> favWrapper = new QueryWrapper<>();
+                    favWrapper.eq("restaurant_id", r.getId());
+                    Long favLong = favoriteMapper.selectCount(favWrapper);
+                    Integer favorites = favLong != null ? favLong.intValue() : 0;
+                    if (favorites == 0) {
+                        BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                        favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
+                                + (r.getId().intValue() * 53) % 600 + 120;
+                    }
                     item.put("id", r.getId());
                     item.put("name", r.getName());
                     item.put("cuisine", r.getCuisine());
@@ -398,8 +450,14 @@ public class RestaurantController {
      * @return ApiResult<Map<String, List<String>>> 筛选选项
      */
     @GetMapping("/filters")
+    @SuppressWarnings("unchecked")
     public ApiResult<Map<String, List<String>>> getFilterOptions() {
-        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        // 尝试从缓存获取筛选选项，减少数据库全表扫描
+        Object cached = cacheService.getCache(CACHE_KEY_FILTERS);
+        if (cached != null) {
+            return ApiResult.success((Map<String, List<String>>) cached);
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cities = all.stream()
                 .map(Restaurant::getCity)
@@ -416,6 +474,9 @@ public class RestaurantController {
         Map<String, List<String>> data = new HashMap<>();
         data.put("cities", cities);
         data.put("cuisines", cuisines);
+
+        // 缓存筛选选项，有效期24小时
+        cacheService.setCache(CACHE_KEY_FILTERS, data, CACHE_TIMEOUT_HOURS * 60);
         return ApiResult.success(data);
     }
 

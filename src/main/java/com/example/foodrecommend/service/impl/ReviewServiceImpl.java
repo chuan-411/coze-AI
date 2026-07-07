@@ -12,7 +12,6 @@ import com.example.foodrecommend.model.dto.ReviewDTO;
 import com.example.foodrecommend.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -35,7 +34,6 @@ public class ReviewServiceImpl implements ReviewService {
     // ----- 用户端方法 -----
 
     @Override
-    @Transactional
     public boolean addReview(Long userId, Long restaurantId, Integer rating, String comment) {
         Review review = new Review();
         review.setUserId(userId);
@@ -47,7 +45,6 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional
     public boolean deleteReview(Long userId, Long reviewId) {
         Review review = reviewMapper.selectById(reviewId);
         if (review == null || !review.getUserId().equals(userId)) {
@@ -61,7 +58,41 @@ public class ReviewServiceImpl implements ReviewService {
         LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Review::getRestaurantId, restaurantId)
                 .orderByDesc(Review::getCreateTime);
-        return reviewMapper.selectList(wrapper);
+        List<Review> reviews = reviewMapper.selectList(wrapper);
+        fillUserInfo(reviews);
+        return reviews;
+    }
+
+    @Override
+    public Page<Review> getReviewsByRestaurant(Long restaurantId, Integer pageNum, Integer pageSize) {
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Review::getRestaurantId, restaurantId)
+                .orderByDesc(Review::getCreateTime);
+        Page<Review> page = new Page<>(pageNum, pageSize);
+        reviewMapper.selectPage(page, wrapper);
+        
+        fillUserInfo(page.getRecords());
+        return page;
+    }
+
+    private void fillUserInfo(List<Review> reviews) {
+        if (reviews.isEmpty()) {
+            return;
+        }
+        List<Long> userIds = reviews.stream()
+                .map(Review::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+        List<User> users = userMapper.selectBatchIds(userIds);
+        Map<Long, String> userMap = users.stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<Long, String> avatarMap = users.stream()
+                .collect(Collectors.toMap(User::getId, u -> u.getAvatar() != null ? u.getAvatar() : ""));
+        
+        reviews.forEach(review -> {
+            review.setUsername(userMap.getOrDefault(review.getUserId(), "匿名用户"));
+            review.setUserAvatar(avatarMap.getOrDefault(review.getUserId(), ""));
+        });
     }
 
     @Override

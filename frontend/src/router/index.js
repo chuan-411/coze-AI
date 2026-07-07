@@ -16,18 +16,19 @@
  *    不匹配则重定向至对应角色的首页。
  */
 import { createRouter, createWebHistory } from "vue-router";
-import Home from "../views/Home.vue";
-import Login from "../views/Login.vue";
-import ChatView from "../views/ChatView.vue";
-import Profile from "../views/Profile.vue";
-import Search from "../views/Search.vue";
-import Detail from "../views/Detail.vue";
-import AdminDashboard from "../views/AdminDashboard.vue";
-import OwnerDashboard from "../views/OwnerDashboard.vue";
-import NoticeDetail from "../views/NoticeDetail.vue";
-import NoticeList from "../views/NoticeList.vue";
-import Favorites from "../views/Favorites.vue";
-import Reviews from "../views/Reviews.vue";
+// 路由懒加载：使用动态导入代替静态导入，减少首屏加载时间
+const Home = () => import("../views/Home.vue");
+const Login = () => import("../views/Login.vue");
+const ChatView = () => import("../views/ChatView.vue");
+const Profile = () => import("../views/Profile.vue");
+const Search = () => import("../views/Search.vue");
+const Detail = () => import("../views/Detail.vue");
+const AdminDashboard = () => import("../views/AdminDashboard.vue");
+const OwnerDashboard = () => import("../views/OwnerDashboard.vue");
+const NoticeDetail = () => import("../views/NoticeDetail.vue");
+const NoticeList = () => import("../views/NoticeList.vue");
+const Favorites = () => import("../views/Favorites.vue");
+const Reviews = () => import("../views/Reviews.vue");
 
 // ======================== 路由定义 ========================
 /**

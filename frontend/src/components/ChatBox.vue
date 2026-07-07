@@ -253,7 +253,7 @@
           </div>
         </div>
         <!-- 消息列表 -->
-        <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
+        <div v-for="msg in messages" :key="msg.id" :class="['message', msg.role]">
           <div class="bubble" v-html="formatContent(msg.content)"></div>
         </div>
         <!-- 加载中状态 -->
@@ -330,6 +330,11 @@ const getPresetsKey = () => {
   }
   return 'chat_presets_guest'
 }
+// 生成消息唯一ID
+const generateMessageId = () => {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2)
+}
+
 // 消息列表
 const messages = ref([])
 // 预设问题（动态更新）
@@ -477,7 +482,7 @@ const quickRecommend = async () => {
     const data = await response.json()
     
     if (data.code === 200 && data.data && data.data.length > 0) {
-      const restaurants = data.data
+      const restaurants = data.data || []
       let reply = `根据你的筛选条件，为你推荐以下餐厅：\n\n`
       
       restaurants.forEach((r, index) => {
@@ -491,18 +496,18 @@ const quickRecommend = async () => {
       
       reply += `你可以继续问我：还有其他推荐吗？这家餐厅有什么特色菜？或者直接点击上面的餐厅查看详情。`
       
-      messages.value.push({ role: 'user', content: getFilterSummary() })
-      messages.value.push({ role: 'ai', content: reply })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getFilterSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: reply })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
-      messages.value.push({ role: 'user', content: getFilterSummary() })
-      messages.value.push({ role: 'ai', content: '抱歉，没有找到符合条件的餐厅，请尝试调整筛选条件。' })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getFilterSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: '抱歉，没有找到符合条件的餐厅，请尝试调整筛选条件。' })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error('快捷推荐失败:', error)
-    messages.value.push({ role: 'user', content: getFilterSummary() })
-    messages.value.push({ role: 'ai', content: '推荐服务暂时不可用，请稍后重试。' })
+    messages.value.push({ id: generateMessageId(), role: 'user', content: getFilterSummary() })
+    messages.value.push({ id: generateMessageId(), role: 'ai', content: '推荐服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
     isLoading.value = false
@@ -577,18 +582,18 @@ const quickRoute = async () => {
       
       reply += `你可以继续问我：还有其他路线吗？沿途有什么美食推荐？或者需要导航？`
       
-      messages.value.push({ role: 'user', content: getRouteSummary() })
-      messages.value.push({ role: 'ai', content: reply })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getRouteSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: reply })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
-      messages.value.push({ role: 'user', content: getRouteSummary() })
-      messages.value.push({ role: 'ai', content: '抱歉，无法规划该路线，请尝试调整出发地和目的地。' })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getRouteSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: '抱歉，无法规划该路线，请尝试调整出发地和目的地。' })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error('路线规划失败:', error)
-    messages.value.push({ role: 'user', content: getRouteSummary() })
-    messages.value.push({ role: 'ai', content: '路线规划服务暂时不可用，请稍后重试。' })
+    messages.value.push({ id: generateMessageId(), role: 'user', content: getRouteSummary() })
+    messages.value.push({ id: generateMessageId(), role: 'ai', content: '路线规划服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
     isLoading.value = false
@@ -666,18 +671,18 @@ const quickBudget = async () => {
       
       reply += `你可以继续问我：这家餐厅有什么优惠活动？还有其他价位相似的餐厅推荐吗？`
       
-      messages.value.push({ role: 'user', content: getBudgetSummary() })
-      messages.value.push({ role: 'ai', content: reply })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getBudgetSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: reply })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
-      messages.value.push({ role: 'user', content: getBudgetSummary() })
-      messages.value.push({ role: 'ai', content: '抱歉，无法计算该餐厅的预算，请尝试其他餐厅。' })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getBudgetSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: '抱歉，无法计算该餐厅的预算，请尝试其他餐厅。' })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error('预算测算失败:', error)
-    messages.value.push({ role: 'user', content: getBudgetSummary() })
-    messages.value.push({ role: 'ai', content: '预算测算服务暂时不可用，请稍后重试。' })
+    messages.value.push({ id: generateMessageId(), role: 'user', content: getBudgetSummary() })
+    messages.value.push({ id: generateMessageId(), role: 'ai', content: '预算测算服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
     isLoading.value = false
@@ -743,18 +748,18 @@ const quickAvoidPit = async () => {
       
       reply += `你可以继续问我：这些餐厅具体哪里不好？附近有什么替代餐厅推荐？`
       
-      messages.value.push({ role: 'user', content: getAvoidSummary() })
-      messages.value.push({ role: 'ai', content: reply })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getAvoidSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: reply })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
-      messages.value.push({ role: 'user', content: getAvoidSummary() })
-      messages.value.push({ role: 'ai', content: `恭喜！${selectedAvoidCity.value}没有找到明显的避雷餐厅，你可以放心用餐。` })
+      messages.value.push({ id: generateMessageId(), role: 'user', content: getAvoidSummary() })
+      messages.value.push({ id: generateMessageId(), role: 'ai', content: `恭喜！${selectedAvoidCity.value}没有找到明显的避雷餐厅，你可以放心用餐。` })
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error('避雷测评失败:', error)
-    messages.value.push({ role: 'user', content: getAvoidSummary() })
-    messages.value.push({ role: 'ai', content: '避雷测评服务暂时不可用，请稍后重试。' })
+    messages.value.push({ id: generateMessageId(), role: 'user', content: getAvoidSummary() })
+    messages.value.push({ id: generateMessageId(), role: 'ai', content: '避雷测评服务暂时不可用，请稍后重试。' })
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
   } finally {
     isLoading.value = false
@@ -916,20 +921,25 @@ async function sendMessage() {
     } catch (e) { /* ignore */ }
   }
   // 添加用户消息
-  messages.value.push({ role: 'user', content: userMsg })
+  messages.value.push({ id: generateMessageId(), role: 'user', content: userMsg })
   userInput.value = ''
   isLoading.value = true
   isStreaming = true
   // 在消息列表末尾添加一个占位 AI 消息（内容逐步填充）
   const aiMsgIndex = messages.value.length
-  messages.value.push({ role: 'ai', content: '' })
+  messages.value.push({ id: generateMessageId(), role: 'ai', content: '' })
 
   try {
-    // 调用后端流式 API（Server-Sent Events）
+    const token = localStorage.getItem('token')
+    const headers = { 'Content-Type': 'text/plain;charset=UTF-8' }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    
     const response = await fetch(`/api/ai/chat/stream?botType=${selectedBot.value}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userMsg)
+      headers: headers,
+      body: userMsg
     })
 
     if (!response.ok) {
@@ -937,7 +947,7 @@ async function sendMessage() {
     }
 
     const reader = response.body.getReader()
-    const decoder = new TextDecoder()
+    const decoder = new TextDecoder('utf-8')
     let buffer = ''
     let fullReply = ''
 
@@ -953,45 +963,45 @@ async function sendMessage() {
         const trimmedLine = line.trim()
         if (!trimmedLine) continue
 
-        let data = trimmedLine
-        if (data.startsWith('data:')) {
-          data = data.slice(5).trim()
+        // 提取 data: 前缀后的内容（Spring WebFlux 自动添加）
+        let content = trimmedLine
+        if (content.startsWith('data:')) {
+          content = content.slice(5).trim()
         }
-        if (data === '[DONE]' || data === 'event:') continue
-
-        try {
-          const parsed = JSON.parse(data)
-
-          // 关键：只处理 type === 'answer' 的内容，忽略 reasoning_content 等
-          if (parsed.type === 'answer') {
-            // content 可能是字符串，也可能是空
-            const text = parsed.content || ''
-            if (text && typeof text === 'string') {
-              fullReply += text
-              messages.value[aiMsgIndex].content = fullReply
-              localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
-            }
-          }
-        } catch (e) {
-          // 忽略非 JSON 行
-          console.debug('跳过非 JSON 行:', data)
+        
+        // 跳过事件标记和结束标记
+        if (content.startsWith('event:') || content === '[DONE]' || content.length === 0) {
+          continue
         }
+        
+        // 直接追加纯文本内容（后端已过滤内部消息并提取有效内容）
+        fullReply += content
+        messages.value[aiMsgIndex].content = fullReply
+        localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+        console.debug('追加内容，当前长度:', fullReply.length)
       }
     }
 
-    // 流结束，处理最终内容
-    const finalReply = messages.value[aiMsgIndex].content
-    if (finalReply) {
-      extractPresets(finalReply)
-      const cleanContent = cleanReply(finalReply)
-      if (cleanContent && cleanContent.length > 0) {
-        messages.value[aiMsgIndex].content = cleanContent
-        localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
-      }
-    } else {
-      // 如果最终内容为空，给出默认提示
-      messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
+    // 流结束，使用 fullReply 作为最终内容（后端已过滤内部消息并提取有效内容）
+    let finalContent = fullReply
+    if (!finalContent || finalContent.trim() === '') {
+      finalContent = messages.value[aiMsgIndex].content
+    }
+
+    // ============================================================
+    // DEBUG: 打印完整响应内容
+    // ============================================================
+    console.log('[ChatBox DEBUG] fullReply length:', finalContent ? finalContent.length : 0)
+    console.log('[ChatBox DEBUG] fullReply content:', finalContent ? finalContent.substring(0, 500) + (finalContent.length > 500 ? '...' : '') : 'empty')
+
+    if (finalContent && finalContent.trim() !== '') {
+      extractPresets(finalContent)
+      const cleanContent = cleanReply(finalContent)
+      messages.value[aiMsgIndex].content = cleanContent || finalContent
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
+    } else {
+    messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
+    localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
 
   } catch (error) {

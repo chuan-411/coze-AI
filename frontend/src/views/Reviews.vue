@@ -123,22 +123,21 @@ const formatTime = (time) => {
 // ============================================================
 
 /**
- * 加载评论数据（从后端获取全部数据，然后前端分页）
- * 注意：若评论数量很大，建议后端支持分页查询，
- *      当前实现仅适用于数据量较小的场景。
+ * 加载评论数据（调用后端分页接口）
  */
 const loadData = async () => {
   loading.value = true
   try {
-    // 调用后端接口 /api/user/reviews（无需参数，返回用户所有评论）
-    const res = await axios.get('/user/reviews')
+    const res = await axios.get('/user/reviews', {
+      params: {
+        pageNum: pageNum.value,
+        pageSize: pageSize.value
+      }
+    })
     if (res.data.code === 200) {
-      const all = res.data.data || []
-      total.value = all.length
-       // 前端分页：根据 pageNum 和 pageSize 截取数据
-      const start = (pageNum.value - 1) * pageSize.value
-      const end = start + pageSize.value
-      list.value = all.slice(start, end)
+      const pageData = res.data.data || {}
+      list.value = pageData.records || []
+      total.value = pageData.total || 0
     } else {
       ElMessage.error(res.data.message || '加载失败')
     }

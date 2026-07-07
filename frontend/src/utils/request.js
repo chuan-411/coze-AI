@@ -17,6 +17,27 @@
  *   const response = await request.get('/users/profile')
  */
 import axios from 'axios'
+
+const sanitizeInput = (str) => {
+  if (!str) return ''
+  let result = str.trim()
+  
+  // 第一步：移除危险标签和脚本
+  result = result.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+  result = result.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '')
+  result = result.replace(/javascript:/gi, '')
+  result = result.replace(/on\w+\s*=\s*["'].*?["']/gi, '')
+  
+  // 第二步：HTML实体转义，防止XSS攻击
+  // 转义顺序很重要：先转义 &，防止其他转义字符被二次转义
+  result = result.replace(/&/g, '&amp;')
+  result = result.replace(/</g, '&lt;')
+  result = result.replace(/>/g, '&gt;')
+  result = result.replace(/"/g, '&quot;')
+  result = result.replace(/'/g, '&#39;')
+  
+  return result
+}
 // ======================== 创建 Axios 实例 ========================
 
 /**
@@ -44,6 +65,23 @@ instance.interceptors.request.use(config => {
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
     }
+
+    if (config.params) {
+        for (const key in config.params) {
+            if (typeof config.params[key] === 'string') {
+                config.params[key] = sanitizeInput(config.params[key])
+            }
+        }
+    }
+
+    if (config.data && typeof config.data === 'object') {
+        for (const key in config.data) {
+            if (typeof config.data[key] === 'string') {
+                config.data[key] = sanitizeInput(config.data[key])
+            }
+        }
+    }
+
     return config
 }, error => {
     return Promise.reject(error)
@@ -66,7 +104,9 @@ instance.interceptors.request.use(config => {
  * - 此拦截器不会阻止业务代码中的 catch 块，调用方仍需自行处理业务异常（如 400、500）。
  */
 instance.interceptors.response.use(response => {
-    // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
+    if (response.data && response.data.data === null) {
+        response.data.data = []
+    }
     return response
 }, error => {
     // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）

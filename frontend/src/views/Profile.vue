@@ -92,6 +92,7 @@
               <div class="item-info">
                 <span class="item-name">{{ item.restaurantName || '餐厅名' }}</span>
                 <el-rate v-model="item.rating" disabled size="small" />
+                <span v-if="item.comment" class="item-desc">{{ item.comment }}</span>
               </div>
               <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
             </div>
@@ -221,7 +222,7 @@
        - 我的反馈对话框
        - 我的预约对话框
        ========================================================== -->
-  <el-dialog title="我的收藏" v-model="showFavoritesDialog" width="500px">
+  <el-dialog title="我的收藏" v-model="showFavoritesDialog" width="500px" class="profile-dialog">
     <div v-for="item in favorites" :key="item.id" class="dialog-item">
       <div class="dialog-info" @click="goToRestaurant(item.id)">
         <span class="dialog-name">{{ item.name }}</span>
@@ -232,18 +233,19 @@
     <div v-if="favorites.length === 0" class="empty">暂无收藏</div>
   </el-dialog>
 
-  <el-dialog title="我的评论" v-model="showReviewsDialog" width="500px">
+  <el-dialog title="我的评论" v-model="showReviewsDialog" width="600px" class="profile-dialog">
     <div v-for="item in reviews" :key="item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
         <el-rate v-model="item.rating" disabled size="small" />
+        <div v-if="item.comment" class="dialog-comment">{{ item.comment }}</div>
       </div>
       <el-button text size="small" @click="deleteReview(item.id)">删除</el-button>
     </div>
     <div v-if="reviews.length === 0" class="empty">暂无评论</div>
   </el-dialog>
 
-  <el-dialog title="我的订单" v-model="showOrdersDialog" width="600px">
+  <el-dialog title="我的订单" v-model="showOrdersDialog" width="600px" class="profile-dialog">
     <div v-for="item in orders" :key="item.id" class="dialog-order-item">
       <div class="dialog-order-header">
         <span class="dialog-order-restaurant">{{ item.restaurantName || '餐厅名' }}</span>
@@ -257,7 +259,7 @@
     <div v-if="orders.length === 0" class="empty">暂无订单</div>
   </el-dialog>
 
-  <el-dialog title="我的反馈" v-model="showFeedbacksDialog" width="500px">
+  <el-dialog title="我的反馈" v-model="showFeedbacksDialog" width="500px" class="profile-dialog">
     <div v-for="item in suggestions" :key="'s-' + item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.title }}</span>
@@ -275,7 +277,7 @@
     <div v-if="suggestions.length === 0 && userFeedbacks.length === 0" class="empty">暂无反馈</div>
   </el-dialog>
 
-  <el-dialog title="我的预约" v-model="showReservationsDialog" width="500px">
+  <el-dialog title="我的预约" v-model="showReservationsDialog" width="500px" class="profile-dialog">
     <div v-for="item in reservations" :key="item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.restaurantName || '餐厅名' }}</span>
@@ -302,7 +304,7 @@
  *   5. 响应式适配窗口变化
  * 依赖：Vue Router, Element Plus, Axios, ECharts
  */
-import { ref, reactive, onMounted, computed, nextTick } from 'vue'
+import { ref, reactive, onMounted, computed, nextTick, onBeforeUnmount} from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElDialog } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -336,9 +338,8 @@ const showReviewsDialog = ref(false)
 const showOrdersDialog = ref(false)
 const showFeedbacksDialog = ref(false)
 const showReservationsDialog = ref(false)
-// 城市和菜系选项（硬编码，也可从后端获取）
-const cities = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
-const cuisines = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
+const cities = ref([])
+const cuisines = ref([])
 // 表单数据（偏好城市、菜系）
 const form = reactive({ preferCity: '', preferCuisine: '' })
 // ============================================================
@@ -577,9 +578,21 @@ const cancelReservation = async (id) => {
     ElMessage.error('操作失败')
   }
 }
-// ============================================================
-// 路由跳转和格式化工具
-// ============================================================
+const loadFilters = async () => {
+  try {
+    const [cityRes, cuisineRes] = await Promise.all([
+      axios.get('/restaurants/cities'),
+      axios.get('/restaurants/cuisines')
+    ])
+    cities.value = cityRes.data.data || []
+    cuisines.value = cuisineRes.data.data || []
+  } catch (e) {
+    console.error('加载筛选选项失败', e)
+    cities.value = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
+    cuisines.value = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
+  }
+}
+
 const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
 const goToRoute = (route) => router.push(route)
 // 时间格式化
@@ -1018,11 +1031,14 @@ const handleResize = () => {
   consumeChart?.resize()
   expenseChart?.resize()
 }
+// 图表初始化定时器引用（用于组件卸载时清理）
+let chartInitTimer = null
+
 /**
  * 所有图表初始化的入口（延迟执行确保 DOM 渲染完成）
  */
 const initAllCharts = () => {
-  setTimeout(() => {
+  chartInitTimer = setTimeout(() => {
     initTasteChart()
     initRadarChart()
     initConsumeChart()
@@ -1033,9 +1049,7 @@ const initAllCharts = () => {
 // 生命周期钩子
 // ============================================================
 onMounted(async () => {
-  // 1. 加载用户信息
   await loadProfile()
-  // 2. 并行加载所有列表
   await Promise.all([
     loadFavorites(),
     loadReviews(),
@@ -1047,7 +1061,8 @@ onMounted(async () => {
     loadRadarData(30),
     loadConsumeData(),
     loadExpenseData(),
-    loadSummary()
+    loadSummary(),
+    loadFilters()
   ])
   // 3. 等待 DOM 更新后初始化图表
   await nextTick()
@@ -1055,39 +1070,97 @@ onMounted(async () => {
   // 4. 窗口大小变化时自适应
   window.addEventListener('resize', handleResize)
 })
+
+// 组件卸载时清理资源，防止内存泄漏
+onBeforeUnmount(() => {
+  // 清理图表初始化定时器
+  if (chartInitTimer) {
+    clearTimeout(chartInitTimer)
+    chartInitTimer = null
+  }
+  // 移除窗口 resize 事件监听
+  window.removeEventListener('resize', handleResize)
+  // 销毁图表实例
+  tasteChart?.dispose()
+  radarChart?.dispose()
+  consumeChart?.dispose()
+  expenseChart?.dispose()
+})
 </script>
 
+<style>
+:root {
+  --primary-color: #e67e22;
+  --primary-light: #f5d7b8;
+  --primary-dark: #d35400;
+  --success-color: #27ae60;
+  --warning-color: #f39c12;
+  --danger-color: #e74c3c;
+  --info-color: #3498db;
+  --text-primary: #2c3e50;
+  --text-secondary: #666;
+  --text-muted: #999;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-card: #ffffff;
+  --border-color: #e9ecef;
+  --border-light: #f5f5f5;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 50%;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-md: 14px;
+  --font-lg: 16px;
+  --font-xl: 18px;
+  --font-xxl: 24px;
+}
+</style>
+
 <style scoped>
-/* ============================================================
-   样式（scoped）
-   布局：flex 左右两栏，左侧固定宽度，右侧自适应
-   网格：四个小卡片和四个图表卡片分别使用 grid 布局
-   响应式：针对不同屏幕尺寸调整布局
-   ============================================================ */
 .profile-page {
-  padding: 20px;
+  padding: var(--spacing-xl);
   height: calc(100vh - 60px);
   display: flex;
-  gap: 20px;
+  gap: var(--spacing-xl);
   overflow: hidden;
+  background: linear-gradient(135deg, #faf5f0 0%, #fff9f4 100%);
 }
 
 .profile-left {
-  width: 320px;
+  width: 340px;
   flex-shrink: 0;
 }
 
 .profile-card {
   height: 100%;
-  padding: 20px;
+  padding: var(--spacing-lg);
   overflow-y: auto;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition: all 0.3s ease;
+}
+
+.profile-card:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
 }
 
 .profile-right {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--spacing-lg);
   min-width: 0;
   overflow-y: auto;
 }
@@ -1095,63 +1168,100 @@ onMounted(async () => {
 .content-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: var(--spacing-lg);
 }
 
 .charts-section {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  gap: var(--spacing-lg);
 }
 
 .content-card {
-  padding: 16px;
+  padding: var(--spacing-lg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.3s ease;
+}
+
+.content-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--spacing-lg);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 2px solid var(--border-light);
 }
 
 .card-header h3 {
   margin: 0;
-  font-size: 15px;
-  color: #2c3e50;
+  font-size: var(--font-lg);
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.5px;
 }
 
 .card-count {
-  background: #f5f0eb;
-  color: #e67e22;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 10px;
+  background: linear-gradient(135deg, #fff5eb 0%, #ffe8d6 100%);
+  color: var(--primary-color);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: 20px;
+  box-shadow: 0 1px 3px rgba(230, 126, 34, 0.2);
 }
 
 .card-content {
-  max-height: 200px;
+  max-height: 240px;
   overflow-y: auto;
+  padding-right: var(--spacing-sm);
+}
+
+.card-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.card-content::-webkit-scrollbar-track {
+  background: var(--border-light);
+  border-radius: 2px;
+}
+
+.card-content::-webkit-scrollbar-thumb {
+  background: var(--primary-light);
+  border-radius: 2px;
 }
 
 .empty {
   text-align: center;
-  color: #999;
-  padding: 20px 0;
-  font-size: 13px;
+  color: var(--text-muted);
+  padding: var(--spacing-xxl) 0;
+  font-size: var(--font-sm);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
 }
 
 .list-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: var(--spacing-md) var(--spacing-sm);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .list-item:last-child {
   border-bottom: none;
+}
+
+.list-item:hover {
+  background: var(--bg-secondary);
+  padding-left: var(--spacing-md);
 }
 
 .item-info {
@@ -1160,42 +1270,63 @@ onMounted(async () => {
   min-width: 0;
 }
 
+.item-info:hover {
+  color: var(--primary-color);
+}
+
 .item-name {
-  font-size: 13px;
+  font-size: var(--font-sm);
   font-weight: 500;
-  color: #333;
+  color: var(--text-primary);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.item-desc {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
 }
 
 .item-tag {
-  font-size: 11px;
-  color: #999;
-  margin-right: 6px;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  margin-right: var(--spacing-sm);
 }
 
 .order-item {
-  padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: var(--spacing-md);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .order-item:last-child {
   border-bottom: none;
 }
 
+.order-item:hover {
+  background: var(--bg-secondary);
+}
+
 .order-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: var(--spacing-xs);
 }
 
 .order-restaurant {
-  font-size: 13px;
+  font-size: var(--font-sm);
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .order-info {
@@ -1205,36 +1336,42 @@ onMounted(async () => {
 }
 
 .order-amount {
-  font-size: 14px;
+  font-size: var(--font-md);
   font-weight: 700;
-  color: #e67e22;
+  color: var(--primary-color);
 }
 
 .order-time {
-  font-size: 11px;
-  color: #999;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
 }
 
 .reservation-item {
-  padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: var(--spacing-md);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .reservation-item:last-child {
   border-bottom: none;
 }
 
+.reservation-item:hover {
+  background: var(--bg-secondary);
+}
+
 .reservation-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: var(--spacing-xs);
 }
 
 .reservation-restaurant {
-  font-size: 13px;
+  font-size: var(--font-sm);
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .reservation-info {
@@ -1244,64 +1381,91 @@ onMounted(async () => {
 }
 
 .reservation-date {
-  font-size: 12px;
-  color: #666;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
 }
 
 .reservation-people {
-  font-size: 12px;
-  color: #999;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
 }
 
 .more-link {
   text-align: center;
-  color: #e67e22;
-  font-size: 12px;
-  padding: 8px 0;
+  color: var(--primary-color);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  padding: var(--spacing-md) 0;
   cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 1px;
 }
 
 .more-link:hover {
-  text-decoration: underline;
+  text-decoration: none;
+  color: var(--primary-dark);
+  transform: translateX(4px);
 }
 
 .chart-card {
-  padding: 16px;
+  padding: var(--spacing-lg);
   display: flex;
   flex-direction: column;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.3s ease;
+}
+
+.chart-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .chart-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 8px;
+  margin-bottom: var(--spacing-md);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 2px solid var(--border-light);
 }
 
 .chart-header h3 {
   margin: 0;
-  font-size: 16px;
-  color: #e67e22;
+  font-size: var(--font-lg);
+  color: var(--primary-color);
+  font-weight: 600;
+  letter-spacing: 0.5px;
 }
 
 .chart-desc {
-  margin: 4px 0 0 0;
-  font-size: 12px;
-  color: #999;
+  margin: var(--spacing-xs) 0 0 0;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
 }
 
 .time-switch {
   flex-shrink: 0;
 }
 
+.time-switch :deep(.el-radio-button__inner) {
+  border-radius: 20px !important;
+  padding: 4px 12px;
+}
+
+.time-switch :deep(.el-radio-button__orig-radio:checked + .el-radio-button__inner) {
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  border-color: var(--primary-color);
+}
+
 .chart-container {
   flex: 1;
-  min-height: 180px;
+  min-height: 200px;
   width: 100%;
 }
 
 .chart-container.radar {
-  min-height: 180px;
+  min-height: 200px;
 }
 
 .chart-container.expense {
@@ -1309,67 +1473,186 @@ onMounted(async () => {
 }
 
 .expense-summary {
-  padding: 8px 0;
-  font-size: 13px;
-  color: #666;
+  padding: var(--spacing-md) 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
   text-align: center;
+  border-top: 1px solid var(--border-light);
+  margin-top: var(--spacing-sm);
 }
 
 .total-expense strong {
-  color: #e67e22;
-  font-size: 16px;
+  color: var(--primary-color);
+  font-size: var(--font-xl);
+  font-weight: 700;
 }
 
 .avatar-section {
   text-align: center;
-  margin-bottom: 16px;
+  margin-bottom: var(--spacing-xl);
+  padding-bottom: var(--spacing-lg);
+  border-bottom: 1px solid var(--border-light);
 }
 
 .avatar-uploader .el-upload {
-  border: 2px dashed #d9d9d9;
-  border-radius: 50%;
+  border: 3px dashed var(--border-color);
+  border-radius: var(--radius-full);
   cursor: pointer;
-  width: 80px;
-  height: 80px;
-  line-height: 80px;
+  width: 100px;
+  height: 100px;
+  line-height: 100px;
   text-align: center;
-  margin: 0 auto 10px;
+  margin: 0 auto var(--spacing-md);
   overflow: hidden;
-  transition: all 0.3s;
+  transition: all 0.3s ease;
+  background: var(--bg-secondary);
 }
 
 .avatar-uploader .el-upload:hover {
-  border-color: #e67e22;
+  border-color: var(--primary-color);
+  transform: scale(1.05);
+  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.2);
 }
 
 .avatar-uploader .avatar {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
+  width: 100px;
+  height: 100px;
+  border-radius: var(--radius-full);
   object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .avatar-uploader-icon {
-  font-size: 24px;
-  color: #8c939d;
+  font-size: 32px;
+  color: var(--text-muted);
 }
 
 .avatar-section h2 {
-  margin: 0 0 4px 0;
-  font-size: 16px;
-  color: #2c3e50;
+  margin: 0 0 var(--spacing-xs) 0;
+  font-size: var(--font-xl);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .avatar-section p {
   margin: 0;
-  font-size: 13px;
-  color: #999;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
 }
 
 .info-form {
-  margin-bottom: 12px;
+  margin-bottom: var(--spacing-lg);
 }
-/* 响应式：大屏幕下调整网格列数 */
+
+.info-form :deep(.el-form-item) {
+  margin-bottom: var(--spacing-md);
+}
+
+.info-form :deep(.el-form-item__label) {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.info-form :deep(.el-select__wrapper) {
+  border-radius: var(--radius-md);
+  border-color: var(--border-color);
+}
+
+.info-form :deep(.el-select__wrapper:hover) {
+  border-color: var(--primary-color);
+}
+
+.info-form :deep(.el-button--primary) {
+  width: 100%;
+  border-radius: var(--radius-md);
+  height: 40px;
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  border: none;
+  transition: all 0.3s ease;
+}
+
+.info-form :deep(.el-button--primary:hover) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(230, 126, 34, 0.3);
+}
+.favorites-section {
+  margin-top: var(--spacing-lg);
+  padding-top: var(--spacing-lg);
+  border-top: 1px solid var(--border-light);
+}
+
+.favorites-section h3 {
+  margin: 0 0 var(--spacing-md) 0;
+  font-size: var(--font-lg);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.favorites-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-md) var(--spacing-sm);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
+}
+
+.favorites-item:last-child {
+  border-bottom: none;
+}
+
+.favorites-item:hover {
+  background: var(--bg-secondary);
+}
+
+.favorites-info {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.favorites-info:hover {
+  color: var(--primary-color);
+}
+
+.favorites-name {
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.favorites-tag {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+:deep(.el-button--danger.is-plain) {
+  border-color: rgba(231, 76, 60, 0.3);
+  color: var(--danger-color);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
+}
+
+:deep(.el-button--danger.is-plain:hover) {
+  background: rgba(231, 76, 60, 0.1);
+  border-color: var(--danger-color);
+}
+
+:deep(.el-button--text) {
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+:deep(.el-button--text:hover) {
+  color: var(--primary-color);
+}
+
 @media (max-width: 1400px) {
   .content-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1403,63 +1686,26 @@ onMounted(async () => {
   .content-grid {
     grid-template-columns: 1fr;
   }
+  .profile-page {
+    padding: var(--spacing-md);
+  }
 }
-
-.favorites-section {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
-}
-
-.favorites-section h3 {
-  margin: 0 0 12px 0;
-  font-size: 15px;
-  color: #2c3e50;
-}
-
-.favorites-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
-}
-
-.favorites-item:last-child {
-  border-bottom: none;
-}
-
-.favorites-info {
-  flex: 1;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.favorites-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: #333;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.favorites-tag {
-  font-size: 11px;
-  color: #999;
-}
-/* 对话框样式（非 scoped 但内部使用，不加穿透） */
 .dialog-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: var(--spacing-lg);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .dialog-item:last-child {
   border-bottom: none;
+}
+
+.dialog-item:hover {
+  background: var(--bg-secondary);
 }
 
 .dialog-info {
@@ -1468,50 +1714,70 @@ onMounted(async () => {
   min-width: 0;
 }
 
+.dialog-info:hover .dialog-name {
+  color: var(--primary-color);
+}
+
 .dialog-name {
-  font-size: 14px;
+  font-size: var(--font-md);
   font-weight: 500;
-  color: #333;
+  color: var(--text-primary);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.dialog-comment {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  margin-top: 8px;
+  line-height: 1.5;
+  word-break: break-all;
 }
 
 .dialog-tag {
-  font-size: 12px;
-  color: #999;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
 }
 
 .dialog-reply {
-  font-size: 13px;
-  color: #666;
-  margin-top: 8px;
-  padding: 8px;
-  background: #f8f9fa;
-  border-radius: 4px;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  margin-top: var(--spacing-sm);
+  padding: var(--spacing-md);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--primary-color);
 }
 
 .dialog-order-item {
-  padding: 12px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: var(--spacing-lg);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .dialog-order-item:last-child {
   border-bottom: none;
 }
 
+.dialog-order-item:hover {
+  background: var(--bg-secondary);
+}
+
 .dialog-order-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: var(--spacing-xs);
 }
 
 .dialog-order-restaurant {
-  font-size: 14px;
+  font-size: var(--font-md);
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .dialog-order-info {
@@ -1521,19 +1787,47 @@ onMounted(async () => {
 }
 
 .dialog-order-amount {
-  font-size: 14px;
+  font-size: var(--font-md);
   font-weight: 700;
-  color: #e67e22;
+  color: var(--primary-color);
 }
 
 .dialog-order-time {
-  font-size: 12px;
-  color: #999;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
 }
 
 .dialog-reservation-info {
-  font-size: 13px;
-  color: #666;
-  margin-top: 4px;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  margin-top: var(--spacing-xs);
+}
+
+:deep(.profile-dialog) {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+:deep(.profile-dialog .el-dialog__header) {
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  padding: var(--spacing-lg);
+}
+
+:deep(.profile-dialog .el-dialog__title) {
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--font-lg);
+}
+
+:deep(.profile-dialog .el-dialog__headerbtn) {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+:deep(.profile-dialog .el-dialog__headerbtn:hover) {
+  color: #fff;
+}
+
+:deep(.profile-dialog .el-dialog__body) {
+  padding: var(--spacing-lg);
 }
 </style>

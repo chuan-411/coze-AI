@@ -17,6 +17,9 @@ public interface ReviewService {
     // 获取某个餐厅的所有评论
     List<Review> getReviewsByRestaurant(Long restaurantId);
 
+    // 获取某个餐厅的所有评论（分页，带用户信息）
+    Page<Review> getReviewsByRestaurant(Long restaurantId, Integer pageNum, Integer pageSize);
+
     // 获取某个餐厅的平均评分
     Double getAvgRating(Long restaurantId);
 

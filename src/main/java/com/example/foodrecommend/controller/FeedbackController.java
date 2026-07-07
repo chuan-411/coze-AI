@@ -193,4 +193,55 @@ public class FeedbackController {
 
         return ApiResult.success(result);
     }
+
+    @GetMapping("/admin/list")
+    public ApiResult<Map<String, Object>> getAllFeedbacks(
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
+            @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
+        QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
+        wrapper.orderByDesc("create_time");
+        Page<Feedback> page = new Page<>(pageNum, pageSize);
+        feedbackMapper.selectPage(page, wrapper);
+
+        List<Feedback> feedbacks = page.getRecords();
+
+        List<Long> restaurantIds = feedbacks.stream()
+                .map(Feedback::getRestaurantId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<Long, Restaurant> restaurantMap = new HashMap<>();
+        if (!restaurantIds.isEmpty()) {
+            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+            restaurantMap = restaurants.stream()
+                    .collect(Collectors.toMap(Restaurant::getId, r -> r));
+        }
+
+        List<Map<String, Object>> resultList = new ArrayList<>();
+        for (Feedback feedback : feedbacks) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", feedback.getId());
+            map.put("userId", feedback.getUserId());
+            map.put("userName", feedback.getUserName());
+            map.put("restaurantId", feedback.getRestaurantId());
+            Restaurant restaurant = restaurantMap.get(feedback.getRestaurantId());
+            map.put("restaurantName", restaurant != null ? restaurant.getName() : "未知餐厅");
+            map.put("content", feedback.getContent());
+            map.put("rating", feedback.getRating());
+            map.put("reply", feedback.getReply());
+            map.put("createTime", feedback.getCreateTime());
+            map.put("replyTime", feedback.getReplyTime());
+            resultList.add(map);
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", resultList);
+        result.put("total", page.getTotal());
+        result.put("current", page.getCurrent());
+        result.put("size", page.getSize());
+        result.put("pages", page.getPages());
+
+        return ApiResult.success(result);
+    }
 }
