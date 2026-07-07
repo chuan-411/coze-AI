@@ -44,6 +44,18 @@
             show-password
           />
         </el-form-item>
+        <!-- 密码强度提示（仅注册模式显示） -->
+        <div v-if="!isLogin && passwordStrengthText" class="password-strength">
+          <div class="strength-bar">
+            <div
+              v-for="i in 4"
+              :key="i"
+              class="strength-segment"
+              :class="getStrengthClass(i)"
+            ></div>
+          </div>
+          <span class="strength-text">{{ passwordStrengthText }}</span>
+        </div>
         <!-- 确认密码（仅注册模式显示） -->
         <el-form-item v-if="!isLogin" prop="confirmPassword">
           <el-input
@@ -71,6 +83,20 @@
             <el-option label="个人账号" value="user" />
             <el-option label="商家账号" value="boss" />
           </el-select>
+        </el-form-item>
+        <!-- 记住我（仅登录模式显示） -->
+        <el-form-item v-if="isLogin" class="remember-me">
+          <el-checkbox v-model="rememberMe">记住我</el-checkbox>
+        </el-form-item>
+        <!-- 账号锁定提示（仅登录模式显示） -->
+        <el-form-item v-if="isLogin && lockTimeRemaining > 0">
+          <div class="lock-warning">
+            <el-icon class="lock-icon"><Lock /></el-icon>
+            <span
+              >账号已被锁定，剩余
+              {{ Math.ceil(lockTimeRemaining / 60) }} 分钟</span
+            >
+          </div>
         </el-form-item>
         <!-- 提交按钮 -->
         <el-form-item>
@@ -109,9 +135,10 @@
  *   4. 登录成功后存储 token 和用户信息，根据角色跳转
  *   5. 注册成功后自动切换到登录模式
  */
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
+import { Lock } from "@element-plus/icons-vue";
 import axios from "../utils/request";
 // ============================================================
 // 路由实例
@@ -127,6 +154,16 @@ const isLogin = ref(true);
 const loading = ref(false);
 /** 表单引用（用于校验） */
 const formRef = ref();
+/** 记住我选项 */
+const rememberMe = ref(false);
+/** 登录失败次数 */
+const loginFailCount = ref(0);
+/** 账号锁定剩余时间（秒） */
+const lockTimeRemaining = ref(0);
+/** 密码强度等级（0-3：弱、中、强、非常强） */
+const passwordStrength = ref(0);
+/** 密码强度提示文字 */
+const passwordStrengthText = ref("");
 /** 表单数据对象 */
 const form = reactive({
   username: "",
@@ -149,10 +186,105 @@ const validateConfirm = (rule, value, callback) => {
     callback();
   }
 };
+
+/**
+ * 密码强度校验器（注册时使用）
+ * 密码强度规则：
+ * - 弱（1级）：仅包含字母或数字，长度 >= 6
+ * - 中（2级）：包含字母和数字，长度 >= 8
+ * - 强（3级）：包含字母、数字和特殊字符，长度 >= 8
+ * - 非常强（4级）：包含大小写字母、数字和特殊字符，长度 >= 10
+ */
+const validatePasswordStrength = (rule, value, callback) => {
+  // 计算密码强度
+  const strength = calculatePasswordStrength(value);
+  passwordStrength.value = strength;
+
+  // 注册时要求至少中等强度
+  if (!isLogin.value && strength < 2) {
+    callback(new Error("密码强度不足，建议使用字母+数字组合，长度至少8位"));
+  } else {
+    callback();
+  }
+};
+
+/**
+ * 计算密码强度
+ * @param {string} password - 密码字符串
+ * @returns {number} 强度等级（0-3）
+ */
+const calculatePasswordStrength = (password) => {
+  if (!password) {
+    passwordStrengthText.value = "";
+    return 0;
+  }
+
+  let score = 0;
+
+  // 长度检查
+  if (password.length >= 6) score += 1;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 10) score += 1;
+
+  // 字符类型检查
+  if (/[a-zA-Z]/.test(password)) score += 1;
+  if (/[0-9]/.test(password)) score += 1;
+  if (/[^a-zA-Z0-9]/.test(password)) score += 1;
+
+  // 大小写检查
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+
+  // 归一化到 0-3 等级
+  let level = 0;
+  if (score >= 6) {
+    level = 3; // 非常强
+    passwordStrengthText.value = "非常强";
+  } else if (score >= 4) {
+    level = 2; // 强
+    passwordStrengthText.value = "强";
+  } else if (score >= 2) {
+    level = 1; // 中
+    passwordStrengthText.value = "中等";
+  } else {
+    level = 0; // 弱
+    passwordStrengthText.value = "弱";
+  }
+
+  return level;
+};
+
+/**
+ * 获取密码强度样式类
+ * 根据当前密码强度等级和段索引返回对应的样式类
+ * @param {number} index - 强度条段索引（1-4）
+ * @returns {string} 样式类名
+ */
+const getStrengthClass = (index) => {
+  if (index <= passwordStrength.value) {
+    switch (passwordStrength.value) {
+      case 0:
+        return "weak";
+      case 1:
+        return "medium";
+      case 2:
+        return "strong";
+      case 3:
+        return "very-strong";
+      default:
+        return "";
+    }
+  }
+  return "";
+};
+
 /** 表单校验规则 */
 const rules = {
   username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
-  password: [{ required: true, message: "请输入密码", trigger: "blur" }],
+  password: [
+    { required: true, message: "请输入密码", trigger: "blur" },
+    { min: 6, message: "密码长度至少6位", trigger: "blur" },
+    { validator: validatePasswordStrength, trigger: "blur" },
+  ],
   confirmPassword: [
     { required: true, message: "请再次输入密码", trigger: "blur" },
     { validator: validateConfirm, trigger: "blur" },
@@ -178,16 +310,120 @@ const toggleMode = () => {
   formRef.value?.clearValidate();
 };
 /**
+ * 登录失败限制常量
+ * - MAX_FAIL_COUNT：最大失败次数，超过后锁定账号
+ * - LOCK_DURATION：账号锁定时长（秒）
+ */
+const MAX_FAIL_COUNT = 5;
+const LOCK_DURATION = 300; // 5分钟
+
+/**
+ * 生成按用户名区分的登录失败记录 key
+ * 【关键修改】原来使用全局 key "loginFailRecord"，导致所有用户共用一个锁
+ * 现在改为按用户名区分："loginFailRecord_{username}"，每个账号独立锁定
+ * @param {string} username - 用户名
+ * @returns {string} 本地存储 key
+ */
+const getLoginFailRecordKey = (username) => {
+  return `loginFailRecord_${username}`;
+};
+
+/**
+ * 获取指定用户名的登录失败记录
+ * @param {string} username - 用户名
+ * @returns {Object} 包含失败次数和锁定时间的对象
+ */
+const getLoginFailRecord = (username) => {
+  const key = getLoginFailRecordKey(username);
+  const record = localStorage.getItem(key);
+  return record ? JSON.parse(record) : {};
+};
+
+/**
+ * 保存指定用户名的登录失败记录到本地存储
+ * @param {string} username - 用户名
+ * @param {Object} record - 登录失败记录
+ */
+const saveLoginFailRecord = (username, record) => {
+  const key = getLoginFailRecordKey(username);
+  localStorage.setItem(key, JSON.stringify(record));
+};
+
+/**
+ * 检查指定账号是否被锁定
+ * 【关键修改】原来检查全局锁，现在按用户名检查独立锁
+ * @param {string} username - 用户名
+ * @returns {boolean} 是否被锁定
+ */
+const checkAccountLocked = (username) => {
+  const record = getLoginFailRecord(username);
+  const now = Date.now();
+
+  // 如果锁定时间未过期，则账号被锁定
+  if (record.lockTime && now < record.lockTime) {
+    lockTimeRemaining.value = Math.ceil((record.lockTime - now) / 1000);
+    return true;
+  }
+
+  // 锁定时间已过期，重置失败次数
+  if (record.lockTime && now >= record.lockTime) {
+    record.failCount = 0;
+    record.lockTime = null;
+    saveLoginFailRecord(username, record);
+    loginFailCount.value = 0;
+  }
+
+  return false;
+};
+
+/**
+ * 处理登录失败
+ * 【关键修改】原来更新全局失败记录，现在按用户名更新独立记录
+ * @param {string} username - 用户名
+ */
+const handleLoginFail = (username) => {
+  const record = getLoginFailRecord(username);
+  record.failCount = (record.failCount || 0) + 1;
+  loginFailCount.value = record.failCount;
+
+  // 超过最大失败次数，锁定账号
+  if (record.failCount >= MAX_FAIL_COUNT) {
+    record.lockTime = Date.now() + LOCK_DURATION * 1000;
+    lockTimeRemaining.value = LOCK_DURATION;
+    saveLoginFailRecord(username, record);
+    ElMessage.error(`账号已被锁定，请${LOCK_DURATION / 60}分钟后再试`);
+  } else {
+    const remaining = MAX_FAIL_COUNT - record.failCount;
+    saveLoginFailRecord(username, record);
+    ElMessage.error(`登录失败，还剩${remaining}次机会`);
+  }
+};
+
+/**
  * 提交表单（登录或注册）
  * 1. 校验表单
  * 2. 根据 isLogin 决定调用登录或注册接口
  * 3. 登录成功：存储 token 和用户信息，根据角色跳转，并刷新页面（确保状态更新）
  * 4. 注册成功：提示成功，自动切换到登录模式
+ *
+ * 【新增功能】
+ * - 登录失败限制：连续失败5次后锁定账号5分钟
+ * - 记住我：登录成功后保存用户名到 localStorage
+ * - 错误提示细化：区分用户名不存在、密码错误、账号锁定等
  */
 const submit = async () => {
   // 触发表单校验
   if (!formRef.value) return;
   await formRef.value.validate();
+
+  // 登录模式下检查账号是否被锁定
+  if (isLogin.value && checkAccountLocked(form.username)) {
+    ElMessage.error(
+      `账号已被锁定，请${Math.ceil(lockTimeRemaining.value / 60)}分钟后再试`,
+    );
+    return;
+  }
+
   loading.value = true;
   try {
     // 根据模式选择接口 URL
@@ -208,11 +444,26 @@ const submit = async () => {
         const { token, refreshToken, userInfo } = res.data.data;
         // 存储 Access Token、Refresh Token 和用户信息到 localStorage
         // Access Token：用于日常 API 认证，有效期较短（默认24小时）
-        localStorage.setItem('token', token);
+        localStorage.setItem("token", token);
         // Refresh Token：用于在 Access Token 过期时获取新的 Access Token，有效期更长（默认7天）
-        localStorage.setItem('refreshToken', refreshToken);
-        localStorage.setItem('user', JSON.stringify(userInfo));
-        ElMessage.success('登录成功');
+        localStorage.setItem("refreshToken", refreshToken);
+        localStorage.setItem("user", JSON.stringify(userInfo));
+
+        // 记住我功能：如果勾选了记住我，保存用户名到 localStorage
+        if (rememberMe.value) {
+          localStorage.setItem("rememberUsername", form.username);
+        } else {
+          localStorage.removeItem("rememberUsername");
+        }
+
+        // 登录成功，重置当前账号的失败记录
+        const record = getLoginFailRecord(form.username);
+        record.failCount = 0;
+        record.lockTime = null;
+        saveLoginFailRecord(form.username, record);
+        loginFailCount.value = 0;
+
+        ElMessage.success("登录成功");
 
         // 根据角色跳转到对应首页
         const role = userInfo?.role || "user";
@@ -238,8 +489,34 @@ const submit = async () => {
         form.role = "user";
       }
     } else {
-      // 后端返回的业务错误（如用户名已存在）
-      ElMessage.error(res.data.message || "操作失败");
+      // 后端返回的业务错误
+      const message = res.data.message || "操作失败";
+
+      // 登录模式下处理失败
+      if (isLogin.value) {
+        // 细化错误提示：根据后端返回的错误信息区分提示
+        if (message.includes("不存在")) {
+          ElMessage.error("用户名不存在");
+        } else if (message.includes("密码")) {
+          ElMessage.error("密码错误");
+        } else if (message.includes("审核")) {
+          ElMessage.error("账号尚未通过审核，请联系管理员");
+        } else if (message.includes("锁定")) {
+          ElMessage.error("账号已被锁定，请稍后再试");
+        } else {
+          ElMessage.error(message);
+        }
+
+        // 更新登录失败次数
+        handleLoginFail(form.username);
+      } else {
+        // 注册模式下的错误提示
+        if (message.includes("用户名已存在")) {
+          ElMessage.error("用户名已被使用，请更换用户名");
+        } else {
+          ElMessage.error(message);
+        }
+      }
     }
   } catch (error) {
     // 网络错误或其他异常
@@ -248,6 +525,22 @@ const submit = async () => {
     loading.value = false;
   }
 };
+
+/**
+ * 组件挂载时初始化
+ * 1. 读取记住的用户名（如果有）
+ * 2. 检查账号锁定状态
+ */
+onMounted(() => {
+  // 读取记住的用户名
+  const savedUsername = localStorage.getItem("rememberUsername");
+  if (savedUsername) {
+    form.username = savedUsername;
+    rememberMe.value = true;
+    // 如果有记住的用户名，检查该账号的锁定状态
+    checkAccountLocked(savedUsername);
+  }
+});
 </script>
 
 <style scoped>
@@ -298,5 +591,55 @@ const submit = async () => {
 }
 .switch-link span:hover {
   color: #e67e22;
+}
+/* 密码强度指示器 */
+.password-strength {
+  margin-bottom: 12px;
+}
+.strength-bar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.strength-segment {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #eee;
+  transition: background-color 0.3s ease;
+}
+.strength-segment.weak {
+  background: #ef4444;
+}
+.strength-segment.medium {
+  background: #f59e0b;
+}
+.strength-segment.strong {
+  background: #22c55e;
+}
+.strength-segment.very-strong {
+  background: #3b82f6;
+}
+.strength-text {
+  font-size: 12px;
+  color: #888;
+}
+/* 记住我复选框 */
+.remember-me {
+  margin-bottom: 0;
+}
+/* 账号锁定警告 */
+.lock-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #fef2f2;
+  border-radius: 8px;
+  color: #dc2626;
+  font-size: 13px;
+}
+.lock-icon {
+  font-size: 14px;
 }
 </style>

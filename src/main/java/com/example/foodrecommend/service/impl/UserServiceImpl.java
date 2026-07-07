@@ -121,12 +121,20 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * 用户登录（含密码校验和审核状态检查）
+     * 登录失败限制常量
+     * - MAX_FAIL_COUNT：最大失败次数，超过后锁定账号
+     * - LOCK_DURATION_MINUTES：账号锁定时长（分钟）
+     */
+    private static final int MAX_FAIL_COUNT = 5;
+    private static final int LOCK_DURATION_MINUTES = 5;
+
+    /**
+     * 用户登录（含密码校验、审核状态检查和登录失败限制）
      *
      * @param username 用户名
      * @param password 明文密码
      * @return 登录成功的用户对象
-     * @throws RuntimeException 若用户不存在、密码错误或审核未通过
+     * @throws RuntimeException 若用户不存在、密码错误、审核未通过或账号被锁定
      */
     @Override
     public User login(String username, String password) {
@@ -138,19 +146,65 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new RuntimeException("用户不存在");
         }
-        //2.密码校验
+        
+        //2.检查账号是否被锁定
+        if (user.getLockTime() != null && user.getLockTime().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("账号已被锁定，请" + LOCK_DURATION_MINUTES + "分钟后再试");
+        }
+        
+        //3.锁定时间已过期，重置失败次数
+        if (user.getLockTime() != null && user.getLockTime().isBefore(LocalDateTime.now())) {
+            user.setFailCount(0);
+            user.setLockTime(null);
+            userMapper.updateById(user);
+        }
+        
+        //4.密码校验
         // 使用 EncryptUtil 工具类对输入密码进行 MD5 加密（带默认盐值）
         // 加密方式：MD5(password + DEFAULT_SALT)，与注册时使用相同的加密逻辑
         // 加密后与数据库中存储的加密密码进行比对
         String encrypted = EncryptUtil.md5WithSalt(password);
         if (!encrypted.equals(user.getPassword())) {
+            // 登录失败，更新失败次数
+            handleLoginFail(user);
             throw new RuntimeException("密码错误");
         }
-        //3.检查审核状态（所有用户都需要通过审核）
+        
+        //5.检查审核状态（所有用户都需要通过审核）
         if (!"approved".equals(user.getAuditStatus())) {
             throw new RuntimeException("账号尚未通过审核，请联系管理员");
         }
+        
+        //6.登录成功，重置失败次数
+        if (user.getFailCount() != null && user.getFailCount() > 0) {
+            user.setFailCount(0);
+            user.setLockTime(null);
+            userMapper.updateById(user);
+        }
+        
         return user;
+    }
+
+    /**
+     * 处理登录失败
+     * 更新失败次数，超过最大次数则锁定账号
+     *
+     * @param user 用户对象
+     */
+    private void handleLoginFail(User user) {
+        int currentFailCount = user.getFailCount() != null ? user.getFailCount() : 0;
+        currentFailCount++;
+        
+        if (currentFailCount >= MAX_FAIL_COUNT) {
+            // 超过最大失败次数，锁定账号
+            user.setFailCount(currentFailCount);
+            user.setLockTime(LocalDateTime.now().plusMinutes(LOCK_DURATION_MINUTES));
+        } else {
+            // 更新失败次数
+            user.setFailCount(currentFailCount);
+        }
+        
+        userMapper.updateById(user);
     }
 
     /**

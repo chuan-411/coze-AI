@@ -22,6 +22,7 @@ public class TableInitRunner implements CommandLineRunner {
         addAuditStatusColumnToUser();
         fixAdminAndBossAuditStatus();
         addIsDeletedColumnToAllTables();
+        addLoginFailColumnsToUser();
         System.out.println("===== 数据库初始化完成 =====");
     }
 
@@ -197,6 +198,16 @@ public class TableInitRunner implements CommandLineRunner {
             System.out.println("===== 所有表逻辑删除字段添加完成 =====");
         } catch (Exception e) {
             System.out.println("逻辑删除字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void addLoginFailColumnsToUser() {
+        try {
+            addColumnIfNotExists("user", "fail_count", "INT DEFAULT 0 COMMENT '登录失败次数'");
+            addColumnIfNotExists("user", "lock_time", "DATETIME COMMENT '账号锁定时间（为空表示未锁定）'");
+            System.out.println("===== user表登录失败限制字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("user表登录失败限制字段添加失败或已存在: " + e.getMessage());
         }
     }
 }
