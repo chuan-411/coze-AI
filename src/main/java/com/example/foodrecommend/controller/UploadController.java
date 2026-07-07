@@ -1,5 +1,6 @@
 package com.example.foodrecommend.controller;
 
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.model.ApiResult;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,9 +16,13 @@ import java.util.UUID;
  * 文件上传控制器
  * 提供统一的图片/文件上传接口，用于餐厅图片、用户头像等资源的存储。
  * 当前实现仅支持单文件上传，并将文件保存在服务器的本地目录中。
+ * 
+ * ==================== 权限要求 ====================
+ * - 上传文件：需要 manager 或 boss 角色（商家/管理员上传餐厅图片）
  */
 @RestController
 @RequestMapping("/api/upload")
+@RequireRole({"manager", "boss"})
 public class UploadController {
     // ======================== 常量定义 ========================
 

@@ -64,10 +64,6 @@ public class TableInitRunner implements CommandLineRunner {
         createIndexIfNotExists("feedback", "idx_feedback_user_id", "user_id");
     }
 
-    /**
-     * 创建预约表的方法
-     * 该方法用于在数据库中创建reservation表，并设置相关字段和索引
-     */
     private void createReservationTable() {
         String sql = """
             CREATE TABLE IF NOT EXISTS `reservation` (

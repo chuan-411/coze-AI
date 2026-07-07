@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.model.ApiResult;
@@ -19,9 +20,14 @@ import java.util.Map;
  * 评论控制器
  * 提供餐厅评论的增、删、查及平均评分统计等 RESTful API。
  * 添加和删除评论需要用户登录，查询评论和平均分可匿名访问。
+ * 
+ * ==================== 权限要求 ====================
+ * - 添加评论、删除评论：需要 user、manager、boss 角色
+ * - 查询餐厅评论、获取平均分：允许匿名访问（公共接口）
  */
 @RestController
 @RequestMapping("/api/reviews")
+@RequireRole({"user", "manager", "boss"})
 public class ReviewController {
     /**
      * 评论业务服务层
@@ -103,6 +109,7 @@ public class ReviewController {
      * @return ApiResult<Page<Review>> 分页评论列表
      */
     @GetMapping("/restaurant/{restaurantId}")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<Page<Review>> getReviews(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
@@ -122,6 +129,7 @@ public class ReviewController {
      * @return ApiResult<Map<String,Object>> 包含平均分和评论数的 Map
      */
     @GetMapping("/restaurant/{restaurantId}/avg")
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public ApiResult<Map<String,Object>> getAvgRating(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId) {
         Double avg = reviewService.getAvgRating(restaurantId);

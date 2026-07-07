@@ -1,6 +1,7 @@
 package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.ApiResult;
@@ -25,9 +26,14 @@ import java.util.List;
  * 3. 修改用户密码（需要验证旧密码）
  * 4. 获取当前用户的评论列表
  * 5. 上传用户头像
+ * 
+ * ==================== 权限要求 ====================
+ * 所有接口均需用户登录，支持 user、manager、boss 三种角色访问。
+ * 用户只能访问和修改自己的个人信息，业务层已实现数据隔离。
  */
 @RestController
 @RequestMapping("/api/user")
+@RequireRole({"user", "manager", "boss"})
 public class UserController {
     /**
      * 用户服务层

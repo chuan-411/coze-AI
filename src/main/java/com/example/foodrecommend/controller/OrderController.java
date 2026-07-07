@@ -2,6 +2,7 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.dao.UserMapper;
@@ -21,9 +22,14 @@ import java.util.stream.Collectors;
 
 /**
  * 订单控制器
+ * 
+ * ==================== 权限要求 ====================
+ * - 创建订单、查询个人订单、查询订单详情、更新订单状态：需要 user、manager、boss 角色
+ * - 查询餐厅订单列表：需要 manager、boss 角色（商家管理自己餐厅的订单）
  */
 @RestController
 @RequestMapping("/api/orders")
+@RequireRole({"user", "manager", "boss"})
 public class OrderController {
 
     @Autowired
@@ -160,6 +166,7 @@ public class OrderController {
      * @return ApiResult 包含订单列表，每个订单附带下单用户名
      */
     @GetMapping("/restaurant/{restaurantId}")
+    @RequireRole({"manager", "boss"})
     public ApiResult<List<Map<String, Object>>> getRestaurantOrders(
             @PathVariable Long restaurantId,
             HttpServletRequest request) {
