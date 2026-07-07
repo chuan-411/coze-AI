@@ -159,7 +159,11 @@ const handleMenuSelect = (index) => router.push(index);
  * 5. 延迟刷新页面，确保路由守卫重新生效
  */
 const logout = () => {
+  // 清除 Access Token
   localStorage.removeItem("token");
+  // 清除 Refresh Token（新增）
+  localStorage.removeItem("refreshToken");
+  // 清除用户信息
   localStorage.removeItem("user");
   user.value = null;
   ElMessage.success("已退出");

@@ -172,9 +172,12 @@ const submit = async () => {
     if (res.data.code === 200) {
       if (isLogin.value) {
         // ===== 登录成功 =====
-        const { token, userInfo } = res.data.data
-        // 存储 token 和用户信息到 localStorage
+        const { token, refreshToken, userInfo } = res.data.data
+        // 存储 Access Token、Refresh Token 和用户信息到 localStorage
+        // Access Token：用于日常 API 认证，有效期较短（默认24小时）
         localStorage.setItem('token', token)
+        // Refresh Token：用于在 Access Token 过期时获取新的 Access Token，有效期更长（默认7天）
+        localStorage.setItem('refreshToken', refreshToken)
         localStorage.setItem('user', JSON.stringify(userInfo))
         ElMessage.success('登录成功')
 

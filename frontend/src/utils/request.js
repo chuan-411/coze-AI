@@ -194,6 +194,142 @@ instance.interceptors.request.use(config => {
     return Promise.reject(error)
 })
 
+// ======================== Token 刷新机制 ========================
+
+/**
+ * 是否正在刷新 Token 的标志
+ * 用于防止多个并发请求同时触发刷新，造成资源浪费
+ */
+let isRefreshing = false
+
+/**
+ * 存储等待刷新完成后重新发起的请求队列
+ * 当 Token 正在刷新时，其他请求会被暂存到这个队列中
+ */
+let requestsQueue = []
+
+/**
+ * 刷新 Token 的函数
+ * 
+ * 【流程说明】
+ * 1. 从 localStorage 获取 Refresh Token
+ * 2. 调用后端 /api/auth/refresh 接口刷新 Token
+ * 3. 成功：更新 localStorage 中的 Token，执行等待队列中的请求
+ * 4. 失败：清除所有认证信息，跳转登录页
+ * 
+ * @returns {Promise} Promise 对象，resolve 时表示刷新成功
+ */
+const refreshToken = async () => {
+    try {
+        // 1. 获取 Refresh Token
+        const refreshToken = localStorage.getItem('refreshToken')
+        if (!refreshToken) {
+            throw new Error('未找到 Refresh Token')
+        }
+        
+        // 2. 创建原始 axios 实例（不使用拦截器，避免递归调用）
+        const baseAxios = axios.create({
+            baseURL: '/api',
+            timeout: 10000
+        })
+        
+        // 3. 调用刷新接口（携带 Refresh Token）
+        const response = await baseAxios.post(
+            '/auth/refresh',
+            {},
+            {
+                headers: {
+                    Authorization: `Bearer ${refreshToken}`
+                }
+            }
+        )
+        
+        // 4. 检查刷新结果
+        if (response.data.code === 200) {
+            const { token, refreshToken: newRefreshToken } = response.data.data
+            
+            // 更新 localStorage 中的 Token
+            localStorage.setItem('token', token)
+            localStorage.setItem('refreshToken', newRefreshToken)
+            
+            console.log('Token 刷新成功')
+            return Promise.resolve()
+        } else {
+            throw new Error(response.data.message || 'Token 刷新失败')
+        }
+    } catch (error) {
+        console.error('Token 刷新失败:', error.message)
+        return Promise.reject(error)
+    }
+}
+
+/**
+ * 处理 Token 过期后的请求重试
+ * 
+ * 【流程说明】
+ * 1. 如果正在刷新 Token，将请求加入等待队列
+ * 2. 如果没有正在刷新，触发刷新流程
+ * 3. 刷新成功后，更新请求的 Authorization 头并重新发起请求
+ * 4. 刷新失败，跳转登录页
+ * 
+ * @param {Object} config - 原始请求的配置对象
+ * @returns {Promise} Promise 对象，resolve 时表示请求成功
+ */
+const handleTokenRefresh = async (config) => {
+    // 如果正在刷新 Token，将请求加入等待队列
+    if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+            requestsQueue.push({ config, resolve, reject })
+        })
+    }
+    
+    // 标记正在刷新
+    isRefreshing = true
+    
+    try {
+        // 执行刷新 Token
+        await refreshToken()
+        
+        // 刷新成功后，更新请求的 Authorization 头
+        config.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
+        
+        // 重新发起当前请求
+        const response = await axios(config)
+        
+        // 执行等待队列中的请求
+        requestsQueue.forEach(({ config: queuedConfig, resolve, reject }) => {
+            // 更新队列中请求的 Authorization 头
+            queuedConfig.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
+            
+            // 重新发起请求
+            axios(queuedConfig)
+                .then(resolve)
+                .catch(reject)
+        })
+        
+        // 清空等待队列
+        requestsQueue = []
+        
+        return response
+    } catch (error) {
+        // 刷新失败，清空等待队列
+        requestsQueue = []
+        
+        // 清除所有认证信息
+        localStorage.removeItem('token')
+        localStorage.removeItem('refreshToken')
+        localStorage.removeItem('user')
+        
+        // 跳转登录页
+        window.location.href = '/login'
+        
+        return Promise.reject(error)
+    } finally {
+        // 标记刷新完成
+        isRefreshing = false
+    }
+}
+
 // ======================== 响应拦截器 ========================
 
 /**
@@ -202,15 +338,27 @@ instance.interceptors.request.use(config => {
  * 【处理流程】
  * 1. 清理待取消列表：无论成功还是失败，都从 pendingRequests 中移除该请求
  * 2. 成功响应：直接透传，不做额外处理（业务数据由调用方解析）
- * 3. 错误响应：捕获 401 状态码，执行“未授权”处理逻辑
+ * 3. 错误响应：
+ *    - 401 状态码：尝试使用 Refresh Token 自动刷新
+ *    - 其他错误：继续抛出，供业务代码处理
  * 
- * 【401 处理流程（自动登录失效）】
- * 1. 清除 localStorage 中的 token 和 user 信息（清理失效凭证）。
- * 2. 使用 window.location.href 强制跳转至登录页（刷新页面，重置应用状态）。
+ * 【Token 刷新机制】
+ * 当 Access Token 过期返回 401 时：
+ * 1. 检查是否有 Refresh Token
+ * 2. 如果有，调用 /api/auth/refresh 接口刷新 Token
+ * 3. 刷新成功：使用新的 Access Token 重新发起请求
+ * 4. 刷新失败：清除认证信息，跳转登录页
+ * 
+ * 【并发请求处理】
+ * 当多个请求同时遇到 401 时：
+ * 1. 第一个请求触发刷新流程
+ * 2. 其他请求进入等待队列
+ * 3. 刷新成功后，所有等待请求使用新 Token 重新发起
  * 
  * 【注意事项】
  * - 此拦截器不会阻止业务代码中的 catch 块，调用方仍需自行处理业务异常（如 400、500）。
  * - 取消请求的错误也会进入此拦截器，需要正确处理（不会触发 401）。
+ * - 刷新接口本身不经过拦截器，避免递归调用。
  */
 instance.interceptors.response.use(response => {
     // 请求成功完成，从待取消列表中移除
@@ -218,7 +366,7 @@ instance.interceptors.response.use(response => {
     
     // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
     return response
-}, error => {
+}, async error => {
     // 请求失败（包括取消请求、网络错误、HTTP 错误等），从待取消列表中移除
     if (error.config) {
         removePendingRequest(error.config)
@@ -226,10 +374,17 @@ instance.interceptors.response.use(response => {
     
     // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
     if (error.response && error.response.status === 401) {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        // 强制跳转登录页（使用 window.location 确保页面刷新，重置所有状态）
-        window.location.href = '/login'
+        // 检查是否有 Refresh Token
+        const refreshToken = localStorage.getItem('refreshToken')
+        if (refreshToken) {
+            // 尝试自动刷新 Token
+            return handleTokenRefresh(error.config)
+        } else {
+            // 没有 Refresh Token，直接跳转登录页
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            window.location.href = '/login'
+        }
     }
     
     // 将错误继续抛出，供业务代码中的 catch 块处理
