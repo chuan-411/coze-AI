@@ -140,10 +140,17 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Lock } from "@element-plus/icons-vue";
 import axios from "../utils/request";
+import { useUserStore } from "../stores/user";
 // ============================================================
 // 路由实例
 // ============================================================
 const router = useRouter();
+
+// ============================================================
+// Pinia 用户状态管理 Store
+// ============================================================
+const userStore = useUserStore();
+
 // ============================================================
 // 响应式状态
 // ============================================================
@@ -447,7 +454,10 @@ const submit = async () => {
         localStorage.setItem("token", token);
         // Refresh Token：用于在 Access Token 过期时获取新的 Access Token，有效期更长（默认7天）
         localStorage.setItem("refreshToken", refreshToken);
-        localStorage.setItem("user", JSON.stringify(userInfo));
+
+        // 使用 Pinia Store 设置用户信息，自动同步到 localStorage
+        // 这样 App.vue 的导航栏会自动响应式更新，无需页面刷新
+        userStore.setUser(userInfo);
 
         // 记住我功能：如果勾选了记住我，保存用户名到 localStorage
         if (rememberMe.value) {

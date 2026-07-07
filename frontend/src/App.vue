@@ -59,7 +59,9 @@
             <!-- AI助手：所有用户可见，提供智能美食推荐和问答功能 -->
             <el-menu-item index="/chat">AI助手</el-menu-item>
             <!-- 个人中心：仅登录后可见 -->
-            <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
+            <el-menu-item index="/profile" v-if="isLoggedIn"
+              >个人中心</el-menu-item
+            >
           </template>
         </el-menu>
         <!-- 右侧用户操作区域 -->
@@ -91,9 +93,10 @@
 // ============================================================
 // 组合式 API（Composition API）脚本部分
 // ============================================================
-import { ref, computed } from "vue";
+import { computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
+import { useUserStore } from "./stores/user";
 // 获取路由实例和当前路由对象
 const router = useRouter();
 const route = useRoute();
@@ -102,37 +105,30 @@ const route = useRoute();
 // ============================================================
 
 /**
- * 当前登录用户信息
- * 包含 id、username、role、avatar 等字段
- * 初始为 null，表示未加载或未登录
- * 从 localStorage 读取，刷新页面后保持登录状态
+ * Pinia 用户状态管理 Store
+ * 通过 useUserStore() 获取全局用户状态，实现登录/登出状态的响应式同步
+ * Store 内部已处理 localStorage 持久化和初始值加载
  */
-const user = ref(null);
-
-// 初始化时从 localStorage 加载用户信息
-const userStr = localStorage.getItem("user");
-if (userStr) {
-  try {
-    user.value = JSON.parse(userStr);
-  } catch (error) {
-    console.error("解析用户信息失败:", error);
-  }
-}
+const userStore = useUserStore();
 
 /**
- * 当前用户的角色（'manager' | 'boss' | 'user' | null）
+ * 当前登录用户信息（从 Pinia Store 获取）
+ * 包含 id、username、role、avatar 等字段
+ */
+const user = computed(() => userStore.user);
+
+/**
+ * 当前用户的角色（从 Pinia Store 获取）
+ * 返回 'manager' | 'boss' | 'user' | null
  * 用于控制导航菜单显示和权限判断
  */
-const userRole = computed(() => user.value?.role || null);
+const userRole = computed(() => userStore.userRole);
 
 /**
- * 用户是否已登录
- * 通过检查 localStorage 中的 token 是否存在判断
+ * 用户是否已登录（从 Pinia Store 获取）
+ * 通过检查 user 是否存在且 token 是否有效来确定
  */
-const isLoggedIn = computed(() => {
-  const token = localStorage.getItem("token");
-  return !!token;
-});
+const isLoggedIn = computed(() => userStore.isLoggedIn);
 /**
  * 当前激活的菜单项索引（即当前路由路径）
  * 用于高亮导航菜单中的对应项
@@ -149,9 +145,9 @@ const activeMenu = computed(() => route.path);
  * - 普通用户（含未登录）→ /
  */
 const goHome = () => {
-  if (userRole.value === 'manager') {
+  if (userRole.value === "manager") {
     router.push("/admin");
-  } else if (userRole.value === 'boss') {
+  } else if (userRole.value === "boss") {
     router.push("/owner");
   } else {
     router.push("/");
@@ -175,19 +171,12 @@ const handleMenuSelect = (index) => router.push(index);
  * 4. 跳转到登录页
  *
  * 【优化说明】
- * 原代码使用 window.location.reload() 强制刷新页面，体验不佳。
- * 现在使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
+ * 使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
  * 导航栏会自动从「头像+用户名+退出」切换为「登录按钮」，
  * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
  */
 const logout = () => {
-  // 清除 Access Token
-  localStorage.removeItem("token");
-  // 清除 Refresh Token
-  localStorage.removeItem("refreshToken");
-  // 清除用户信息
-  localStorage.removeItem("user");
-  user.value = null;
+  userStore.logout();
   ElMessage.success("已退出");
   router.push("/login");
 };

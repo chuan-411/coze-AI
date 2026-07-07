@@ -1,32 +1,36 @@
 /**
  * 应用入口
  */
-import { createApp } from 'vue'
-import App from './App.vue'
-import router from './router'
-import axios from 'axios'
+import { createApp } from "vue";
+import App from "./App.vue";
+import router from "./router";
+import axios from "axios";
+import { createPinia } from "pinia";
 
 // 1. 引入 Element Plus 和样式
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
+import ElementPlus from "element-plus";
+import "element-plus/dist/index.css";
 // 如果要用中文 locale
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import zhCn from "element-plus/es/locale/lang/zh-cn";
 
 // 2. 引入所有图标
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 
-const app = createApp(App)
+const app = createApp(App);
 
 // 注册所有图标
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
+  app.component(key, component);
 }
 
 // 使用 Element Plus（中文）
-app.use(ElementPlus, { locale: zhCn })
+app.use(ElementPlus, { locale: zhCn });
 
 // 路由
-app.use(router)
+app.use(router);
+
+// Pinia 状态管理
+app.use(createPinia());
 
 // 挂载
-app.mount('#app')
+app.mount("#app");
