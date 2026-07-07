@@ -70,7 +70,7 @@ public class ApiResult<T> {
     }
 
     /**
-     * 创建失败响应
+     * 创建失败响应（默认状态码 500）
      *
      * 使用状态码 500，message 为具体的错误描述，data 固定为 null
      *
@@ -80,5 +80,24 @@ public class ApiResult<T> {
      */
     public static <T> ApiResult<T> error(String message) {
         return new ApiResult<>(500, message, null);
+    }
+
+    /**
+     * 创建失败响应（自定义状态码）
+     * 
+     * 允许自定义状态码，用于特定的错误场景：
+     * - 401：未授权（Token 过期或无效）
+     * - 403：禁止访问（权限不足）
+     * - 404：资源不存在
+     * - 400：请求参数错误
+     * - 500：服务器内部错误（默认）
+     *
+     * @param code    状态码
+     * @param message 错误描述
+     * @param <T>     数据类型
+     * @return ApiResult<T> 失败响应对象（data 为 null）
+     */
+    public static <T> ApiResult<T> error(int code, String message) {
+        return new ApiResult<>(code, message, null);
     }
 }

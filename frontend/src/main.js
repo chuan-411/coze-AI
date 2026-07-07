@@ -15,9 +15,6 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 // 2. 引入所有图标
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
-// 3. 引入 Pinia 状态管理
-import { createPinia } from 'pinia'
-
 const app = createApp(App)
 
 // 注册所有图标
@@ -27,9 +24,6 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 
 // 使用 Element Plus（中文）
 app.use(ElementPlus, { locale: zhCn })
-
-// 使用 Pinia 状态管理（必须在路由之前注册）
-app.use(createPinia())
 
 // 路由
 app.use(router)

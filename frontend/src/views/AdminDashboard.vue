@@ -425,8 +425,6 @@
 import { ref, onMounted, reactive, computed } from "vue";
 import axios from "@/utils/request";
 import { ElMessage, ElMessageBox } from "element-plus";
-// 引入 Pinia 用户状态管理
-import { useUserStore } from "@/stores/user";
 // ============================================================
 // 响应式状态
 // ============================================================
@@ -443,10 +441,19 @@ const suggestions = ref([]);  // 反馈列表
 // 筛选条件
 const suggestionStatusFilter = ref("");  // 反馈状态筛选
 const userStatusFilter = ref(""); // 用户审核状态筛选（暂未使用，但预留）
-// 用户状态管理 Store
-const userStore = useUserStore();
-// 当前登录用户 ID（从 Pinia Store 获取，用于自我保护）
-const currentUserId = computed(() => userStore.user?.id);
+
+// 当前登录用户 ID（从 localStorage 获取，用于自我保护）
+const currentUserId = computed(() => {
+  const userStr = localStorage.getItem("user");
+  if (userStr) {
+    try {
+      return JSON.parse(userStr)?.id;
+    } catch (error) {
+      return null;
+    }
+  }
+  return null;
+});
 // 统计概览
 const stats = reactive({ users: 0, restaurants: 0, orders: 0, reviews: 0 });
 

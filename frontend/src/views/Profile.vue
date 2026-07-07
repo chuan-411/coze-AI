@@ -519,14 +519,28 @@ import { ElMessage, ElDialog } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
 import axios from "../utils/request";
 import * as echarts from "echarts";
-// 引入 Pinia 用户状态管理
-import { useUserStore } from "@/stores/user";
 // ============================================================
 // 路由和 token
 // ============================================================
 const router = useRouter();
-const userStore = useUserStore(); // 用户状态管理 Store
 const token = computed(() => localStorage.getItem("token")); // 从 localStorage 获取 token
+
+/**
+ * 更新 localStorage 中的用户信息
+ * @param {Object} updates - 要更新的用户字段
+ */
+const updateUserInStorage = (updates) => {
+  const userStr = localStorage.getItem("user");
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      Object.assign(user, updates);
+      localStorage.setItem("user", JSON.stringify(user));
+    } catch (error) {
+      console.error("更新用户信息失败:", error);
+    }
+  }
+};
 // ============================================================
 // 响应式数据（用户信息、各类列表）
 // ============================================================
@@ -648,8 +662,8 @@ const loadProfile = async () => {
       user.value = res.data.data;
       form.preferCity = user.value.preferCity || "";
       form.preferCuisine = user.value.preferCuisine || "";
-      // 使用 Pinia Store 更新用户信息，自动同步到 localStorage
-      userStore.updateUser({
+      // 更新 localStorage 中的用户信息
+      updateUserInStorage({
         preferCity: user.value.preferCity,
         preferCuisine: user.value.preferCuisine,
       });
@@ -667,8 +681,8 @@ const saveProfile = async () => {
     if (res.data.code === 200) {
       ElMessage.success("保存成功");
       loadProfile(); // 重新加载
-      // 使用 Pinia Store 更新用户信息，自动同步到 localStorage
-      userStore.updateUser({
+      // 更新 localStorage 中的用户信息
+      updateUserInStorage({
         preferCity: form.preferCity,
         preferCuisine: form.preferCuisine,
       });
@@ -685,9 +699,8 @@ const saveProfile = async () => {
 const handleAvatarSuccess = (res) => {
   if (res.code === 200) {
     user.value.avatar = res.data;
-    // 使用 Pinia Store 更新头像，自动同步到 localStorage
-    // 不再需要手动触发自定义事件 'user-updated'
-    userStore.updateUser({ avatar: res.data });
+    // 更新 localStorage 中的用户头像
+    updateUserInStorage({ avatar: res.data });
     ElMessage.success("头像更新成功");
   }
 };

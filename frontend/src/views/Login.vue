@@ -113,13 +113,10 @@ import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import axios from "../utils/request";
-// 引入 Pinia 用户状态管理
-import { useUserStore } from "@/stores/user";
 // ============================================================
-// 路由实例和状态管理
+// 路由实例
 // ============================================================
 const router = useRouter();
-const userStore = useUserStore();
 // ============================================================
 // 响应式状态
 // ============================================================
@@ -208,11 +205,14 @@ const submit = async () => {
     if (res.data.code === 200) {
       if (isLogin.value) {
         // ===== 登录成功 =====
-        const { token, userInfo } = res.data.data;
-        // 使用 Pinia Store 设置用户信息，自动同步到 localStorage
-        localStorage.setItem("token", token);
-        userStore.setUser(userInfo);
-        ElMessage.success("登录成功");
+        const { token, refreshToken, userInfo } = res.data.data;
+        // 存储 Access Token、Refresh Token 和用户信息到 localStorage
+        // Access Token：用于日常 API 认证，有效期较短（默认24小时）
+        localStorage.setItem('token', token);
+        // Refresh Token：用于在 Access Token 过期时获取新的 Access Token，有效期更长（默认7天）
+        localStorage.setItem('refreshToken', refreshToken);
+        localStorage.setItem('user', JSON.stringify(userInfo));
+        ElMessage.success('登录成功');
 
         // 根据角色跳转到对应首页
         const role = userInfo?.role || "user";

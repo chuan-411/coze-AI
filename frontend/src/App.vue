@@ -91,37 +91,48 @@
 // ============================================================
 // 组合式 API（Composition API）脚本部分
 // ============================================================
-import { computed } from "vue";
+import { ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
-// 引入 Pinia 用户状态管理
-import { useUserStore } from "@/stores/user";
 // 获取路由实例和当前路由对象
 const router = useRouter();
 const route = useRoute();
-// 获取用户状态管理 Store
-const userStore = useUserStore();
 // ============================================================
-// 计算属性（基于 Pinia Store 派生）
+// 响应式状态
 // ============================================================
 
 /**
- * 当前登录用户信息（从 Pinia Store 获取）
+ * 当前登录用户信息
  * 包含 id、username、role、avatar 等字段
  * 初始为 null，表示未加载或未登录
- * Store 初始化时自动从 localStorage 读取，刷新页面后保持登录状态
+ * 从 localStorage 读取，刷新页面后保持登录状态
  */
-const user = computed(() => userStore.user);
+const user = ref(null);
+
+// 初始化时从 localStorage 加载用户信息
+const userStr = localStorage.getItem("user");
+if (userStr) {
+  try {
+    user.value = JSON.parse(userStr);
+  } catch (error) {
+    console.error("解析用户信息失败:", error);
+  }
+}
+
 /**
  * 当前用户的角色（'manager' | 'boss' | 'user' | null）
  * 用于控制导航菜单显示和权限判断
  */
-const userRole = computed(() => userStore.userRole);
+const userRole = computed(() => user.value?.role || null);
+
 /**
  * 用户是否已登录
- * 通过 Pinia Store 判断（内部检查 user 和 token 是否存在）
+ * 通过检查 localStorage 中的 token 是否存在判断
  */
-const isLoggedIn = computed(() => userStore.isLoggedIn);
+const isLoggedIn = computed(() => {
+  const token = localStorage.getItem("token");
+  return !!token;
+});
 /**
  * 当前激活的菜单项索引（即当前路由路径）
  * 用于高亮导航菜单中的对应项
@@ -170,7 +181,13 @@ const handleMenuSelect = (index) => router.push(index);
  * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
  */
 const logout = () => {
-  userStore.logout();
+  // 清除 Access Token
+  localStorage.removeItem("token");
+  // 清除 Refresh Token
+  localStorage.removeItem("refreshToken");
+  // 清除用户信息
+  localStorage.removeItem("user");
+  user.value = null;
   ElMessage.success("已退出");
   router.push("/login");
 };
