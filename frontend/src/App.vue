@@ -40,12 +40,25 @@
             <el-menu-item index="/owner">商家管理</el-menu-item>
           </template>
           <!-- 普通用户（或者未登录）菜单 -->
+          <!-- 
+            菜单结构说明：
+              - 首页（/）：所有用户可见（包括未登录）
+              - 搜索（/search）：所有用户可见（包括未登录）
+              - AI助手（/chat）：所有用户可见（包括未登录），提供智能推荐和问答功能
+              - 个人中心（/profile）：仅登录后可见，展示用户个人信息和历史记录
+              
+            注意：原代码中存在重复的 AI助手菜单项（第46行和第48行），
+            第46行无条件显示，第48行仅登录后显示，导致登录后出现两个 AI助手。
+            此处已删除重复项，保留一个 AI助手菜单项，所有用户均可访问。
+          -->
           <template v-else>
+            <!-- 首页：所有用户可见 -->
             <el-menu-item index="/">首页</el-menu-item>
+            <!-- 搜索：所有用户可见，用于搜索餐厅 -->
             <el-menu-item index="/search">搜索</el-menu-item>
+            <!-- AI助手：所有用户可见，提供智能美食推荐和问答功能 -->
             <el-menu-item index="/chat">AI助手</el-menu-item>
-            <!-- 只有登录后才显示“个人中心” -->
-            <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
+            <!-- 个人中心：仅登录后可见 -->
             <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
           </template>
         </el-menu>

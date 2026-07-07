@@ -10,12 +10,11 @@ import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.model.dto.ReviewDTO;
 import com.example.foodrecommend.service.UserService;
+import com.example.foodrecommend.utils.EncryptUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.DigestUtils;
 import org.springframework.util.StringUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,10 +48,20 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private ReviewMapper reviewMapper;
     /**
-     * 密码加密盐值（固定字符串）
-     * 用于 MD5 哈希时增加安全性，防止彩虹表攻击。
+     * 密码加密工具类实例（通过静态方法调用）
+     * 
+     * <p>本类中所有密码加密操作均通过 {@link EncryptUtil} 工具类完成，
+     * 该工具类封装了 MD5 加密逻辑，包括：
+     * <ul>
+     *   <li>带盐值的 MD5 加密：{@link EncryptUtil#md5WithSalt(String)}</li>
+     *   <li>双重 MD5 加密：{@link EncryptUtil#md5Double(String)}</li>
+     * </ul>
+     * 
+     * <p>当前使用的加密方式为：{@link EncryptUtil#md5WithSalt(String)}，
+     * 即带默认盐值的 MD5 加密，计算方式为：MD5(password + DEFAULT_SALT)。
+     * 盐值已在 EncryptUtil 中定义，保持与本类原来的 SALT 常量一致。
      */
-    private static final String SALT = "food_recommend_salt";
+    // 密码加密统一通过 EncryptUtil 工具类处理，无需在此定义盐值常量
 
     // ======================== 用户基本操作 ========================
 
@@ -79,8 +88,9 @@ public class UserServiceImpl implements UserService {
         //2.尝试恢复已删除的账号
         User deletedUser = userMapper.findDeletedByUsername(username);
         if (deletedUser != null) {
-            //加密新密码
-            String encryptedPassword = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
+            // 使用 EncryptUtil 工具类对密码进行 MD5 加密（带默认盐值）
+            // 加密方式：MD5(password + DEFAULT_SALT)，有效防止彩虹表攻击
+            String encryptedPassword = EncryptUtil.md5WithSalt(password);
             // 恢复账号时，管理员和商家角色自动通过审核，普通用户需要审核
             String auditStatus = "manager".equals(userRole) || "boss".equals(userRole) ? "approved" : "pending";
             userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, auditStatus, LocalDateTime.now());
@@ -96,7 +106,9 @@ public class UserServiceImpl implements UserService {
         //3.创建新用户
         User user = new User();
         user.setUsername(username);
-        user.setPassword(DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8)));
+        // 使用 EncryptUtil 工具类对密码进行 MD5 加密（带默认盐值）
+        // 加密方式：MD5(password + DEFAULT_SALT)，与恢复账号时使用相同的加密逻辑
+        user.setPassword(EncryptUtil.md5WithSalt(password));
         user.setEmail(email);
         user.setRole(userRole);
         // 管理员和商家角色自动通过审核，普通用户需要审核
@@ -127,7 +139,10 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("用户不存在");
         }
         //2.密码校验
-        String encrypted = DigestUtils.md5DigestAsHex((password + SALT).getBytes(StandardCharsets.UTF_8));
+        // 使用 EncryptUtil 工具类对输入密码进行 MD5 加密（带默认盐值）
+        // 加密方式：MD5(password + DEFAULT_SALT)，与注册时使用相同的加密逻辑
+        // 加密后与数据库中存储的加密密码进行比对
+        String encrypted = EncryptUtil.md5WithSalt(password);
         if (!encrypted.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
@@ -208,12 +223,16 @@ public class UserServiceImpl implements UserService {
             return false;
         }
         //校验旧密码
-        String encryptedOld = DigestUtils.md5DigestAsHex((oldPassword + SALT).getBytes(StandardCharsets.UTF_8));
+        // 使用 EncryptUtil 工具类对旧密码进行 MD5 加密（带默认盐值）
+        // 加密方式：MD5(oldPassword + DEFAULT_SALT)，与注册时使用相同的加密逻辑
+        String encryptedOld = EncryptUtil.md5WithSalt(oldPassword);
         if (!encryptedOld.equals(user.getPassword())) {
             return false;
         }
         //加密新密码并更新
-        String encryptedNew = DigestUtils.md5DigestAsHex((newPassword + SALT).getBytes(StandardCharsets.UTF_8));
+        // 使用 EncryptUtil 工具类对新密码进行 MD5 加密（带默认盐值）
+        // 加密方式：MD5(newPassword + DEFAULT_SALT)，与注册时使用相同的加密逻辑
+        String encryptedNew = EncryptUtil.md5WithSalt(newPassword);
         user.setPassword(encryptedNew);
         userMapper.updateById(user);
         return true;
