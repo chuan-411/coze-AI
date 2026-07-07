@@ -1,58 +1,42 @@
 package com.example.foodrecommend.config;
 
+import com.example.foodrecommend.filter.XssFilter;
 import com.example.foodrecommend.interceptor.PermissionInterceptor;
-import com.example.foodrecommend.interceptor.XssInterceptor;
 import com.example.foodrecommend.utils.JwtUtils;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * Spring MVC 配置类
- * ==================== 核心功能 ====================
- * 1. 配置拦截器（Interceptor）：
- *    - XssInterceptor：XSS攻击防护拦截器，对所有请求参数进行过滤
- *    - PermissionInterceptor：权限拦截器，实现基于角色的访问控制
- * 2. 配置静态资源映射：将 /uploads/** 路径映射到本地文件系统的 uploads 目录，用于访问上传的图片
- *
- * ==================== 设计原则 ====================
- * 1. 关注点分离：过滤器做认证（你是谁），拦截器做授权（你能做什么），XSS拦截器做输入过滤
- * 2. 最小权限原则：只拦截需要权限控制的路径，公共接口不拦截
- * 3. 可扩展性：通过注册机制，可以方便地添加更多拦截器
- * 4. 静态资源隔离：上传文件路径与项目路径解耦，便于部署和维护
- * 5. 安全优先：默认拦截所有 API 路径，显式排除无需权限控制的公共接口
- * 6. 纵深防御：XSS拦截器在权限拦截器之前执行，确保所有输入都经过安全过滤
- */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    /**
-     * JWT工具类（通过构造注入）
-     */
     private final JwtUtils jwtUtils;
 
-    /**
-     * 构造函数：注入 JWT 工具类依赖
-     * 
-     * @param jwtUtils JWT 工具类实例
-     */
     public WebConfig(JwtUtils jwtUtils) {
         this.jwtUtils = jwtUtils;
     }
 
     /**
-     * XSS攻击防护拦截器 Bean 声明
+     * XSS攻击防护过滤器注册
      * 
-     * XSS拦截器在所有请求进入Controller之前对参数进行过滤，
-     * 防止恶意脚本注入。拦截顺序在权限拦截器之前，确保安全优先。
+     * 使用过滤器替代拦截器，因为拦截器无法正确替换HttpServletRequest对象，
+     * 导致请求体被多次读取时为空。过滤器通过FilterChain可以正确传递修改后的request对象。
      * 
-     * @return XssInterceptor 实例，用于XSS攻击防护
+     * 过滤顺序在JwtAuthenticationFilter之前（order=1），确保所有输入都经过安全过滤。
+     * 
+     * @param xssFilter XSS过滤器实例
+     * @return FilterRegistrationBean 过滤器注册Bean
      */
     @Bean
-    public XssInterceptor xssInterceptor() {
-        return new XssInterceptor();
+    public FilterRegistrationBean<XssFilter> xssFilterRegistration(XssFilter xssFilter) {
+        FilterRegistrationBean<XssFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(xssFilter);
+        registration.addUrlPatterns("/api/**");
+        registration.setOrder(1);
+        return registration;
     }
 
     /**
@@ -82,18 +66,8 @@ public class WebConfig implements WebMvcConfigurer {
     /**
      * 拦截器配置
      * 
-     * 拦截器执行顺序（按注册顺序执行）：
-     * 1. XssInterceptor：XSS攻击防护拦截器（最先执行，确保所有输入经过安全过滤）
-     * 2. PermissionInterceptor：权限拦截器（在XSS过滤之后执行，基于角色的访问控制）
-     * 
-     * XSS拦截器拦截路径：
-     * - /api/**：所有API接口，确保用户输入的安全性
-     * 
-     * XSS拦截器白名单（已在XssInterceptor中配置）：
-     * - /api/upload/**：文件上传接口，上传的文件内容不需要XSS过滤
-     * - /api/auth/**：认证接口（登录、注册、登出、刷新Token）
-     * - /api/admin/login：管理员登录接口
-     * - /api/owner/login：商家登录接口
+     * 拦截器执行顺序：
+     * - PermissionInterceptor：权限拦截器（基于角色的访问控制）
      * 
      * 权限拦截器拦截路径：
      * - /api/admin/**：管理员接口
@@ -118,15 +92,8 @@ public class WebConfig implements WebMvcConfigurer {
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // ============ XSS攻击防护拦截器（优先执行） ============
-        // 拦截所有API接口，确保用户输入的安全性
-        registry.addInterceptor(xssInterceptor())
-                .addPathPatterns("/api/**")
-                .order(1);
-
-        // ============ 权限拦截器（XSS过滤之后执行） ============
+        // ============ 权限拦截器 ============
         registry.addInterceptor(permissionInterceptor())
-                // 需要权限控制的 API 路径
                 .addPathPatterns(
                         "/api/admin/**",
                         "/api/owner/**",
@@ -140,7 +107,6 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/orders/**",
                         "/api/upload/**"
                 )
-                // 无需权限控制的公共接口（登录、注册、公共查询等）
                 .excludePathPatterns(
                         "/api/admin/login",
                         "/api/owner/login",
@@ -154,6 +120,6 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/budget/**",
                         "/api/avoid-pit/**"
                 )
-                .order(2);
+                .order(1);
     }
 }
