@@ -88,10 +88,9 @@
 // ============================================================
 // 组合式 API（Composition API）脚本部分
 // ============================================================
-import { computed } from "vue";
+import { ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
-import { useUserStore } from "./stores/user";
 // 获取路由实例和当前路由对象
 const router = useRouter();
 const route = useRoute();
@@ -100,30 +99,37 @@ const route = useRoute();
 // ============================================================
 
 /**
- * Pinia 用户状态管理 Store
- * 通过 useUserStore() 获取全局用户状态，实现登录/登出状态的响应式同步
- * Store 内部已处理 localStorage 持久化和初始值加载
- */
-const userStore = useUserStore();
-
-/**
- * 当前登录用户信息（从 Pinia Store 获取）
+ * 当前登录用户信息
  * 包含 id、username、role、avatar 等字段
+ * 初始为 null，表示未加载或未登录
+ * 从 localStorage 读取，刷新页面后保持登录状态
  */
-const user = computed(() => userStore.user);
+const user = ref(null);
+
+// 初始化时从 localStorage 加载用户信息
+const userStr = localStorage.getItem("user");
+if (userStr) {
+  try {
+    user.value = JSON.parse(userStr);
+  } catch (error) {
+    console.error("解析用户信息失败:", error);
+  }
+}
 
 /**
- * 当前用户的角色（从 Pinia Store 获取）
- * 返回 'manager' | 'boss' | 'user' | null
+ * 当前用户的角色（'manager' | 'boss' | 'user' | null）
  * 用于控制导航菜单显示和权限判断
  */
-const userRole = computed(() => userStore.userRole);
+const userRole = computed(() => user.value?.role || null);
 
 /**
- * 用户是否已登录（从 Pinia Store 获取）
- * 通过检查 user 是否存在且 token 是否有效来确定
+ * 用户是否已登录
+ * 通过检查 localStorage 中的 token 是否存在判断
  */
-const isLoggedIn = computed(() => userStore.isLoggedIn);
+const isLoggedIn = computed(() => {
+  const token = localStorage.getItem("token");
+  return !!token;
+});
 /**
  * 当前激活的菜单项索引（即当前路由路径）
  * 用于高亮导航菜单中的对应项
@@ -159,21 +165,30 @@ const goLogin = () => router.push("/login");
 const handleMenuSelect = (index) => router.push(index);
 /**
  * 退出登录
- * 调用 Pinia Store 的 logout 方法，自动处理：
- * 1. 清空响应式 user 对象
- * 2. 清除 localStorage 中的 token 和 user 信息
- * 3. 提示用户
- * 4. 跳转到登录页
- *
- * 【优化说明】
- * 使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
- * 导航栏会自动从「头像+用户名+退出」切换为「登录按钮」，
- * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
+ * 手动处理登出逻辑：
+ * 1. 清除 localStorage 中的 token
+ * 2. 清除 localStorage 中的 refreshToken
+ * 3. 清除 localStorage 中的用户信息
+ * 4. 清空响应式 user 对象
+ * 5. 提示用户
+ * 6. 跳转到登录页
+ * 7. 延迟刷新页面，确保跳转完成
  */
 const logout = () => {
-  userStore.logout();
+  // 清除 Access Token
+  localStorage.removeItem("token");
+  // 清除 Refresh Token
+  localStorage.removeItem("refreshToken");
+  // 清除用户信息
+  localStorage.removeItem("user");
+  // 清空响应式 user 对象
+  user.value = null;
   ElMessage.success("已退出");
   router.push("/login");
+  // 延迟执行刷新，确保跳转完成
+  setTimeout(() => {
+    window.location.reload();
+  }, 300);
 };
 </script>
 

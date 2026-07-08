@@ -140,16 +140,10 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Lock } from "@element-plus/icons-vue";
 import axios from "../utils/request";
-import { useUserStore } from "../stores/user";
 // ============================================================
 // 路由实例
 // ============================================================
 const router = useRouter();
-
-// ============================================================
-// Pinia 用户状态管理 Store
-// ============================================================
-const userStore = useUserStore();
 
 // ============================================================
 // 响应式状态
