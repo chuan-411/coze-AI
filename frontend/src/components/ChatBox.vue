@@ -860,10 +860,37 @@ const getAvoidSummary = () => {
 // 工具函数
 // ============================================================
 
-// 格式化消息内容（换行转 <br>）
+// 格式化消息内容（支持 Markdown 加粗、智能分段和换行）
 const formatContent = (content) => {
   if (!content) return "";
-  return content.replace(/\n/g, "<br>");
+  let result = content;
+  
+  // 第一步：智能分段 - 在关键标签前添加换行
+  // 在餐厅名称前（如【店名】）添加换行
+  result = result.replace(/【/g, "\n【");
+  // 在数字列表项前（如 1. 2. 3.）添加换行（排除已有换行的情况）
+  result = result.replace(/([^\n]) (\d+[.、])/g, "$1\n$2");
+  // 在地址、人均消费、推荐理由等标签前添加换行
+  const sectionTags = ["地址：", "人均消费：", "人均：", "推荐理由：", "推荐：", "特色：", "评分：", "位置：", "菜系："];
+  sectionTags.forEach(tag => {
+    result = result.replace(new RegExp(`([^\n])(${tag})`, "g"), "$1\n$2");
+  });
+  
+  // 第二步：HTML 转义，防止 XSS 攻击
+  result = result
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+  
+  // 第三步：Markdown 加粗 **文字** 转为 <strong>文字</strong>
+  result = result.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  
+  // 第四步：换行符转 <br>
+  result = result.replace(/\n/g, "<br>");
+  
+  return result;
 };
 // 滚动到消息列表底部
 const scrollToBottom = () => {

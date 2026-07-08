@@ -2,64 +2,106 @@
 
 ## 一、优化目标
 
-基于 QA 性能优化诊断报告，按照优先级逐步修复代码质量和性能问题，提升系统整体稳定性和响应速度。
+基于对项目的全面审查，按照优先级逐步修复代码质量、安全漏洞和性能问题，提升系统整体稳定性、安全性和响应速度。
 
 ## 二、优化项分类与优先级
 
-### P0 - 立即修复（影响用户体验和系统稳定性）
+### P0 - 立即修复（安全漏洞和系统稳定性）
 
-| 序号 | 优化项 | 文件路径 | 预计改动量 |
-|-----|-------|---------|-----------|
-| 1 | 路由懒加载改造 | `frontend/src/router/index.js` | 中 |
-| 2 | Element Plus 按需加载 | `frontend/vite.config.js`、`frontend/src/main.js` | 中 |
-| 3 | 数据库索引添加 | SQL 脚本 | 小 |
-| 4 | 首页并行请求优化 | `frontend/src/views/Home.vue` | 小 |
+| 序号 | 优化项 | 文件路径 | 风险等级 | 预计改动量 |
+|-----|-------|---------|---------|-----------|
+| 1 | Entity-DB Schema 一致性审计 | 所有 entity/*.java | **严重** | 中 |
+| 2 | 后端 XSS 过滤器缺失修复 | `config/XssFilter.java` | **严重** | 中 |
+| 3 | Spring Security 权限控制增强 | `config/SecurityConfig.java` | **严重** | 小 |
+| 4 | JWT Token 验证增强 | `config/JwtAuthenticationFilter.java` | **高** | 小 |
+| 5 | 前端请求拦截器密码保护 | `frontend/src/utils/request.js` | **高** | 小 |
 
-### P1 - 短期优化（提升性能和代码质量）
+### P1 - 短期优化（性能和代码质量）
 
-| 序号 | 优化项 | 文件路径 | 预计改动量 |
-|-----|-------|---------|-----------|
-| 5 | 事务注解滥用修复 | `service/impl/ReviewServiceImpl.java` | 小 |
-| 6 | recommendByProfile 添加缓存 | `service/impl/RecommendServiceImpl.java` | 中 |
-| 7 | 城市/菜系列表缓存 | `controller/RestaurantController.java` | 中 |
-| 8 | 用户服务添加日志 | `service/impl/UserServiceImpl.java` | 中 |
-| 9 | v-for key 优化 | `frontend/src/components/ChatBox.vue` | 小 |
-| 10 | resize 事件防抖 | `frontend/src/views/Home.vue` | 小 |
+| 序号 | 优化项 | 文件路径 | 风险等级 | 预计改动量 |
+|-----|-------|---------|---------|-----------|
+| 6 | 数据库索引添加 | SQL 脚本 | 中 | 小 |
+| 7 | 路由懒加载改造 | `frontend/src/router/index.js` | 低 | 中 |
+| 8 | Element Plus 按需加载 | `frontend/vite.config.js`、`frontend/src/main.js` | 低 | 中 |
+| 9 | 首页并行请求优化 | `frontend/src/views/Home.vue` | 低 | 小 |
+| 10 | 事务注解滥用修复 | `service/impl/ReviewServiceImpl.java` | 低 | 小 |
+| 11 | recommendByProfile 添加缓存 | `service/impl/RecommendServiceImpl.java` | 低 | 中 |
+| 12 | 城市/菜系列表缓存 | `controller/RestaurantController.java` | 低 | 中 |
+| 13 | 用户服务添加日志 | `service/impl/UserServiceImpl.java` | 低 | 中 |
+| 14 | v-for key 优化 | `frontend/src/components/ChatBox.vue` | 低 | 小 |
+| 15 | resize 事件防抖 | `frontend/src/views/Home.vue` | 低 | 小 |
 
 ### P2 - 持续改进（代码质量提升）
 
-| 序号 | 优化项 | 文件路径 | 预计改动量 |
-|-----|-------|---------|-----------|
-| 11 | HikariCP 连接池配置 | `application.yml` | 小 |
-| 12 | MyBatis-Plus 日志环境区分 | `application.yml` | 小 |
-| 13 | 定时器清理 | `frontend/src/views/Profile.vue` | 小 |
+| 序号 | 优化项 | 文件路径 | 风险等级 | 预计改动量 |
+|-----|-------|---------|---------|-----------|
+| 16 | HikariCP 连接池配置 | `application.yml` | 低 | 小 |
+| 17 | MyBatis-Plus 日志环境区分 | `application.yml` | 低 | 小 |
+| 18 | 定时器清理 | `frontend/src/views/Profile.vue` | 低 | 小 |
+| 19 | 全局异常处理增强 | `config/GlobalExceptionHandler.java` | 低 | 小 |
+| 20 | 接口响应标准化检查 | 所有 Controller | 低 | 中 |
 
 ## 三、详细实施步骤
 
-### 步骤 1：路由懒加载改造
+### 步骤 1：Entity-DB Schema 一致性审计
 
-**目标**：将所有路由组件改为动态导入，减少首屏加载时间
+**目标**：确保所有实体类字段与数据库表结构一致
 
-**修改文件**：`frontend/src/router/index.js`
+**问题描述**：
+- `Restaurant.java`: `isDeleted` 字段缺少 `@TableLogic` 注解
+- `Order.java`, `Reservation.java`, `Favorite.java`, `Suggestion.java`, `Notice.java`: 都标注了 `@TableLogic`，但需确认数据库表是否有 `is_deleted` 列
+- 之前已发现 `User.java` 的 `failCount/lockTime`、`Feedback.java` 的 `isDeleted` 与数据库不匹配
 
-**改动说明**：
-- 将 `import Home from "../views/Home.vue"` 改为 `const Home = () => import("../views/Home.vue")`
-- 对所有页面组件应用相同改造
+**建议**：
+1. 编写数据库表结构文档，记录每个表的所有字段
+2. 对每个实体类进行字段比对，标记不一致的字段
+3. 统一处理方式：要么在数据库添加缺失列，要么从实体类移除缺失字段
+4. 建议移除所有 `@TableLogic` 注解，改用手动软删除逻辑（更可控）
 
-### 步骤 2：Element Plus 按需加载配置
+### 步骤 2：后端 XSS 过滤器缺失修复
 
-**目标**：减少打包体积，只加载使用的组件
+**目标**：实现后端 XSS 攻击防护
 
-**修改文件**：
-- `frontend/vite.config.js`：添加 unplugin-vue-components 和 unplugin-auto-import 插件
-- `frontend/src/main.js`：移除全量导入代码
+**问题描述**：`WebConfig.java` 引用了 `com.example.foodrecommend.filter.XssFilter`，但该文件不存在
 
-**改动说明**：
-- 安装必要依赖：`unplugin-vue-components`、`unplugin-auto-import`
-- 配置 Vite 插件自动按需导入
-- 删除 `import ElementPlus from 'element-plus'` 和 `import 'element-plus/dist/index.css'`
+**建议**：
+1. 创建 `filter/XssFilter.java`：实现对请求参数和请求体的 XSS 过滤
+2. 创建 `filter/XssHttpServletRequestWrapper.java`：包装 HttpServletRequest，实现参数过滤
+3. **关键**：过滤时排除 `password`、`phone`、`email` 等敏感字段，避免破坏数据
 
-### 步骤 3：数据库索引添加
+### 步骤 3：Spring Security 权限控制增强
+
+**目标**：增强后端安全防护
+
+**问题描述**：`SecurityConfig.java` 中配置了 `anyRequest().permitAll()`，所有请求都允许匿名访问，安全完全依赖自定义拦截器
+
+**建议**：
+1. 将 `/api/admin/**`、`/api/owner/**` 配置为需要认证
+2. 配置 401 响应处理器，统一返回格式
+3. 保留 `/api/auth/**`、`/api/restaurants/**` 等公开接口的匿名访问
+
+### 步骤 4：JWT Token 验证增强
+
+**目标**：确保受保护接口的 Token 有效性
+
+**问题描述**：`JwtAuthenticationFilter.java` 只提取 userId，不验证 Token 是否过期或签名是否有效
+
+**建议**：
+1. 在过滤器中添加 Token 有效性验证（过期时间、签名）
+2. 验证失败时返回 401 错误，不允许继续访问
+3. 对公开接口跳过验证，对受保护接口强制验证
+
+### 步骤 5：前端请求拦截器密码保护
+
+**目标**：确保密码不被 XSS 过滤器破坏
+
+**当前状态**：已修复（`key !== 'password'`）
+
+**建议**：
+1. 将排除字段扩展为数组：`['password', 'phone', 'email', 'contactPhone']`
+2. 在 `sanitizeInput` 函数中添加跳过逻辑，避免误处理敏感字段
+
+### 步骤 6：数据库索引添加
 
 **目标**：提升查询性能
 
@@ -80,11 +122,42 @@ CREATE INDEX idx_favorite_user_id ON favorite(user_id);
 CREATE INDEX idx_favorite_restaurant_id ON favorite(restaurant_id);
 
 -- order 表索引
-CREATE INDEX idx_order_user_id ON `order`(user_id);
-CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
+CREATE INDEX idx_order_user_id ON orders(user_id);
+CREATE INDEX idx_order_restaurant_id ON orders(restaurant_id);
+
+-- reservation 表索引
+CREATE INDEX idx_reservation_user_id ON reservation(user_id);
+CREATE INDEX idx_reservation_restaurant_id ON reservation(restaurant_id);
+CREATE INDEX idx_reservation_status ON reservation(status);
+
+-- suggestion 表索引
+CREATE INDEX idx_suggestion_user_id ON suggestion(user_id);
+CREATE INDEX idx_suggestion_status ON suggestion(status);
 ```
 
-### 步骤 4：首页并行请求优化
+### 步骤 7：路由懒加载改造
+
+**目标**：减少首屏加载时间
+
+**修改文件**：`frontend/src/router/index.js`
+
+**改动说明**：
+- 将所有静态导入改为动态导入
+- 当前已部分实现，需检查是否全部完成
+
+### 步骤 8：Element Plus 按需加载配置
+
+**目标**：减少打包体积
+
+**修改文件**：
+- `frontend/vite.config.js`：添加 unplugin-vue-components 和 unplugin-auto-import 插件
+- `frontend/src/main.js`：移除全量导入代码
+
+**改动说明**：
+- 安装依赖：`unplugin-vue-components`、`unplugin-auto-import`
+- 配置 Vite 插件自动按需导入
+
+### 步骤 9：首页并行请求优化
 
 **目标**：减少页面初始化时间
 
@@ -92,11 +165,10 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 
 **改动说明**：
 - 将 `onMounted` 中的串行 `await` 改为 `Promise.all()` 并行执行
-- 图表初始化需要等待数据加载完成，单独处理
 
-### 步骤 5：事务注解滥用修复
+### 步骤 10：事务注解滥用修复
 
-**目标**：移除不必要的事务注解，减少事务开销
+**目标**：移除不必要的事务注解
 
 **修改文件**：`service/impl/ReviewServiceImpl.java`
 
@@ -104,18 +176,18 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 - 移除 `addReview` 和 `deleteReview` 方法上的 `@Transactional` 注解
 - 单表操作不需要事务管理
 
-### 步骤 6：recommendByProfile 添加缓存
+### 步骤 11：recommendByProfile 添加缓存
 
 **目标**：提升用户画像推荐性能
 
 **修改文件**：`service/impl/RecommendServiceImpl.java`
 
 **改动说明**：
-- 在 `recommendByProfile` 方法开头添加缓存查询逻辑
+- 在方法开头添加缓存查询逻辑
 - 在方法返回前添加缓存写入逻辑
-- 添加缓存键常量
+- 设置合理的缓存过期时间（如 10 分钟）
 
-### 步骤 7：城市/菜系列表缓存
+### 步骤 12：城市/菜系列表缓存
 
 **目标**：减少数据库全表扫描
 
@@ -125,7 +197,7 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 - 注入 `CacheService`
 - 在 `getCities`、`getCuisines`、`getFilterOptions` 方法中添加缓存逻辑
 
-### 步骤 8：用户服务添加日志
+### 步骤 13：用户服务添加日志
 
 **目标**：增强系统可观测性
 
@@ -135,7 +207,7 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 - 添加 `@Slf4j` 注解
 - 在登录、注册、角色变更、删除等关键操作添加日志输出
 
-### 步骤 9：v-for key 优化
+### 步骤 14：v-for key 优化
 
 **目标**：避免动态列表渲染错误
 
@@ -144,7 +216,7 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 **改动说明**：
 - 将消息列表的 `:key="idx"` 改为 `:key="msg.id"`
 
-### 步骤 10：resize 事件防抖
+### 步骤 15：resize 事件防抖
 
 **目标**：减少窗口缩放时的不必要重绘
 
@@ -154,16 +226,25 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 - 创建防抖工具函数
 - 将 `window.addEventListener('resize', handleResize)` 改为 `window.addEventListener('resize', debounce(handleResize, 200))`
 
-### 步骤 11：HikariCP 连接池配置
+### 步骤 16：HikariCP 连接池配置
 
 **目标**：优化数据库连接管理
 
 **修改文件**：`application.yml`
 
 **改动说明**：
-- 添加 HikariCP 连接池参数配置
+```yaml
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1800000
+```
 
-### 步骤 12：MyBatis-Plus 日志环境区分
+### 步骤 17：MyBatis-Plus 日志环境区分
 
 **目标**：生产环境关闭 SQL 日志输出
 
@@ -172,14 +253,35 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 **改动说明**：
 - 添加环境配置，生产环境使用 NoLoggingImpl
 
-### 步骤 13：定时器清理
+### 步骤 18：定时器清理
 
 **目标**：避免内存泄漏
 
 **修改文件**：`frontend/src/views/Profile.vue`
 
 **改动说明**：
-- 在 `onBeforeUnmount` 中清理 setTimeout
+- 在 `onBeforeUnmount` 中清理 setTimeout/setInterval
+
+### 步骤 19：全局异常处理增强
+
+**目标**：统一错误响应格式
+
+**修改文件**：`config/GlobalExceptionHandler.java`
+
+**改动说明**：
+- 添加 `HttpMessageNotReadableException` 处理（请求体解析失败）
+- 添加 `MaxUploadSizeExceededException` 处理（文件上传超限）
+- 添加 `DataIntegrityViolationException` 处理（数据库约束违反）
+
+### 步骤 20：接口响应标准化检查
+
+**目标**：确保所有接口返回统一格式
+
+**检查范围**：所有 Controller
+
+**改动说明**：
+- 检查是否所有接口都返回 `ApiResult` 包装
+- 修复直接返回原始数据的接口
 
 ## 四、依赖与风险
 
@@ -192,20 +294,34 @@ CREATE INDEX idx_order_restaurant_id ON `order`(restaurant_id);
 
 ### 风险点
 
-1. **路由懒加载**：可能导致首次访问页面时短暂白屏，建议添加加载状态
-2. **Element Plus 按需加载**：可能遗漏某些组件，需要测试验证
-3. **缓存策略**：数据更新后缓存失效问题，需要后续添加主动失效机制
+| 风险 | 影响 | 缓解措施 |
+|-----|------|---------|
+| Entity-DB 不匹配 | 运行时 SQL 错误 | 先审计再修改，备份数据库 |
+| Spring Security 配置错误 | 接口无法访问 | 逐步配置，测试每个接口 |
+| 缓存策略失效 | 数据不一致 | 添加缓存失效机制 |
+| Element Plus 按需缺失组件 | 页面样式异常 | 全面测试所有页面 |
 
 ## 五、验证方案
 
 1. **前端构建验证**：执行 `npm run build` 检查打包体积变化
 2. **后端编译验证**：执行 `mvn clean compile` 检查代码编译是否通过
-3. **功能测试**：验证各页面功能是否正常
-4. **性能测试**：对比优化前后的加载时间
+3. **功能测试**：验证各页面功能是否正常（登录、下单、预约、评论等）
+4. **安全测试**：验证未登录用户无法访问受保护接口
+5. **性能测试**：对比优化前后的页面加载时间和接口响应时间
 
 ## 六、实施顺序
 
 按照优先级顺序执行：
-1. P0 级优化（步骤 1-4）
-2. P1 级优化（步骤 5-10）
-3. P2 级优化（步骤 11-13）
+1. P0 级优化（步骤 1-5）- 安全和稳定性
+2. P1 级优化（步骤 6-15）- 性能和代码质量
+3. P2 级优化（步骤 16-20）- 持续改进
+
+## 七、当前已知问题清单
+
+| 问题 | 状态 | 优先级 |
+|-----|------|-------|
+| 前端 XSS 过滤器破坏密码 | ✅ 已修复 | P0 |
+| Entity-DB Schema 不匹配 | ⏳ 待审计 | P0 |
+| 后端 XSS 过滤器缺失 | ❌ 待修复 | P0 |
+| Spring Security 无权限控制 | ❌ 待修复 | P0 |
+| JWT 过滤器不验证 Token | ❌ 待修复 | P0 |

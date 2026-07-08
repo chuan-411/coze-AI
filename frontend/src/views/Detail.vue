@@ -335,6 +335,16 @@ import { ArrowLeft, Star, StarFilled } from '@element-plus/icons-vue'
 const router = useRouter()
 const route = useRoute()
 const restaurantId = ref(route.params.id)   // 从路由参数获取餐厅ID
+
+const checkLogin = () => {
+  const token = localStorage.getItem('token')
+  if (!token) {
+    ElMessage.warning('请先登录')
+    router.push('/login')
+    return false
+  }
+  return true
+}
 // ============================================================
 // 响应式数据（状态）
 // ============================================================
@@ -515,6 +525,7 @@ const checkFavorite = async () => {
  * 若已收藏则取消，否则添加
  */
 const toggleFavorite = async () => {
+  if (!checkLogin()) return
   try {
     if (isFavorited.value) {
       await axios.delete(`/favorites/${restaurantId.value}`)
@@ -535,6 +546,7 @@ const toggleFavorite = async () => {
  * 调用 /reviews 接口（POST）
  */
 const submitReview = async () => {
+  if (!checkLogin()) return
   if (newRating.value === 0 || !newComment.value.trim()) {
     ElMessage.warning('请选择评分并输入评论内容')
     return
@@ -568,6 +580,7 @@ const submitReview = async () => {
  * 调用 /feedback/submit 接口（POST）
  */
 const submitFeedback = async () => {
+  if (!checkLogin()) return
   if (!feedbackContent.value.trim()) {
     ElMessage.warning('请输入反馈内容')
     return
@@ -603,6 +616,7 @@ const submitFeedback = async () => {
  * 调用 /orders/create 接口（POST）
  */
 const submitOrder = async () => {
+  if (!checkLogin()) return
   if (orderAmount.value <= 0) {
     ElMessage.warning('请输入有效的支付金额')
     return
@@ -640,6 +654,7 @@ const submitOrder = async () => {
  * 打开预约弹窗
  */
 const openReserveDialog = () => {
+  if (!checkLogin()) return
   reserveVisible.value = true
 }
 

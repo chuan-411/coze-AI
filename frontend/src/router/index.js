@@ -192,6 +192,18 @@ router.beforeEach((to, from, next) => {
     next('/login')
     return
   }
+  // 如果 token 存在但 user 不存在或解析失败，清除无效凭证
+  if (token && !user) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    // 如果目标是登录页，放行；否则重定向到登录页
+    if (to.path === '/login') {
+      next();
+    } else {
+      next('/login');
+    }
+    return;
+  }
   // ----- 3. 已登录用户访问登录页 -> 根据角色自动跳转至对应首页 -----
   if (to.path === '/login' && token) {
     if (user?.role === 'manager') {

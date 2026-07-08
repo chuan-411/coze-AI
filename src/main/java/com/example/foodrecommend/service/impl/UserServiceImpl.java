@@ -184,28 +184,6 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * 处理登录失败
-     * 更新失败次数，超过最大次数则锁定账号
-     *
-     * @param user 用户对象
-     */
-    private void handleLoginFail(User user) {
-        int currentFailCount = user.getFailCount() != null ? user.getFailCount() : 0;
-        currentFailCount++;
-        
-        if (currentFailCount >= 5) {
-            // 超过最大失败次数，锁定账号
-            user.setFailCount(currentFailCount);
-            user.setLockTime(LocalDateTime.now().plusMinutes(30));
-        } else {
-            // 更新失败次数
-            user.setFailCount(currentFailCount);
-        }
-        
-        userMapper.updateById(user);
-    }
-
-    /**
      * 根据用户名查询用户（仅未删除用户）
      *
      * @param username 用户名
