@@ -140,6 +140,7 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Lock } from "@element-plus/icons-vue";
 import axios from "../utils/request";
+import { useUserStore } from '../stores/user';
 // ============================================================
 // 路由实例
 // ============================================================
@@ -173,6 +174,8 @@ const form = reactive({
   email: "",
   role: "user", // 默认个人账号
 });
+/** 用户状态管理实例 */
+const userStore = useUserStore();
 // ============================================================
 // 表单校验规则
 // ============================================================
