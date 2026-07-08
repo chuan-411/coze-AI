@@ -508,12 +508,12 @@
  *   5. 响应式适配窗口变化
  * 依赖：Vue Router, Element Plus, Axios, ECharts
  */
-import { ref, reactive, onMounted, computed, nextTick, onBeforeUnmount} from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage, ElDialog } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import axios from '../utils/request'
-import * as echarts from 'echarts'
+import { ref, reactive, onMounted, computed, nextTick, onBeforeUnmount } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage, ElDialog } from "element-plus";
+import { Plus } from "@element-plus/icons-vue";
+import axios from "../utils/request";
+import * as echarts from "echarts";
 // ============================================================
 // 路由和 token
 // ============================================================
@@ -1372,8 +1372,8 @@ onMounted(async () => {
   await nextTick();
   initAllCharts();
   // 4. 窗口大小变化时自适应
-  window.addEventListener('resize', handleResize)
-})
+  window.addEventListener("resize", handleResize);
+});
 
 // 组件卸载时清理资源，防止内存泄漏
 onBeforeUnmount(() => {
