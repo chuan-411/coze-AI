@@ -95,10 +95,19 @@ public class AuthController {
             );
             
             //3.生成 Refresh Token（刷新令牌）
-            String refreshToken = jwtUtils.generateRefreshToken(
-                    user.getUsername(),
-                    user.getId()
-            );
+            //如果用户勾选了"记住我"，生成长期 Refresh Token（30天），否则生成普通 Refresh Token（7天）
+            String refreshToken;
+            if (Boolean.TRUE.equals(req.getRememberMe())) {
+                refreshToken = jwtUtils.generateLongRefreshToken(
+                        user.getUsername(),
+                        user.getId()
+                );
+            } else {
+                refreshToken = jwtUtils.generateRefreshToken(
+                        user.getUsername(),
+                        user.getId()
+                );
+            }
             
             //4.清除密码字段（敏感信息不返回）
             user.setPassword(null);

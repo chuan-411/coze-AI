@@ -194,6 +194,20 @@ instance.interceptors.request.use(async config => {
     return Promise.reject(error)
 })
 
+let isRefreshing = false
+let failedQueue = []
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error)
+    } else {
+      prom.resolve(token)
+    }
+  })
+  failedQueue = []
+}
+
 // ======================== 响应拦截器 ========================
 
 /**
@@ -239,23 +253,79 @@ instance.interceptors.response.use(response => {
     }
 
     if (error.response && error.response.status === 401) {
-  // 判断是否为登录接口（登录失败不应触发 token 刷新）
-  const isLoginRequest = error.config.url.includes('/auth/login') || error.config.url.includes('/login');
-  if (isLoginRequest) {
-    // 登录接口 401 直接抛出，让 Login.vue 处理错误信息
-    return Promise.reject(error);
-  }
+        const isLoginRequest = error.config.url.includes('/auth/login') || error.config.url.includes('/login');
+        if (isLoginRequest) {
+            return Promise.reject(error);
+        }
 
-  // 非登录接口 401：清除失效凭证并跳转登录页
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-  localStorage.removeItem('refreshToken'); // 一并清除 refreshToken
-  window.location.href = '/login';
-}
+        const refreshToken = localStorage.getItem('refreshToken')
+        if (!refreshToken) {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            localStorage.removeItem('refreshToken')
+            window.location.href = '/login'
+            return Promise.reject(error)
+        }
+
+        if (error.config.url.includes('/auth/refresh')) {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            localStorage.removeItem('refreshToken')
+            window.location.href = '/login'
+            return Promise.reject(error)
+        }
+
+        if (isRefreshing) {
+            return new Promise(function(resolve, reject) {
+                failedQueue.push({ resolve, reject })
+            }).then(token => {
+                error.config.headers.Authorization = 'Bearer ' + token
+                return axios(error.config)
+            }).catch(err => {
+                return Promise.reject(err)
+            })
+        }
+
+        isRefreshing = true
+
+        return new Promise(function(resolve, reject) {
+            axios.post('/auth/refresh', null, {
+                headers: { Authorization: 'Bearer ' + refreshToken }
+            }).then(res => {
+                if (res.data.code === 200) {
+                    const data = res.data.data || {}
+                    const newToken = data.token || data.accessToken
+                    const newRefreshToken = data.refreshToken || data.refresh_token
+                    
+                    if (newToken) {
+                        localStorage.setItem('token', newToken)
+                        if (newRefreshToken) {
+                            localStorage.setItem('refreshToken', newRefreshToken)
+                        }
+                        error.config.headers.Authorization = 'Bearer ' + newToken
+                        processQueue(null, newToken)
+                        resolve(axios(error.config))
+                    } else {
+                        throw new Error('Token 获取失败')
+                    }
+                } else {
+                    throw new Error(res.data.message || 'Token 刷新失败')
+                }
+            }).catch(err => {
+                processQueue(err, null)
+                localStorage.removeItem('token')
+                localStorage.removeItem('user')
+                localStorage.removeItem('refreshToken')
+                window.location.href = '/login'
+                reject(err)
+            }).finally(() => {
+                isRefreshing = false
+            })
+        })
+    }
 
     return Promise.reject(error);
-  },
-);
+});
 
 // ======================== 导出实例 ========================
 export default instance;

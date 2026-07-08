@@ -437,7 +437,7 @@ const submit = async () => {
     const url = isLogin.value ? "/auth/login" : "/auth/register";
     // 构造请求体
     const payload = isLogin.value
-      ? { username: form.username, password: form.password }
+      ? { username: form.username, password: form.password, rememberMe: rememberMe.value }
       : {
           username: form.username,
           password: form.password,
