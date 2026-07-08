@@ -1211,20 +1211,19 @@ watch(
 watch(
   () => props.botType,
   (newVal) => {
-    if (newVal) {
-      selectedBot.value = newVal;
-      const botNames = {
-        recommend: "美食推荐",
-        route: "路线规划",
-        budget: "预算测算",
-        avoidPit: "避雷测评",
-      };
-      presetQuestions.value = [
-        `推荐一家特色餐厅`,
-        `附近有什么好吃的？`,
-        `适合${botNames[newVal] || ""}的餐厅推荐`,
-      ];
-    }
+    const effectiveType = newVal || "recommend";
+    selectedBot.value = effectiveType;
+    const botNames = {
+      recommend: "美食推荐",
+      route: "路线规划",
+      budget: "预算测算",
+      avoidPit: "避雷测评",
+    };
+    presetQuestions.value = [
+      `推荐一家特色餐厅`,
+      `附近有什么好吃的？`,
+      `适合${botNames[effectiveType] || ""}的餐厅推荐`,
+    ];
   },
   { immediate: true },
 );

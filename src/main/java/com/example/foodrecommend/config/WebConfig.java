@@ -27,13 +27,15 @@ public class WebConfig implements WebMvcConfigurer {
      * 
      * 过滤顺序在JwtAuthenticationFilter之前（order=1），确保所有输入都经过安全过滤。
      * 
-     * @param xssFilter XSS过滤器实例
+     * 注意：XssFilter不使用@Component注解，而是在这里手动创建实例，
+     * 避免Spring自动注册导致过滤器被执行两次。
+     * 
      * @return FilterRegistrationBean 过滤器注册Bean
      */
     @Bean
-    public FilterRegistrationBean<XssFilter> xssFilterRegistration(XssFilter xssFilter) {
+    public FilterRegistrationBean<XssFilter> xssFilterRegistration() {
         FilterRegistrationBean<XssFilter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(xssFilter);
+        registration.setFilter(new XssFilter());
         registration.addUrlPatterns("/api/**");
         registration.setOrder(1);
         return registration;

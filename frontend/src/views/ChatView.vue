@@ -20,7 +20,7 @@
 <template>
   <!-- 整个页面采用 flex 布局，左侧边栏 + 右侧主内容 -->
   <div class="ai-page chat-page">
-  <!-- ==========================================================
+    <!-- ==========================================================
        左侧菜单栏
        - 标题 + 新对话按钮
        - 历史对话列表（支持点击加载）
@@ -286,7 +286,7 @@ import ChatBox from "../components/ChatBox.vue";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
-const chatBoxRef = ref(null);   // 引用 ChatBox 子组件
+const chatBoxRef = ref(null); // 引用 ChatBox 子组件
 
 // ============================================================
 // 智能体配置
@@ -299,7 +299,7 @@ const functions = ref([
 ]);
 
 // 当前选中的智能体（空字符串表示未选中）
-const selectedBot = ref("");
+const selectedBot = ref("recommend");
 // 根据选中值计算当前智能体的显示名称
 const currentBotLabel = computed(() => {
   const map = {
@@ -315,19 +315,19 @@ const currentBotLabel = computed(() => {
 // 状态数据
 // ============================================================
 
-const wordCloud = ref([]);  // 词云数据
-const recommendations = ref([]);  // 推荐卡片列表
-const quickStarts = ref([]);  // 快速开始建议
-const showHome = ref(true);  // 是否显示首页（true:首页, false:聊天）
-const initialMessage = ref("");  // 传递给 ChatBox 的初始消息
-const recommendModal = ref(false);  // 推荐弹窗显隐
-const recommendLoading = ref(false);  // 弹窗加载状态
-const recommendData = ref(null);  // 弹窗数据
-const flippedCards = ref([]);  // 已翻转的卡片ID列表
+const wordCloud = ref([]); // 词云数据
+const recommendations = ref([]); // 推荐卡片列表
+const quickStarts = ref([]); // 快速开始建议
+const showHome = ref(true); // 是否显示首页（true:首页, false:聊天）
+const initialMessage = ref(""); // 传递给 ChatBox 的初始消息
+const recommendModal = ref(false); // 推荐弹窗显隐
+const recommendLoading = ref(false); // 弹窗加载状态
+const recommendData = ref(null); // 弹窗数据
+const flippedCards = ref([]); // 已翻转的卡片ID列表
 
 // 历史对话（存储每条对话的标题和消息数组）
 const chatHistory = ref([]);
-const activeHistory = ref(-1);  // 当前选中的历史索引（-1表示无）
+const activeHistory = ref(-1); // 当前选中的历史索引（-1表示无）
 
 // ============================================================
 // 历史对话的存储与加载
@@ -507,8 +507,8 @@ const sendQuickStart = (suggestion) => {
 // ============================================================
 const selectBot = (value) => {
   if (selectedBot.value === value) {
-    selectedBot.value = "";
-    ElMessage.info("已取消快捷功能选择");
+    selectedBot.value = "recommend";
+    ElMessage.info("已切换回「美食推荐」模式");
   } else {
     selectedBot.value = value;
 
@@ -761,7 +761,7 @@ onMounted(() => {
   flex-direction: column;
   background: #fff;
   min-width: 0;
-  height: calc(100vh - 60px);    /* 视口高度减去顶部导航高度（若有） */
+  height: calc(100vh - 60px); /* 视口高度减去顶部导航高度（若有） */
 }
 .chat-header {
   display: flex;

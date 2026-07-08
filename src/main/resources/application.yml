@@ -60,7 +60,7 @@ coze:
 #JWT认证配置
 jwt:
   # JWT 密钥
-  secret: ${JWT_SECRET:}
+  secret: ${JWT_SECRET:foodrecommend2024springbootjwtsecretkey}
   # JWT 过期时间
   expiration: ${JWT_EXPIRATION:86400000}
 

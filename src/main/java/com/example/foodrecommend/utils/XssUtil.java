@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * - 事件处理器注入（Event Handler Injection）
  * 
  * ==================== 使用场景 ====================
- * 1. 在XssInterceptor中对所有请求参数进行过滤
+ * 1. 在XssFilter中对所有请求参数进行过滤
  * 2. 在Service层对用户输入数据进行二次过滤
  * 3. 在Controller返回数据时对输出进行编码
  * 4. 在前端页面渲染时使用v-html等指令时的后端保障
