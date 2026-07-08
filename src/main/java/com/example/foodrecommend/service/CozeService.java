@@ -5,330 +5,387 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Collections;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Coze AI 平台服务层
- * <p>
- * 封装了与 Coze API 交互的核心业务逻辑，包括：
- * 1. 构建请求参数（支持动态传入用户ID）
- * 2. 调用流式对话接口（Server-Sent Events）
- * 3. 响应格式转换（适配前端期望格式）
- * 4. 熔断降级机制（保护系统稳定性）
- * <p>
- * 使用响应式 WebClient 发起 HTTP 请求，返回 Flux 流，支持实时接收 AI 生成的文本片段。
+ *
+ * 封装了与 Coze API 交互的核心业务逻辑。
+ * 
+ * 使用流式调用方式：
+ * 1. 调用 /v3/chat 接口（流式），设置 stream: true
+ * 2. 直接从 SSE 响应中解析 conversation.message.delta 事件
+ * 3. 提取 assistant 角色的消息内容并返回给前端
  */
 @Service
 public class CozeService {
 
-    private static final Logger logger = LoggerFactory.getLogger(CozeService.class);
+    private static final Logger log = LoggerFactory.getLogger(CozeService.class);
 
-    /**
-     * 用于调用 Coze API 的 WebClient 实例（由 CozeConfig 配置类提供）
-     */
     @Autowired
     private WebClient cozeWebClient;
 
-    /**
-     * JSON 解析器，用于转换 Coze API 响应格式
-     */
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    @Autowired
+    private ObjectMapper objectMapper;
 
-    // ======================== 熔断降级相关 ========================
-
-    /**
-     * 连续错误计数器（原子操作保证线程安全）
-     */
-    private final AtomicInteger errorCount = new AtomicInteger(0);
-
-    /**
-     * 熔断触发时间戳（volatile 保证可见性）
-     */
-    private volatile long circuitBreakerTime = 0;
-
-    /**
-     * 触发熔断的错误阈值：连续失败 3 次后触发熔断
-     */
-    private static final int ERROR_THRESHOLD = 3;
-
-    /**
-     * 熔断持续时间：60 秒后自动恢复
-     */
-    private static final long CIRCUIT_BREAKER_DURATION = 60000;
-
+    @Value("${coze.api.pat}")
+    private String cozePat;
+    
     /**
      * 与指定的 Coze 智能体进行流式对话
-     * <p>
-     * 该方法是核心入口，负责：
-     * 1. 检查熔断状态
-     * 2. 构建请求对象（用户ID动态传入，不再硬编码）
-     * 3. 发起 HTTP 请求（明确请求 SSE 流式响应）
-     * 4. 转换响应格式（Coze 原始格式 → 前端期望格式）
-     * 5. 添加 SSE 格式前缀（data: xxx，前端 SSE 解析器要求）
-     * 6. 处理异常（熔断降级）
-     * <p>
-     * SSE 格式说明：
-     * - 前端使用 EventSource/fetch + ReadableStream 解析流式响应
-     * - 前端期望每行格式为：data: {"type":"answer","content":"..."}
-     * - 必须添加 "data: " 前缀，否则前端无法正确解析
-     *
-     * @param botId       智能体的 ID
-     * @param userId      用户标识（从请求中动态获取，非硬编码）
+     * 
+     * @param botId 智能体的 ID
      * @param userMessage 用户发送的消息
-     * @return Flux 流，包含符合 SSE 格式的前端数据（每行以 data: 开头）
+     * @return Flux 流，包含解析后的文本内容（标准 SSE 格式：data: xxx）
      */
-    public Flux<String> chatStream(String botId, String userId, String userMessage) {
-        logger.debug("[CozeService] 发起对话请求，botId={}, userId={}, message={}", botId, userId, userMessage);
-
-        // 熔断检查：如果熔断已触发，直接返回降级响应
-        if (isCircuitBreakerOpen()) {
-            logger.warn("[CozeService] 熔断已触发，返回降级响应");
-            return Flux.just("data: " + buildDegradationResponse());
-        }
-
-        // 构建请求对象并发起流式请求
-        ChatRequest request = buildChatRequest(botId, userId, userMessage);
-        logger.info("[CozeService] 发起Coze API请求，botId={}, userId={}", botId, userId);
-        
-        return cozeWebClient.post()
-                .uri("/v3/chat")
-                .header("Accept", "text/event-stream")
-                .bodyValue(request)
-                .retrieve()
-                .onStatus(status -> !status.is2xxSuccessful(), response -> {
-                    logger.error("[CozeService] Coze API返回错误状态码: {}", response.statusCode());
-                    return response.bodyToMono(String.class)
-                            .doOnNext(body -> logger.error("[CozeService] 错误响应体: {}", body))
-                            .flatMap(body -> Mono.error(new RuntimeException("Coze API error: " + response.statusCode())));
-                })
-                .bodyToFlux(String.class)
-                .map(this::convertToFrontendFormat)
-                .filter(data -> !data.isEmpty())
-                .map(data -> "data: " + data)
-                .doOnNext(data -> {
-                    logger.debug("[CozeService] 收到Coze数据: {}", data);
-                    resetCircuitBreaker();
-                })
-                .onErrorResume(error -> {
-                    logger.error("[CozeService] Coze API调用失败: {}", error.getMessage(), error);
-                    incrementErrorCount();
-                    return Flux.just("data: " + buildDegradationResponse());
-                });
+    public Flux<String> chatStream(String botId, String userMessage) {
+        return Flux.create(emitter -> {
+            try {
+                ChatRequest request = buildChatRequest(botId, userMessage, true);
+                
+                log.info("开始流式调用 Coze API, botId: {}, 用户消息: {}", botId, 
+                        userMessage.length() > 50 ? userMessage.substring(0, 50) + "..." : userMessage);
+                
+                final boolean[] hasContent = {false};
+                final int[] eventCount = {0};
+                final String[] currentEventType = {null};
+                
+                cozeWebClient.post()
+                        .uri("/v3/chat")
+                        .bodyValue(request)
+                        .header("Authorization", "Bearer " + cozePat)
+                        .header("Content-Type", "application/json")
+                        .retrieve()
+                        .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
+                        .subscribe(
+                                sseEvent -> {
+                                    eventCount[0]++;
+                                    String eventType = sseEvent.event();
+                                    String data = sseEvent.data();
+                                    
+                                    log.info("📨 SSE事件[{}] - 类型: {}, 数据长度: {}", 
+                                            eventCount[0], 
+                                            eventType != null ? eventType : "null", 
+                                            data != null ? data.length() : 0);
+                                    
+                                    if (data == null || data.trim().isEmpty()) {
+                                        return;
+                                    }
+                                    
+                                    // 打印前5个事件的完整数据用于调试
+                                    if (eventCount[0] <= 5) {
+                                        log.info("📋 数据内容[{}]: {}", eventCount[0], 
+                                                data.length() > 500 ? data.substring(0, 500) + "..." : data);
+                                    }
+                                    
+                                    String content = parseCozeEvent(eventType, data);
+                                    if (content != null && !content.isEmpty()) {
+                                        log.info("✅ 提取到内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                                        hasContent[0] = true;
+                                        emitter.next(content);
+                                    } else {
+                                        log.debug("📌 parseCozeEvent返回null，未转发该事件");
+                                    }
+                                },
+                                error -> {
+                                    log.error("❌ 流式调用异常: {}", error.getMessage(), error);
+                                    emitter.error(new RuntimeException("AI服务暂时不可用，请稍后重试"));
+                                },
+                                () -> {
+                                    log.info("流式调用完成, 是否收到有效内容: {}", hasContent[0]);
+                                    if (!hasContent[0]) {
+                                        log.warn("⚠️ 流式调用未返回任何有效内容");
+                                    }
+                                    emitter.complete();
+                                }
+                        );
+            } catch (Exception e) {
+                log.error("❌ Coze API 调用异常: {}", e.getMessage(), e);
+                emitter.error(new RuntimeException("AI服务暂时不可用，请稍后重试"));
+            }
+        });
     }
 
     /**
-     * 将 Coze API 原始响应转换为前端期望的格式
-     * <p>
-     * 处理流程：
-     * 1. 清理原始数据：去除可能的 SSE 格式前缀（data:）、跳过结束标记（[DONE]）和事件标记（event:）
-     * 2. 解析 JSON：支持多种 Coze API 返回格式
-     *    - 标准格式：{"event": "message", "data": {"content": "..."}}
-     *    - 简化格式：{"content": "..."}
-     *    - 消息包装：{"message": {"content": "..."}}
-     *    - 文本格式：{"text": "..."} 或 {"answer": "..."}
-     * 3. 提取 content：从 JSON 中提取实际的文本内容
-     * 4. 转换格式：将 content 封装为前端期望的格式 {"type": "answer", "content": "..."}
-     * <p>
-     * 注意：转换后的结果不包含 SSE 前缀，外层方法会统一添加 "data: " 前缀
-     *
-     * @param rawData Coze API 返回的原始数据（可能包含 SSE 格式前缀）
-     * @return 转换后的 JSON 字符串，或空字符串（无有效内容时）
+     * 解析 Coze API 的 SSE 事件数据
+     * 
+     * Coze API 流式响应格式（标准）：
+     * event: conversation.message.delta
+     * data: {"id":"xxx","role":"assistant","type":"answer","content":"你"}
+     * 
+     * Coze API 流式响应格式（另一种）：
+     * event: conversation.message.delta
+     * data: {"event":"conversation.message.delta","data":{"content":"你"}}
+     * 
+     * @param eventType SSE 事件类型
+     * @param data SSE 数据内容
+     * @return 解析出的消息内容，如果无法解析则返回 null
      */
-    private String convertToFrontendFormat(String rawData) {
-        if (rawData == null || rawData.trim().isEmpty()) {
-            return "";
+    private String parseCozeEvent(String eventType, String data) {
+        if (data == null || data.trim().isEmpty()) {
+            return null;
         }
-
-        // 去除可能的 SSE 格式前缀（Coze API 可能返回 data: xxx 格式）
-        String cleanData = rawData.trim();
-        if (cleanData.startsWith("data:")) {
-            cleanData = cleanData.substring(5).trim();
+        
+        if ("[DONE]".equals(data.trim())) {
+            return null;
         }
-        if (cleanData.isEmpty()) {
-            return "";
-        }
-
-        // 跳过 SSE 结束标记和事件标记
-        if (cleanData.equals("[DONE]") || cleanData.startsWith("event:")) {
-            return "";
-        }
-
-        logger.debug("[CozeService] Coze原始响应(已清理): {}", cleanData);
-
+        
         try {
-            JsonNode root = objectMapper.readTree(cleanData);
-            String content = "";
-
+            JsonNode root = objectMapper.readTree(data);
+            
+            // ============================================================
+            // 第一优先级：过滤 Coze 内部消息类型（不转发给前端）
+            // ============================================================
+            if (root.has("msg_type")) {
+                String msgType = root.get("msg_type").asText();
+                // 过滤掉内部处理消息，只保留 answer 类型
+                if (!"answer".equals(msgType)) {
+                    log.info("📌 过滤内部消息类型: {}", msgType);
+                    return null;
+                }
+            }
+            
+            // ============================================================
+            // 第二优先级：过滤特定的内部事件类型（在 data 字段中）
+            // ============================================================
             if (root.has("event")) {
-                String event = root.get("event").asText();
-                logger.debug("[CozeService] 解析到event字段: {}", event);
+                String innerEvent = root.get("event").asText();
+                if (innerEvent.startsWith("time_capsule") || 
+                    innerEvent.startsWith("knowledge") || 
+                    innerEvent.startsWith("tool_result") ||
+                    innerEvent.startsWith("bot_info") ||
+                    innerEvent.startsWith("system.")) {
+                    log.info("📌 过滤内部事件: {}", innerEvent);
+                    return null;
+                }
+            }
+            
+            // ============================================================
+            // 第三优先级：检查 SSE 事件类型，过滤非消息事件
+            // ============================================================
+            if (eventType != null) {
+                if (eventType.startsWith("time_capsule") || 
+                    eventType.startsWith("knowledge") || 
+                    eventType.startsWith("tool_result") ||
+                    eventType.startsWith("bot_info") ||
+                    eventType.startsWith("system")) {
+                    log.info("📌 过滤SSE事件类型: {}", eventType);
+                    return null;
+                }
+            }
+            
+            log.debug("parseCozeEvent - eventType: {}, root字段: {}", 
+                    eventType != null ? eventType : "null", 
+                    root.has("role") ? "有role" : root.has("content") ? "有content" : root.has("event") ? "有event" : root.has("msg_type") ? "有msg_type" : "其他");
+            
+            // ========== 格式1：标准格式 ==========
+            // data: {"id":"xxx","role":"assistant","type":"answer","content":"你好"}
+            if (root.has("role")) {
+                String role = root.get("role").asText();
+                log.debug("parseCozeEvent - role: {}", role);
                 
-                if ("message".equals(event) && root.has("data")) {
-                    JsonNode dataNode = root.get("data");
-                    logger.debug("[CozeService] data字段内容: {}", dataNode);
+                if ("assistant".equals(role) && root.has("content")) {
+                    String type = root.has("type") ? root.get("type").asText() : "";
+                    log.debug("parseCozeEvent - type: {}", type);
                     
-                    if (dataNode.has("content")) {
-                        JsonNode contentNode = dataNode.get("content");
-                        if (contentNode.isTextual()) {
-                            content = contentNode.asText();
-                        } else if (contentNode.has("text")) {
-                            content = contentNode.get("text").asText();
-                        } else {
-                            content = contentNode.toString();
+                    if ("".equals(type) || "answer".equals(type)) {
+                        String content = extractTextContent(root.get("content"));
+                        if (content != null && !content.isEmpty()) {
+                            log.info("✅ 格式1提取内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                            return content;
                         }
-                    } else if (dataNode.isTextual()) {
-                        content = dataNode.asText();
                     }
                 }
             }
-            else if (root.has("content")) {
-                JsonNode contentNode = root.get("content");
-                if (contentNode.isTextual()) {
-                    content = contentNode.asText();
-                } else if (contentNode.has("text")) {
-                    content = contentNode.get("text").asText();
-                } else {
-                    content = contentNode.toString();
+            
+            // ========== 格式2：嵌套格式（Coze API v3 流式响应）==========
+            // data: {"event":"conversation.message.delta","data":{"content":"你"}}
+            if (root.has("event") && root.has("data")) {
+                String innerEventType = root.get("event").asText();
+                JsonNode innerData = root.get("data");
+                
+                log.debug("parseCozeEvent - 嵌套事件类型: {}", innerEventType);
+                
+                if (innerData.has("role")) {
+                    String role = innerData.get("role").asText();
+                    if ("assistant".equals(role) && innerData.has("content")) {
+                        String type = innerData.has("type") ? innerData.get("type").asText() : "";
+                        if ("".equals(type) || "answer".equals(type)) {
+                            String content = extractTextContent(innerData.get("content"));
+                            if (content != null && !content.isEmpty()) {
+                                log.info("✅ 格式2提取内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                                return content;
+                            }
+                        }
+                    }
                 }
-                logger.debug("[CozeService] 直接解析content字段: {}", content);
-            }
-            else if (root.has("message")) {
-                JsonNode messageNode = root.get("message");
-                if (messageNode.has("content")) {
-                    content = messageNode.get("content").asText();
+                
+                // 直接从嵌套 data 中提取 content（仅当是 conversation.message.delta 事件）
+                if ("conversation.message.delta".equals(innerEventType) && innerData.has("content")) {
+                    String content = extractTextContent(innerData.get("content"));
+                    if (content != null && !content.isEmpty()) {
+                        log.info("✅ 格式2简化提取内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                        return content;
+                    }
                 }
-                logger.debug("[CozeService] 解析message.content字段: {}", content);
-            }
-            else if (root.has("text")) {
-                content = root.get("text").asText();
-            } else if (root.has("answer")) {
-                content = root.get("answer").asText();
-            }
-
-            if (!content.isEmpty()) {
-                logger.debug("[CozeService] 提取到content: {}", content);
-                return "{\"type\":\"answer\",\"content\":\"" + escapeJson(content) + "\"}";
             }
             
-            logger.warn("[CozeService] 未提取到有效content，原始响应: {}", rawData);
-            return "";
+            // ========== 格式3：data字段是字符串化的JSON（内部消息格式）==========
+            if (root.has("data")) {
+                JsonNode dataNode = root.get("data");
+                if (dataNode.isTextual()) {
+                    String dataStr = dataNode.asText();
+                    try {
+                        JsonNode innerRoot = objectMapper.readTree(dataStr);
+                        log.debug("parseCozeEvent - data字段是字符串化JSON，重新解析");
+                        
+                        if (innerRoot.has("role") && "assistant".equals(innerRoot.get("role").asText())) {
+                            String type = innerRoot.has("type") ? innerRoot.get("type").asText() : "";
+                            if ("".equals(type) || "answer".equals(type)) {
+                                if (innerRoot.has("content")) {
+                                    String content = extractTextContent(innerRoot.get("content"));
+                                    if (content != null && !content.isEmpty()) {
+                                        return content;
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if (innerRoot.has("content")) {
+                            String content = extractTextContent(innerRoot.get("content"));
+                            if (content != null && !content.isEmpty()) {
+                                return content;
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.debug("data字段不是字符串化JSON: {}", e.getMessage());
+                    }
+                } else if (dataNode.isObject()) {
+                    // 如果 data 是对象，检查是否有 content 字段
+                    if (dataNode.has("content")) {
+                        String content = extractTextContent(dataNode.get("content"));
+                        if (content != null && !content.isEmpty()) {
+                            log.info("✅ 格式3对象提取内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                            return content;
+                        }
+                    }
+                }
+            }
+            
+            // ========== 格式4：直接提取 content（简单响应）==========
+            if (root.has("content")) {
+                // 检查 type 字段，只保留 answer 类型
+                String type = root.has("type") ? root.get("type").asText() : "";
+                if (!"answer".equals(type)) {
+                    log.info("📌 过滤非answer类型: {}", type);
+                    return null;
+                }
+                
+                if (!root.has("msg_type") || "answer".equals(root.get("msg_type").asText())) {
+                    String content = extractTextContent(root.get("content"));
+                    if (content != null && !content.isEmpty()) {
+                        log.info("✅ 格式4提取内容: {}", content.length() > 100 ? content.substring(0, 100) + "..." : content);
+                        return content;
+                    }
+                }
+            }
+            
+            log.warn("❌ 无法提取内容的消息, eventType: {}, data: {}", eventType, data.length() > 200 ? data.substring(0, 200) + "..." : data);
+            return null;
+            
         } catch (Exception e) {
-            logger.error("[CozeService] 解析Coze响应失败: {}", e.getMessage());
-            logger.debug("[CozeService] 原始响应: {}", rawData);
-            return "";
+            log.warn("JSON 解析失败: {}, eventType: {}, 原始数据: {}", e.getMessage(), eventType, 
+                    data.length() > 200 ? data.substring(0, 200) + "..." : data);
+            return null;
         }
     }
-
+    
     /**
-     * JSON 字符串转义处理
-     * <p>
-     * 避免 content 中的特殊字符（引号、换行等）破坏 JSON 结构
-     *
-     * @param content 需要转义的字符串
-     * @return 转义后的字符串
+     * 从 JsonNode 中提取文本内容
+     * 支持多种 content 格式：
+     * - 直接字符串: "你好"
+     * - 对象格式: {"text": "你好"}
+     * - 数组格式: [{"type": "text", "text": "你好"}]
      */
-    private String escapeJson(String content) {
-        return content.replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t");
+    private String extractTextContent(JsonNode contentNode) {
+        if (contentNode == null) {
+            return null;
+        }
+        
+        if (contentNode.isTextual()) {
+            return contentNode.asText();
+        }
+        
+        if (contentNode.isObject()) {
+            if (contentNode.has("text")) {
+                return contentNode.get("text").asText();
+            }
+            // 某些情况下 content 是 {"type":"text","data":"内容"}
+            if (contentNode.has("data")) {
+                return extractTextContent(contentNode.get("data"));
+            }
+        }
+        
+        if (contentNode.isArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode item : contentNode) {
+                if (item.isTextual()) {
+                    sb.append(item.asText());
+                } else if (item.isObject()) {
+                    if (item.has("text")) {
+                        sb.append(item.get("text").asText());
+                    } else if (item.has("data")) {
+                        sb.append(extractTextContent(item.get("data")));
+                    }
+                }
+            }
+            return sb.toString();
+        }
+        
+        return null;
     }
 
     /**
      * 构建 Coze Chat API 的请求对象
-     * <p>
-     * 按照 Coze API 规范构造请求参数：
-     * - bot_id：智能体 ID
-     * - user_id：用户标识（动态传入，不再硬编码）
-     * - stream：是否启用流式（固定为 true）
-     * - additional_messages：对话消息列表
      *
      * @param botId       智能体 ID
      * @param userId      用户标识（从请求中动态获取）
      * @param userMessage 用户消息内容
+     * @param stream      是否流式
      * @return 构造好的 ChatRequest 对象
      */
-    private ChatRequest buildChatRequest(String botId, String userId, String userMessage) {
+    private ChatRequest buildChatRequest(String botId, String userMessage, boolean stream) {
         ChatRequest request = new ChatRequest();
         request.setBot_id(botId);
-        request.setUser_id(userId);
-        request.setStream(true);
-
+        request.setUser_id("user-" + System.currentTimeMillis());
+        request.setStream(stream);
+        request.setAuto_save_history(false);
+        
         ChatRequest.Message userMsg = new ChatRequest.Message();
         userMsg.setRole("user");
         userMsg.setContent(userMessage);
         userMsg.setContent_type("text");
-
+        
         request.setAdditional_messages(Collections.singletonList(userMsg));
+        try {
+            String requestBody = objectMapper.writeValueAsString(request);
+            log.info("📤 请求体: {}", requestBody.length() > 200 ? requestBody.substring(0, 200) + "..." : requestBody);
+        } catch (Exception e) {
+            log.warn("无法序列化请求体: {}", e.getMessage());
+        }
         return request;
-    }
-
-    /**
-     * 判断熔断是否已触发
-     * <p>
-     * 熔断状态检查逻辑：
-     * 1. 如果 circuitBreakerTime > 0（熔断已触发）
-     * 2. 且当前时间 - 熔断触发时间 < 熔断持续时间
-     * 则返回 true（熔断状态）
-     *
-     * @return true 表示熔断已触发，false 表示正常状态
-     */
-    private boolean isCircuitBreakerOpen() {
-        if (circuitBreakerTime > 0 && System.currentTimeMillis() - circuitBreakerTime < CIRCUIT_BREAKER_DURATION) {
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * 增加错误计数，达到阈值时触发熔断
-     * <p>
-     * 使用原子操作保证线程安全，避免并发问题。
-     * 连续错误达到 ERROR_THRESHOLD（3次）时，记录熔断触发时间。
-     */
-    private void incrementErrorCount() {
-        int current = errorCount.incrementAndGet();
-        if (current >= ERROR_THRESHOLD) {
-            logger.error("[CozeService] 错误次数达到阈值({})，触发熔断", ERROR_THRESHOLD);
-            circuitBreakerTime = System.currentTimeMillis();
-            errorCount.set(0);
-        }
-    }
-
-    /**
-     * 重置熔断状态
-     * <p>
-     * 当成功收到数据时调用：
-     * 1. 递减错误计数（如果有）
-     * 2. 检查熔断是否已到期，到期则重置熔断时间
-     */
-    private void resetCircuitBreaker() {
-        if (errorCount.get() > 0) {
-            errorCount.decrementAndGet();
-        }
-        if (circuitBreakerTime > 0 && System.currentTimeMillis() - circuitBreakerTime >= CIRCUIT_BREAKER_DURATION) {
-            circuitBreakerTime = 0;
-            logger.info("[CozeService] 熔断已恢复");
-        }
-    }
-
-    /**
-     * 构建降级响应
-     * <p>
-     * 当 Coze API 调用失败或熔断触发时，返回友好的降级提示。
-     * 响应格式与正常响应一致，确保前端能正确解析。
-     *
-     * @return 降级响应的 JSON 字符串
-     */
-    private String buildDegradationResponse() {
-        return "{\"type\":\"answer\",\"content\":\"AI服务暂时不可用，请稍后重试\"}";
     }
 }

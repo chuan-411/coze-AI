@@ -426,25 +426,27 @@ const getWordStyle = (idx) => {
 const loadWordCloud = async () => {
   try {
     const res = await axios.get("/api/ai/word-cloud");
-    wordCloud.value = res.data.data;
+    wordCloud.value = res.data.data || [];
   } catch (e) {
     console.error("加载词云失败:", e);
+    wordCloud.value = [];
   }
 };
 
 const loadRecommendations = async () => {
   try {
     const res = await axios.get("/api/ai/recommendations");
-    recommendations.value = res.data.data;
+    recommendations.value = res.data.data || [];
   } catch (e) {
     console.error("加载推荐失败:", e);
+    recommendations.value = [];
   }
 };
 
 const loadQuickStarts = async () => {
   try {
     const res = await axios.get("/api/ai/quick-starts");
-    quickStarts.value = res.data.data;
+    quickStarts.value = res.data.data || [];
   } catch (e) {
     console.error("加载快速开始失败:", e);
   }

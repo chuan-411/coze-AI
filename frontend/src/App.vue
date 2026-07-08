@@ -56,9 +56,8 @@
             <el-menu-item index="/">首页</el-menu-item>
             <!-- 搜索：所有用户可见，用于搜索餐厅 -->
             <el-menu-item index="/search">搜索</el-menu-item>
-            <!-- AI助手：所有用户可见，提供智能美食推荐和问答功能 -->
-            <el-menu-item index="/chat">AI助手</el-menu-item>
-            <!-- 个人中心：仅登录后可见 -->
+            <!-- 只有登录后才显示“个人中心” -->
+            <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
             <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
           </template>
         </el-menu>
@@ -82,8 +81,6 @@
         <router-view />
       </el-main>
     </el-container>
-
-    <!-- ❌ 全局 AI 助手已删除 -->
   </div>
 </template>
 
@@ -149,9 +146,9 @@ const activeMenu = computed(() => route.path);
  * - 普通用户（含未登录）→ /
  */
 const goHome = () => {
-  if (userRole.value === 'manager') {
+  if (userRole.value === "manager") {
     router.push("/admin");
-  } else if (userRole.value === 'boss') {
+  } else if (userRole.value === "boss") {
     router.push("/owner");
   } else {
     router.push("/");
@@ -168,17 +165,14 @@ const goLogin = () => router.push("/login");
 const handleMenuSelect = (index) => router.push(index);
 /**
  * 退出登录
- * 调用 Pinia Store 的 logout 方法，自动处理：
- * 1. 清空响应式 user 对象
- * 2. 清除 localStorage 中的 token 和 user 信息
- * 3. 提示用户
- * 4. 跳转到登录页
- *
- * 【优化说明】
- * 原代码使用 window.location.reload() 强制刷新页面，体验不佳。
- * 现在使用 Pinia 管理用户状态，logout() 会自动清空响应式状态，
- * 导航栏会自动从「头像+用户名+退出」切换为「登录按钮」，
- * 路由守卫会在跳转时正确判断无 token 状态，无需硬刷新。
+ * 手动处理登出逻辑：
+ * 1. 清除 localStorage 中的 token
+ * 2. 清除 localStorage 中的 refreshToken
+ * 3. 清除 localStorage 中的用户信息
+ * 4. 清空响应式 user 对象
+ * 5. 提示用户
+ * 6. 跳转到登录页
+ * 7. 延迟刷新页面，确保跳转完成
  */
 const logout = () => {
   // 清除 Access Token
@@ -187,9 +181,14 @@ const logout = () => {
   localStorage.removeItem("refreshToken");
   // 清除用户信息
   localStorage.removeItem("user");
+  // 清空响应式 user 对象
   user.value = null;
   ElMessage.success("已退出");
   router.push("/login");
+  // 延迟执行刷新，确保跳转完成
+  setTimeout(() => {
+    window.location.reload();
+  }, 300);
 };
 </script>
 

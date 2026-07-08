@@ -17,142 +17,28 @@
  *   import request from '@/utils/request'
  *   const response = await request.get('/users/profile')
  */
-import axios from "axios";
+import axios from 'axios'
 
-// ======================== 重复请求取消机制 ========================
-
-/**
- * 用于存储当前正在进行的请求
- * Key: 请求标识（由 method + url + 请求参数拼接而成）
- * Value: CancelToken 的 cancel 函数，用于取消请求
- */
-const pendingRequests = new Map();
-
-/**
- * 生成请求唯一标识
- *
- * 【设计说明】
- * 请求标识需要能够区分不同的请求，同时对于完全相同的请求（同一接口、同一参数）应该返回相同的标识。
- *
- * 【生成规则】
- * 标识格式：{method}_{url}_{请求参数序列化}
- * - method: 请求方法（GET/POST/PUT/DELETE等），转为大写
- * - url: 请求路径（如 /api/users/profile）
- * - 请求参数序列化：GET 请求使用 URL 参数，POST/PUT 请求使用请求体（JSON 序列化）
- *
- * 【注意事项】
- * 1. 对于 GET 请求，参数通常在 URL 中，需要将 URL 参数也纳入标识计算
- * 2. 对于 POST/PUT 请求，参数在请求体中，需要序列化请求体
- * 3. 请求头中的 Token 不参与标识计算（同一用户的相同请求应视为重复）
- *
- * @param {Object} config - Axios 请求配置对象
- * @returns {string} 请求唯一标识
- */
-const generateRequestKey = (config) => {
-  // 获取请求方法，转为大写（GET/POST/PUT/DELETE）
-  const method = config.method?.toUpperCase() || "GET";
-  // 获取请求完整路径（包含 baseURL）
-  const url = config.url || "";
-
-  // 根据请求方法处理参数
-  let params = "";
-  if (method === "GET") {
-    // GET 请求：参数在 params 中或 URL 查询字符串中
-    if (config.params) {
-      // 将 params 对象转为排序后的字符串，确保相同参数不同顺序生成相同标识
-      params = JSON.stringify(
-        Object.keys(config.params)
-          .sort()
-          .reduce((acc, key) => {
-            acc[key] = config.params[key];
-            return acc;
-          }, {}),
-      );
-    } else if (config.url?.includes("?")) {
-      // 如果 URL 中包含查询字符串，提取并排序
-      const queryString = config.url.split("?")[1];
-      const queryParams = new URLSearchParams(queryString);
-      const sortedParams = new URLSearchParams(
-        Array.from(queryParams.entries()).sort(),
-      );
-      params = sortedParams.toString();
-    }
-  } else {
-    // POST/PUT/DELETE 等请求：参数在 data 中
-    if (config.data) {
-      // 将 data 对象转为排序后的字符串
-      params = JSON.stringify(
-        Object.keys(config.data)
-          .sort()
-          .reduce((acc, key) => {
-            acc[key] = config.data[key];
-            return acc;
-          }, {}),
-      );
-    }
-  }
-
-  // 拼接生成唯一标识
-  return `${method}_${url}_${params}`;
-};
-
-/**
- * 添加请求到待取消列表
- *
- * 在请求发送前，将该请求的 cancel 函数存储起来，以便后续相同请求可以取消它。
- *
- * @param {Object} config - Axios 请求配置对象
- */
-const addPendingRequest = (config) => {
-  // 生成请求唯一标识
-  const requestKey = generateRequestKey(config);
-
-  // 为请求创建 CancelToken
-  config.cancelToken =
-    config.cancelToken ||
-    new axios.CancelToken((cancel) => {
-      // 将 cancel 函数存入 pendingRequests
-      pendingRequests.set(requestKey, cancel);
-    });
-};
-
-/**
- * 移除请求从待取消列表
- *
- * 在请求完成（成功或失败）后，将该请求从 pendingRequests 中移除，释放资源。
- *
- * @param {Object} config - Axios 请求配置对象
- */
-const removePendingRequest = (config) => {
-  // 生成请求唯一标识
-  const requestKey = generateRequestKey(config);
-
-  // 从 pendingRequests 中删除该请求
-  pendingRequests.delete(requestKey);
-};
-
-/**
- * 取消重复请求
- *
- * 当检测到相同的请求正在进行时，取消之前的请求，并从待取消列表中移除。
- *
- * @param {Object} config - Axios 请求配置对象
- */
-const cancelPendingRequest = (config) => {
-  // 生成请求唯一标识
-  const requestKey = generateRequestKey(config);
-
-  // 检查是否存在相同的请求正在进行
-  if (pendingRequests.has(requestKey)) {
-    // 获取之前请求的 cancel 函数并执行，取消该请求
-    const cancel = pendingRequests.get(requestKey);
-    cancel(`已取消重复请求: ${requestKey}`);
-
-    // 从待取消列表中移除已取消的请求
-    pendingRequests.delete(requestKey);
-  }
-};
-
+const sanitizeInput = (str) => {
+  if (!str) return ''
+  let result = str.trim()
+  
+  // 第一步：移除危险标签和脚本
+  result = result.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+  result = result.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '')
+  result = result.replace(/javascript:/gi, '')
+  result = result.replace(/on\w+\s*=\s*["'].*?["']/gi, '')
+  
+  // 第二步：HTML实体转义，防止XSS攻击
+  // 转义顺序很重要：先转义 &，防止其他转义字符被二次转义
+  result = result.replace(/&/g, '&amp;')
+  result = result.replace(/</g, '&lt;')
+  result = result.replace(/>/g, '&gt;')
+  result = result.replace(/"/g, '&quot;')
+  result = result.replace(/'/g, '&#39;')
+  
+  return result
+}
 // ======================== 创建 Axios 实例 ========================
 
 /**
@@ -270,170 +156,32 @@ const isInWhiteList = (url) => {
  * - 防抖失效或未配置的场景
  * - 未登录用户访问公开页面（如首页、搜索页、公告列表）
  */
-instance.interceptors.request.use(
-  (config) => {
-    // 步骤1：取消重复请求（如果存在相同请求正在进行）
-    cancelPendingRequest(config);
-
-    // 步骤2：将当前请求添加到待取消列表
-    addPendingRequest(config);
-
-    // 步骤3：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
-    const requestUrl = config.url || "";
-    if (!isInWhiteList(requestUrl)) {
-      // 从 localStorage 读取 JWT Token
-      const token = localStorage.getItem("token");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+instance.interceptors.request.use(config => {
+    const token = localStorage.getItem('token')
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`
     }
 
-    return config;
-  },
-  (error) => {
-    // 请求发送失败时，确保清理待取消列表中的请求
-    if (error.config) {
-      removePendingRequest(error.config);
-    }
-    return Promise.reject(error);
-  },
-);
-
-// ======================== Token 刷新机制 ========================
-
-/**
- * 是否正在刷新 Token 的标志
- * 用于防止多个并发请求同时触发刷新，造成资源浪费
- */
-let isRefreshing = false
-
-/**
- * 存储等待刷新完成后重新发起的请求队列
- * 当 Token 正在刷新时，其他请求会被暂存到这个队列中
- */
-let requestsQueue = []
-
-/**
- * 刷新 Token 的函数
- * 
- * 【流程说明】
- * 1. 从 localStorage 获取 Refresh Token
- * 2. 调用后端 /api/auth/refresh 接口刷新 Token
- * 3. 成功：更新 localStorage 中的 Token，执行等待队列中的请求
- * 4. 失败：清除所有认证信息，跳转登录页
- * 
- * @returns {Promise} Promise 对象，resolve 时表示刷新成功
- */
-const refreshToken = async () => {
-    try {
-        // 1. 获取 Refresh Token
-        const refreshToken = localStorage.getItem('refreshToken')
-        if (!refreshToken) {
-            throw new Error('未找到 Refresh Token')
-        }
-        
-        // 2. 创建原始 axios 实例（不使用拦截器，避免递归调用）
-        const baseAxios = axios.create({
-            baseURL: '/api',
-            timeout: 10000
-        })
-        
-        // 3. 调用刷新接口（携带 Refresh Token）
-        const response = await baseAxios.post(
-            '/auth/refresh',
-            {},
-            {
-                headers: {
-                    Authorization: `Bearer ${refreshToken}`
-                }
+    if (config.params) {
+        for (const key in config.params) {
+            if (typeof config.params[key] === 'string') {
+                config.params[key] = sanitizeInput(config.params[key])
             }
-        )
-        
-        // 4. 检查刷新结果
-        if (response.data.code === 200) {
-            const { token, refreshToken: newRefreshToken } = response.data.data
-            
-            // 更新 localStorage 中的 Token
-            localStorage.setItem('token', token)
-            localStorage.setItem('refreshToken', newRefreshToken)
-            
-            console.log('Token 刷新成功')
-            return Promise.resolve()
-        } else {
-            throw new Error(response.data.message || 'Token 刷新失败')
         }
-    } catch (error) {
-        console.error('Token 刷新失败:', error.message)
-        return Promise.reject(error)
     }
-}
 
-/**
- * 处理 Token 过期后的请求重试
- * 
- * 【流程说明】
- * 1. 如果正在刷新 Token，将请求加入等待队列
- * 2. 如果没有正在刷新，触发刷新流程
- * 3. 刷新成功后，更新请求的 Authorization 头并重新发起请求
- * 4. 刷新失败，跳转登录页
- * 
- * @param {Object} config - 原始请求的配置对象
- * @returns {Promise} Promise 对象，resolve 时表示请求成功
- */
-const handleTokenRefresh = async (config) => {
-    // 如果正在刷新 Token，将请求加入等待队列
-    if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-            requestsQueue.push({ config, resolve, reject })
-        })
+    if (config.data && typeof config.data === 'object') {
+        for (const key in config.data) {
+            if (typeof config.data[key] === 'string') {
+                config.data[key] = sanitizeInput(config.data[key])
+            }
+        }
     }
-    
-    // 标记正在刷新
-    isRefreshing = true
-    
-    try {
-        // 执行刷新 Token
-        await refreshToken()
-        
-        // 刷新成功后，更新请求的 Authorization 头
-        config.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
-        
-        // 重新发起当前请求
-        const response = await axios(config)
-        
-        // 执行等待队列中的请求
-        requestsQueue.forEach(({ config: queuedConfig, resolve, reject }) => {
-            // 更新队列中请求的 Authorization 头
-            queuedConfig.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
-            
-            // 重新发起请求
-            axios(queuedConfig)
-                .then(resolve)
-                .catch(reject)
-        })
-        
-        // 清空等待队列
-        requestsQueue = []
-        
-        return response
-    } catch (error) {
-        // 刷新失败，清空等待队列
-        requestsQueue = []
-        
-        // 清除所有认证信息
-        localStorage.removeItem('token')
-        localStorage.removeItem('refreshToken')
-        localStorage.removeItem('user')
-        
-        // 跳转登录页
-        window.location.href = '/login'
-        
-        return Promise.reject(error)
-    } finally {
-        // 标记刷新完成
-        isRefreshing = false
-    }
-}
+
+    return config
+}, error => {
+    return Promise.reject(error)
+})
 
 // ======================== 响应拦截器 ========================
 
@@ -465,20 +213,12 @@ const handleTokenRefresh = async (config) => {
  * - 取消请求的错误也会进入此拦截器，需要正确处理（不会触发 401）。
  * - 刷新接口本身不经过拦截器，避免递归调用。
  */
-instance.interceptors.response.use(
-  (response) => {
-    // 请求成功完成，从待取消列表中移除
-    removePendingRequest(response.config);
-
-    // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
-    return response;
-  },
-  async (error) => {
-    // 请求失败（包括取消请求、网络错误、HTTP 错误等），从待取消列表中移除
-    if (error.config) {
-      removePendingRequest(error.config);
+instance.interceptors.response.use(response => {
+    if (response.data && response.data.data === null) {
+        response.data.data = []
     }
-
+    return response
+}, error => {
     // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
     if (error.response && error.response.status === 401) {
       // 检查是否有 Refresh Token

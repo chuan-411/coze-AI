@@ -195,7 +195,12 @@ CREATE TABLE `restaurant` (
   `business_status` int DEFAULT '1' COMMENT '营业状态：0-休息中，1-营业中',
   `open_time` varchar(20) DEFAULT '10:00:00' COMMENT '开始营业时间',
   `close_time` varchar(20) DEFAULT '22:00:00' COMMENT '结束营业时间',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_restaurant_city` (`city`),
+  KEY `idx_restaurant_category` (`category`),
+  KEY `idx_restaurant_rating` (`rating`),
+  KEY `idx_restaurant_user_id` (`user_id`),
+  KEY `idx_restaurant_create_time` (`create_time`)
 ) ENGINE=InnoDB AUTO_INCREMENT=70 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -225,7 +230,8 @@ CREATE TABLE `review` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评论时间',
   PRIMARY KEY (`id`),
   KEY `idx_restaurant_id` (`restaurant_id`),
-  KEY `idx_user_id` (`user_id`)
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_review_create_time` (`create_time`)
 ) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='餐厅评论表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -293,7 +299,10 @@ CREATE TABLE `user` (
   `role` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'user' COMMENT '角色: user/boss/manager',
   `audit_status` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT 'pending' COMMENT '审核状态: pending-待审核, approved-已通过, rejected-已拒绝',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_username` (`username`)
+  UNIQUE KEY `uk_username` (`username`),
+  KEY `idx_user_role` (`role`),
+  KEY `idx_user_audit_status` (`audit_status`),
+  KEY `idx_user_is_deleted` (`is_deleted`)
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 

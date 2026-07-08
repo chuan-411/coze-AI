@@ -1,9 +1,12 @@
 package com.example.foodrecommend.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.client.WebClient;
+
 
 /**
  * Coze AI 平台客户端配置类
@@ -18,18 +21,11 @@ import org.springframework.web.reactive.function.client.WebClient;
 @Configuration
 public class CozeConfig {
 
-    /**
-     * Coze API 的基础 URL，从配置文件（application.yml）中读取
-     */
+    private static final Logger log = LoggerFactory.getLogger(CozeConfig.class);
+
     @Value("${coze.api.base-url}")
     private String baseUrl;
 
-    /**
-     * Coze API 的个人访问令牌（PAT），用于身份认证
-     * <p>
-     * 在 Coze 平台生成，作为 Bearer Token 放在请求头中。
-     * 支持通过环境变量 COZE_PAT 覆盖配置文件中的默认值。
-     */
     @Value("${coze.api.pat}")
     private String pat;
 
@@ -37,21 +33,27 @@ public class CozeConfig {
      * 创建用于调用 Coze API 的 WebClient Bean
      * <p>
      * 该 Bean 配置了：
-     * 1. 基础 URL（所有请求的前缀，如 https://api.coze.cn）
-     * 2. 默认请求头 Authorization（Bearer Token 认证）
-     * 3. 默认请求头 Content-Type（application/json）
-     * <p>
-     * 使用方式：在需要调用 Coze API 的服务类（如 CozeService）中注入该 WebClient 实例，
+     * - 基础 URL（所有请求的前缀）
+     * - 默认请求头 Authorization（Bearer Token 认证）
+     * - 默认请求头 Content-Type（application/json）
+     * - 超时配置（连接超时、读取超时）
+     *
+     * 使用方式：在需要调用 Coze API 的服务类中注入该 WebClient 实例，
      * 然后使用其方法（如 post()、get()）发起请求。
      *
      * @return 配置好的 WebClient 实例
      */
     @Bean
     public WebClient cozeWebClient() {
+        if (pat == null || pat.trim().isEmpty()) {
+            log.warn("Coze API PAT 未配置！AI 智能体功能将无法正常工作。请在 application.yml 中设置 coze.api.pat 属性。");
+        }
+        
         return WebClient.builder()
-                .baseUrl(baseUrl)                              // 设置基础 URL
-                .defaultHeader("Authorization", "Bearer " + pat) // 添加认证头
-                .defaultHeader("Content-Type", "application/json") // 设置 JSON 格式
+                .baseUrl(baseUrl)
+                .defaultHeader("Authorization", "Bearer " + (pat != null ? pat : ""))
+                .defaultHeader("Content-Type", "application/json")
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
                 .build();
     }
 }

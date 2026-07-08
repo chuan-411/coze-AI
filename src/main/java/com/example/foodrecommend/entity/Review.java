@@ -40,8 +40,4 @@ public class Review {
     @TableField(exist = false)
     @Schema(description = "餐厅名（关联字段）", example = "海底捞")
     private String restaurantName;
-
-    @TableLogic
-    @Schema(description = "是否删除（0-正常，1-删除）", example = "0")
-    private Integer isDeleted;
 }

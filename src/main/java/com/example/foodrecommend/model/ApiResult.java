@@ -81,23 +81,33 @@ public class ApiResult<T> {
     public static <T> ApiResult<T> error(String message) {
         return new ApiResult<>(500, message, null);
     }
-
     /**
-     * 创建失败响应（自定义状态码）
-     * 
-     * 允许自定义状态码，用于特定的错误场景：
-     * - 401：未授权（Token 过期或无效）
-     * - 403：禁止访问（权限不足）
-     * - 404：资源不存在
-     * - 400：请求参数错误
-     * - 500：服务器内部错误（默认）
+     * 创建失败响应（包含自定义状态码和消息）
      *
-     * @param code    状态码
-     * @param message 错误描述
-     * @param <T>     数据类型
+     * @param code    状态码（如 400、404 等）
+     * @param message 错误描述（如 "参数错误"、"资源不存在"）
+     * @param <T>     数据类型（通常为 Void，因为失败时无数据）
      * @return ApiResult<T> 失败响应对象（data 为 null）
      */
     public static <T> ApiResult<T> error(int code, String message) {
         return new ApiResult<>(code, message, null);
+    }
+    /**
+    * 创建失败响应（自定义状态码、消息和数据）
+    * 
+    * 在错误场景下仍需要返回部分数据时使用，例如：
+    * - 参数校验失败时返回字段错误详情
+    * - 部分失败时返回已处理的数据和错误信息
+    * 
+    * 注意：一般错误场景下不建议携带数据，仅当业务需要时才使用。
+    * 
+    * @param code    自定义状态码
+    * @param message 错误描述
+    * @param data    错误时附加的数据（如字段错误列表）
+    * @param <T>     数据类型
+    * @return ApiResult<T> 失败响应对象
+    */
+    public static <T> ApiResult<T> error(int code, String message, T data) {
+        return new ApiResult<>(code, message, data);
     }
 }

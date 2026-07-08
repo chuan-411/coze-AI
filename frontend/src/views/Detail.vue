@@ -470,7 +470,8 @@ const loadReviews = async () => {
   try {
     const res = await axios.get(`/reviews/restaurant/${restaurantId.value}`)
     if (res.data.code === 200) {
-      reviews.value = res.data.data || []
+      const pageData = res.data.data || {}
+      reviews.value = pageData.records || []
     }
   } catch (error) {
     console.error('加载评论失败', error)

@@ -48,4 +48,10 @@ public class User {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     @Schema(description = "更新时间", example = "2026-07-01T12:00:00")
     private LocalDateTime updateTime;
+
+    @Schema(description = "登录失败次数", example = "0")
+    private Integer failCount;
+
+    @Schema(description = "账号锁定时间（为空表示未锁定）", example = "2026-07-01T12:00:00")
+    private LocalDateTime lockTime;
 }
