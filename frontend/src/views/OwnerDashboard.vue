@@ -630,13 +630,13 @@ const initRevenueChart = () => {
       formatter: '{b}<br/>营收: ¥{c}'
     },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'category', data: revenueTrend.value?.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
+    xAxis: { type: 'category', data: revenueTrend.value.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
     yAxis: { type: 'value', axisLine: { lineStyle: { color: '#ddd' } } },
     series: [{
       name: '营收',
       type: 'line',
       smooth: true,
-      data: revenueTrend.value?.data ? revenueTrend.value.data.map(v => Number(v)) : [],
+      data: revenueTrend.value.data ? revenueTrend.value.data.map(v => Number(v)) : [],
       lineStyle: { color: '#e67e22', width: 3 },
       itemStyle: { color: '#e67e22' },
       areaStyle: {
@@ -663,14 +663,14 @@ const initOrderChart = () => {
     tooltip: { trigger: 'axis' },
     legend: { data: ['订单数', '客单价'], top: 0 },
     grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
-    xAxis: { type: 'category', data: orderTrendData.value?.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
+    xAxis: { type: 'category', data: orderTrendData.value.labels || [], axisLine: { lineStyle: { color: '#ddd' } } },
     yAxis: [
       { type: 'value', name: '订单数', position: 'left', axisLine: { lineStyle: { color: '#3498db' } } },
       { type: 'value', name: '客单价(¥)', position: 'right', axisLine: { lineStyle: { color: '#e67e22' } } }
     ],
     series: [
-      { name: '订单数', type: 'bar', data: orderTrendData.value?.orderCount || [], itemStyle: { color: '#3498db' } },
-      { name: '客单价', type: 'line', yAxisIndex: 1, smooth: true, data: orderTrendData.value?.avgOrderValue ? orderTrendData.value.avgOrderValue.map(v => Number(v)) : [], lineStyle: { color: '#e67e22', width: 2 }, itemStyle: { color: '#e67e22' } }
+      { name: '订单数', type: 'bar', data: orderTrendData.value.orderCount || [], itemStyle: { color: '#3498db' } },
+      { name: '客单价', type: 'line', yAxisIndex: 1, smooth: true, data: orderTrendData.value.avgOrderValue ? orderTrendData.value.avgOrderValue.map(v => Number(v)) : [], lineStyle: { color: '#e67e22', width: 2 }, itemStyle: { color: '#e67e22' } }
     ]
   }
   orderChart.setOption(option)

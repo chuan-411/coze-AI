@@ -16,19 +16,33 @@
  *    不匹配则重定向至对应角色的首页。
  */
 import { createRouter, createWebHistory } from "vue-router";
-// 路由懒加载：使用动态导入代替静态导入，减少首屏加载时间
-const Home = () => import("../views/Home.vue");
-const Login = () => import("../views/Login.vue");
-const ChatView = () => import("../views/ChatView.vue");
-const Profile = () => import("../views/Profile.vue");
-const Search = () => import("../views/Search.vue");
-const Detail = () => import("../views/Detail.vue");
-const AdminDashboard = () => import("../views/AdminDashboard.vue");
-const OwnerDashboard = () => import("../views/OwnerDashboard.vue");
-const NoticeDetail = () => import("../views/NoticeDetail.vue");
-const NoticeList = () => import("../views/NoticeList.vue");
-const Favorites = () => import("../views/Favorites.vue");
-const Reviews = () => import("../views/Reviews.vue");
+
+// ======================== 路由懒加载说明 ========================
+/**
+ * 路由懒加载（Route Lazy Loading）
+ * 
+ * 【原理】
+ * 传统的静态导入（import Component from './Component.vue'）会在应用初始化时
+ * 将所有组件打包到一个 JS 文件中，导致首屏加载时间过长。
+ * 
+ * 路由懒加载通过动态导入（() => import('./Component.vue')）实现按需加载：
+ * - 只有当用户访问该路由时，对应的组件代码才会被异步加载
+ * - 打包工具（Vite/Rollup）会将每个懒加载的组件分割成独立的 chunk 文件
+ * - 首屏只需加载核心路由（首页、登录页等），大幅减少初始加载体积
+ * 
+ * 【语法】
+ * component: () => import('../views/Home.vue')
+ * 
+ * 【优化效果】
+ * 1. 首屏加载时间缩短（只加载必要的组件）
+ * 2. 减少首屏 JS 文件体积
+ * 3. 提升用户体验，特别是移动端和网络较差的环境
+ * 
+ * 【注意事项】
+ * 1. 懒加载会增加路由切换时的网络请求（首次访问时）
+ * 2. 可结合 Vue Router 的 prefetch 预加载策略优化常用路由
+ * 3. Vite 默认会对动态导入进行代码分割，无需额外配置
+ */
 
 // ======================== 路由定义 ========================
 /**

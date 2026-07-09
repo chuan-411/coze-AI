@@ -134,8 +134,10 @@
             class="rank-item"
             @click="goDetail(r.id)"
           >
-            <div class="rank-index" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</div>
-            <img v-lazy="getImage(r)" :alt="r.name" class="rank-img" />
+            <div class="rank-index" :class="'rank-' + (idx + 1)">
+              {{ idx + 1 }}
+            </div>
+            <img :src="getImage(r)" :alt="r.name" class="rank-img" />
             <div class="rank-info">
               <div class="rank-name">{{ r.name }}</div>
               <div class="rank-meta">
@@ -163,8 +165,10 @@
             class="rank-item"
             @click="goDetail(r.id)"
           >
-            <div class="rank-index" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</div>
-            <img v-lazy="getImage(r)" :alt="r.name" class="rank-img" />
+            <div class="rank-index" :class="'rank-' + (idx + 1)">
+              {{ idx + 1 }}
+            </div>
+            <img :src="getImage(r)" :alt="r.name" class="rank-img" />
             <div class="rank-info">
               <div class="rank-name">{{ r.name }}</div>
               <div class="rank-meta">
@@ -266,7 +270,11 @@
               @click="openShop(shop)"
             >
               <span class="map-shop-idx">{{ shop.index }}</span>
-              <img v-lazy="getImage(shop)" :alt="shop.name" class="map-shop-img" />
+              <img
+                :src="getImage(shop)"
+                :alt="shop.name"
+                class="map-shop-img"
+              />
               <div class="map-shop-info">
                 <div class="map-shop-header">
                   <span class="map-shop-name">{{ shop.name }}</span>
@@ -410,10 +418,7 @@ const totalCities = ref(0);
 // ===== 通知公告 =====
 const notices = ref([]);
 const latestNotice = computed(() => {
-  // 确保 notices.value 是数组
-  if (!Array.isArray(notices.value) || notices.value.length === 0) {
-    return null
-  }
+  if (!Array.isArray(notices.value) || notices.value.length === 0) return null;
   return notices.value.reduce((latest, notice) => {
     return !latest ||
       (notice.createTime && notice.createTime > latest.createTime)
@@ -476,13 +481,76 @@ const openShop = (shop) => {
   router.push(`/restaurant/${shop.id}`);
 };
 
-const currentSeason = ref({
-  name: '',
-  emoji: '',
-  title: '',
-  desc: '',
-  items: []
-})
+// ============================================================
+// 季节数据（根据当前月份自动计算）
+// ============================================================
+const currentMonth = new Date().getMonth() + 1;
+const currentSeason = computed(() => getSeasonByMonth(currentMonth));
+
+function getSeasonByMonth(m) {
+  if (m >= 3 && m <= 5) {
+    return {
+      name: "春季 · 三月至五月",
+      emoji: "🌱",
+      title: "万物尝鲜 · 清淡开胃",
+      desc: "春回大地，食材鲜嫩上市，宜食清淡、养肝明目之味。",
+      items: [
+        { icon: "🥟", name: "东北饺子", reason: "初春野菜入馅，鲜香解腻" },
+        {
+          icon: "🍲",
+          name: "浙菜腌笃鲜",
+          reason: "春笋 + 鲜肉，慢炖出汤中极品",
+        },
+        { icon: "🥗", name: "日料刺身", reason: "鱼类正肥，生食营养更完整" },
+        { icon: "🍵", name: "粤菜靓汤", reason: "温补清润，适合春夏过渡" },
+      ],
+    };
+  }
+  if (m >= 6 && m <= 8) {
+    return {
+      name: "夏季 · 六月至八月",
+      emoji: "☀️",
+      title: "清凉解暑 · 轻食低卡",
+      desc: "夏季炎热，宜食清淡爽口、低热量菜品，补水消暑两不误。",
+      items: [
+        { icon: "🥗", name: "轻食沙拉", reason: "低卡路里高纤维，减脂首选" },
+        { icon: "🍜", name: "西北凉面", reason: "清爽开胃，炎热天一口回魂" },
+        { icon: "🍣", name: "日料寿司", reason: "冷食 + 清爽，夏天最爱的日料" },
+        { icon: "🍧", name: "粤式糖水", reason: "清热润肺，饭后甜品不二之选" },
+      ],
+    };
+  }
+  if (m >= 9 && m <= 11) {
+    return {
+      name: "秋季 · 九月至十一月",
+      emoji: "🍂",
+      title: "贴秋膘 · 温补肥美",
+      desc: "秋高气爽，膏蟹肥美，正是进补好时节，粤菜、湘菜、川菜正当季。",
+      items: [
+        { icon: "🦀", name: "粤式大闸蟹", reason: "膏黄肥美，金秋第一美味" },
+        { icon: "🌶️", name: "湘味小炒", reason: "微凉秋夜，辣得刚刚好" },
+        { icon: "🥘", name: "川菜毛血旺", reason: "开胃暖身，秋冬人气菜品" },
+        { icon: "🍛", name: "北京烤鸭", reason: "皮酥肉嫩，最适合团聚时节" },
+      ],
+    };
+  }
+  return {
+    name: "冬季 · 十二月至二月",
+    emoji: "❄️",
+    title: "暖胃暖心 · 火锅最盛",
+    desc: "寒风凛冽，火锅正当时，热汤、焖煮、炖煲齐上阵，驱寒进补首选。",
+    items: [
+      { icon: "🍲", name: "海底捞火锅", reason: "热辣汤底，冬日聚餐人气王" },
+      { icon: "🥘", name: "老四川火锅", reason: "牛油麻辣，暖到胃里的正宗味" },
+      {
+        icon: "🍜",
+        name: "潮汕牛肉火锅",
+        reason: "清汤鲜甜，冬日健康火锅首选",
+      },
+      { icon: "🍚", name: "北京铜锅涮肉", reason: "传统炭锅，羊肉涮得刚刚好" },
+    ],
+  };
+}
 
 // ============================================================
 // 季节折线图 (ECharts)
@@ -650,17 +718,20 @@ const loadRankings = async () => {
   } catch (e) {
     console.error("加载排行榜失败", e);
   }
-}
+};
+// 加载附近餐厅地图数据（根据用户城市）
 const loadNearbyMap = async () => {
   try {
-    let city = ''
-    const userStr = localStorage.getItem('user')
+    // 尝试从 localStorage 获取用户城市
+    let city = "";
+    const userStr = localStorage.getItem("user");
     if (userStr) {
       const userInfo = JSON.parse(userStr);
       if (userInfo.preferCity) {
         city = userInfo.preferCity;
       }
     }
+    // 若未找到，尝试请求 /user/profile
     if (!city) {
       const token = localStorage.getItem("token");
       if (token) {
@@ -683,64 +754,7 @@ const loadNearbyMap = async () => {
   } catch (e) {
     console.error("加载附近店铺失败", e);
   }
-}
-
-const loadSeasonRecommendation = async () => {
-  try {
-    const res = await axios.get('/season/recommendation')
-    if (res.data.code === 200 && res.data.data) {
-      currentSeason.value = res.data.data
-    }
-  } catch (e) {
-    console.error('加载季节推荐失败', e)
-    const m = new Date().getMonth() + 1
-    if (m >= 3 && m <= 5) {
-      currentSeason.value = {
-        name: '春季 · 三月至五月',
-        emoji: '🌱',
-        title: '万物尝鲜 · 清淡开胃',
-        desc: '春回大地，食材鲜嫩上市，宜食清淡、养肝明目之味。',
-        items: [
-          { icon: '🥟', name: '东北饺子', reason: '初春野菜入馅，鲜香解腻' },
-          { icon: '🍲', name: '浙菜腌笃鲜', reason: '春笋 + 鲜肉，慢炖出汤中极品' }
-        ]
-      }
-    } else if (m >= 6 && m <= 8) {
-      currentSeason.value = {
-        name: '夏季 · 六月至八月',
-        emoji: '☀️',
-        title: '清凉解暑 · 轻食低卡',
-        desc: '夏季炎热，宜食清淡爽口、低热量菜品。',
-        items: [
-          { icon: '🥗', name: '轻食沙拉', reason: '低卡路里高纤维，减脂首选' },
-          { icon: '🍜', name: '西北凉面', reason: '清爽开胃，炎热天一口回魂' }
-        ]
-      }
-    } else if (m >= 9 && m <= 11) {
-      currentSeason.value = {
-        name: '秋季 · 九月至十一月',
-        emoji: '🍂',
-        title: '贴秋膘 · 温补肥美',
-        desc: '秋高气爽，膏蟹肥美，正是进补好时节。',
-        items: [
-          { icon: '🦀', name: '粤式大闸蟹', reason: '膏黄肥美，金秋第一美味' },
-          { icon: '🌶️', name: '湘味小炒', reason: '微凉秋夜，辣得刚刚好' }
-        ]
-      }
-    } else {
-      currentSeason.value = {
-        name: '冬季 · 十二月至二月',
-        emoji: '❄️',
-        title: '暖胃暖心 · 火锅最盛',
-        desc: '寒风凛冽，火锅正当时，驱寒进补首选。',
-        items: [
-          { icon: '🍲', name: '海底捞火锅', reason: '热辣汤底，冬日聚餐人气王' },
-          { icon: '🥘', name: '老四川火锅', reason: '牛油麻辣，暖到胃里的正宗味' }
-        ]
-      }
-    }
-  }
-}
+};
 
 // ============================================================
 // 季节趋势图表（ECharts）
@@ -838,19 +852,9 @@ const initCharts = async () => {
   await loadSeasonalTrend();
 };
 
-// 防抖函数：延迟执行，避免频繁触发
-const debounce = (fn, delay) => {
-  let timer = null
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), delay)
-  }
-}
-
-// 窗口resize处理（带防抖，200ms延迟）
-const handleResize = debounce(() => {
-  seasonChartInstance?.resize()
-}, 200)
+const handleResize = () => {
+  seasonChartInstance?.resize();
+};
 
 // ============================================================
 // 用户建议提交
@@ -914,17 +918,14 @@ const submitSuggestion = async () => {
 // 生命周期钩子
 // ============================================================
 onMounted(async () => {
-  await Promise.all([
-    loadStats(),
-    loadNotices(),
-    loadNewDishes(),
-    loadRankings(),
-    loadNearbyMap(),
-    loadSeasonRecommendation()
-  ])
-  await initCharts()
-  window.addEventListener('resize', handleResize)
-})
+  await loadStats();
+  await loadNotices();
+  await loadNewDishes();
+  await loadRankings();
+  await loadNearbyMap();
+  await initCharts();
+  window.addEventListener("resize", handleResize);
+});
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", handleResize);
@@ -942,84 +943,21 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 20px;
   min-height: 100vh;
-  background: linear-gradient(135deg, #f8f6f3 0%, #f0ebe6 100%);
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulseSoft {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.animate-fade-in-up {
-  animation: fadeInUp 0.6s ease-out forwards;
-}
-
-.animate-slide-in-right {
-  animation: slideInRight 0.5s ease-out forwards;
+  background: #f8f6f3;
 }
 
 /* ========== Hero ========== */
 .hero {
-  background: linear-gradient(135deg, #e67e22 0%, #f39c12 50%, #f1c40f 100%);
-  border-radius: 24px;
-  padding: 40px 44px;
+  background: linear-gradient(135deg, #e67e22, #f39c12);
+  border-radius: 20px;
+  padding: 32px 36px;
   color: white;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 20px;
-  box-shadow: 0 12px 40px rgba(230, 126, 34, 0.35);
-  position: relative;
-  overflow: hidden;
-}
-
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -50%;
-  right: -20%;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
-  border-radius: 50%;
-}
-
-.hero::after {
-  content: '';
-  position: absolute;
-  bottom: -30%;
-  left: -10%;
-  width: 200px;
-  height: 200px;
-  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-  border-radius: 50%;
+  box-shadow: 0 8px 24px rgba(230, 126, 34, 0.25);
 }
 .hero-left h1 {
   font-size: 32px;
@@ -1167,15 +1105,9 @@ onBeforeUnmount(() => {
 /* ========== Section Card ========== */
 .section-card {
   background: white;
-  border-radius: 20px;
-  padding: 24px 28px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
-}
-
-.section-card:hover {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
 .section-header {
   display: flex;
@@ -1291,14 +1223,9 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 340px;
   background: white;
-  border-radius: 20px;
-  padding: 24px 26px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
-}
-
-.rank-card:hover {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
 .rank-header {
   display: flex;
@@ -1813,9 +1740,9 @@ onBeforeUnmount(() => {
 /* ========== 用户建议表单 ========== */
 .suggestion-section {
   background: white;
-  border-radius: 20px;
-  padding: 28px 32px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 }
 .suggestion-form {
   max-width: 700px;
