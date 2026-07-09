@@ -665,17 +665,19 @@ onBeforeUnmount(() => {
 .map-shop-addr { color: #888; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
 .map-shop-price { font-size: 12px; color: #e67e22; font-weight: 600; }
 
-.season-row { display: flex; gap: 20px; align-items: stretch; }
-.season-explain { flex: 0 0 340px; background: linear-gradient(135deg, #fff5e6, #fffbf0); padding: 22px; border-radius: 14px; position: relative; }
-.season-badge { display: inline-block; background: #e67e22; color: white; padding: 4px 14px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-bottom: 10px; }
-.season-explain h2 { margin: 0 0 8px 0; font-size: 20px; color: #2c3e50; }
-.season-desc { color: #666; font-size: 13px; line-height: 1.6; margin: 0 0 14px 0; }
+.season-row { display: flex; gap: 24px; align-items: stretch; }
+.season-explain { flex: 0 0 360px; background: linear-gradient(135deg, #fff8f0 0%, #fff5e6 100%); padding: 24px; border-radius: 16px; position: relative; box-shadow: 0 2px 12px rgba(230, 126, 34, 0.06); }
+.season-explain::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #e67e22, #f39c12, #f1c40f); border-radius: 16px 16px 0 0; }
+.season-badge { display: inline-block; background: linear-gradient(135deg, #e67e22, #f39c12); color: white; padding: 5px 16px; border-radius: 14px; font-size: 12px; font-weight: 600; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(230, 126, 34, 0.25); }
+.season-explain h2 { margin: 0 0 10px 0; font-size: 22px; color: #2c3e50; font-weight: 700; }
+.season-desc { color: #666; font-size: 13px; line-height: 1.7; margin: 0 0 18px 0; }
 
-.season-reasons { display: flex; flex-direction: column; gap: 10px; }
-.season-reason { display: flex; gap: 10px; padding: 10px 12px; background: white; border-radius: 10px; align-items: flex-start; }
-.season-reason-icon { font-size: 22px; flex-shrink: 0; }
-.season-reason-title { font-size: 14px; font-weight: 600; color: #2c3e50; margin-bottom: 2px; }
-.season-reason-text { font-size: 12px; color: #777; line-height: 1.5; }
+.season-reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.season-reason { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: white; border-radius: 12px; align-items: center; text-align: center; transition: all 0.3s ease; border: 1px solid #f0e6d8; cursor: default; }
+.season-reason:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(230, 126, 34, 0.12); border-color: #f3d09a; }
+.season-reason-icon { font-size: 32px; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.08)); }
+.season-reason-title { font-size: 14px; font-weight: 600; color: #2c3e50; margin: 0; }
+.season-reason-text { font-size: 11px; color: #888; line-height: 1.5; margin: 0; }
 
 .season-chart { flex: 1; height: 360px; min-width: 0; }
 

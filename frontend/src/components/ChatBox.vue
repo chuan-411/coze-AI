@@ -277,7 +277,14 @@
         </div>
         <!-- 消息列表 -->
         <div v-for="msg in messages" :key="msg.id" :class="['message', msg.role]">
-          <div class="bubble" v-html="formatContent(msg.content)"></div>
+          <div class="bubble" :class="{ 'streaming': !msg.formattedContent && msg.role === 'ai' }">
+            <template v-if="msg.formattedContent">
+              <div v-html="msg.formattedContent"></div>
+            </template>
+            <template v-else>
+              <div class="raw-text">{{ msg.content }}</div>
+            </template>
+          </div>
         </div>
         <!-- 加载中状态 -->
         <div v-if="isLoading" class="message ai">
@@ -548,7 +555,7 @@ const callCozeAgent = async (botType, userMessage) => {
   isLoading.value = true
   isStreaming = true
   const aiMsgIndex = messages.value.length
-  messages.value.push({ id: generateMessageId(), role: 'ai', content: '' })
+  messages.value.push({ id: generateMessageId(), role: 'ai', content: '', formattedContent: '' })
 
   try {
     const token = localStorage.getItem('token')
@@ -614,15 +621,18 @@ const callCozeAgent = async (botType, userMessage) => {
       extractPresets(finalContent)
       const cleanContent = cleanReply(finalContent)
       messages.value[aiMsgIndex].content = cleanContent || finalContent
+      messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
       messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
+      messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error("请求失败:", error);
     if (!error.message?.includes("aborted")) {
       messages.value[aiMsgIndex].content = "（请求失败，请重试）";
+      messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
       ElMessage.error("请求失败，请检查网络");
     }
   } finally {
@@ -796,96 +806,197 @@ const getAvoidSummary = () => {
 // 工具函数
 // ============================================================
 
-// 格式化消息内容（支持完整的 Markdown 格式解析和多级标题）
 const formatContent = (content) => {
   if (!content) return "";
-  let result = content;
-
-  // 第一步：处理一级标题（主要分类）
-  result = result.replace(/^(#{1,2})\s*(推荐方案|路线规划|预算测算|避雷测评|美食推荐|出行建议|方案概览|路线详情|费用明细|避坑指南|推荐理由)$/gm, '\n<h1 class="msg-h1">📌 $2</h1>\n');
-
-  // 第二步：处理二级标题（子分类，如方案1、路线1）
-  result = result.replace(/^(#{2,3})\s*(方案[一二三四]|备选方案|推荐方案\d+|路线\d+|路线方案\d+|步骤\d+)$/gm, '\n<h2 class="msg-h2">🎯 $2</h2>\n');
-
-  // 第三步：处理三级标题（细节分类）
-  result = result.replace(/^(#{3,4})\s*(优先推荐|耗时最短|费用最低|推荐指数|详细路线|乘车步骤|步行指引|注意事项|省钱小贴士)$/gm, '\n<h3 class="msg-h3">✨ $2</h3>\n');
-
-  // 第四步：处理中文小标题（不带#的情况）
-  result = result.replace(/([^。，；！\n])(推荐方案|推荐路线|路线方案|备选方案|出行建议|方案[一二三四]|步骤\d+|优先推荐|耗时最短|费用最低)[：:]/g, '$1\n<h2 class="msg-h2">🎯 $2：</h2>');
-
-  // 第五步：智能分段 - 在关键标签前添加换行
-  result = result.replace(/【/g, "\n【");
-  result = result.replace(/([^\n]) (\d+[.、])/g, "$1\n$2");
   
-  // 在关键标签前添加换行，但确保标签和内容在同一行
-  const sectionTags = ["地址：", "人均消费：", "人均：", "推荐理由：", "推荐：", "特色：", "评分：", "位置：", "菜系：", "距离：", "时间：", "费用：", "用时：", "总耗时：", "总距离：", "预计时间：", "预计费用：", "推荐指数：", "注意事项："];
-  sectionTags.forEach(tag => {
-    result = result.replace(new RegExp(`([^\n])(${tag})`, "g"), "$1\n$2");
-  });
+  let result = content;
+  
+  if (result.includes('【')) {
+    result = parseRestaurantCards(result);
+  } else {
+    result = parseNormalText(result);
+  }
+  
+  return result;
+};
 
-  // 第六步：处理加粗和斜体
+const parseRestaurantCards = (content) => {
+  const cards = [];
+  let remaining = content;
+  
+  while (remaining.includes('【')) {
+    const start = remaining.indexOf('【');
+    const end = remaining.indexOf('】', start);
+    
+    if (end === -1) break;
+    
+    const name = remaining.substring(start + 1, end).trim();
+    let rest = remaining.substring(end + 1);
+    
+    const nextCardStart = rest.indexOf('【');
+    if (nextCardStart !== -1) {
+      rest = rest.substring(0, nextCardStart);
+    }
+    
+    remaining = remaining.substring(end + 1 + rest.length);
+    
+    cards.push({ name, rest });
+  }
+  
+  if (cards.length === 0) {
+    return parseNormalText(content);
+  }
+  
+  let html = '';
+  for (const card of cards) {
+    html += parseSingleRestaurantCard(card.name, card.rest);
+  }
+  
+  return html;
+};
+
+const parseSingleRestaurantCard = (name, rest) => {
+  let address = '';
+  let price = '';
+  let reasons = [];
+  
+  const cleanName = name.replace(/\s+/g, '').trim();
+  const cleanRest = rest.replace(/\s+/g, ' ').trim();
+  
+  const addressMatch = cleanRest.match(/地址[：:]\s*([^\n【]+?)(?=\s*(?:人均|推荐理由|$))/);
+  if (addressMatch) {
+    address = addressMatch[1].trim();
+  } else {
+    const addrPattern = /(天津市[\s\S]*?区[\s\S]*?(?:路|街|道|巷|号|底商|层))/;
+    const addrMatch = cleanRest.match(addrPattern);
+    if (addrMatch) {
+      address = addrMatch[1].trim();
+    }
+  }
+  
+  const priceMatch = cleanRest.match(/人均(?:消费)?[：:]\s*(\d+元)/);
+  if (priceMatch) {
+    price = priceMatch[1].trim();
+  } else {
+    const pricePattern = /(\d+元)/;
+    const pMatch = cleanRest.match(pricePattern);
+    if (pMatch) {
+      price = pMatch[1].trim();
+    }
+  }
+  
+  const reasonStart = cleanRest.indexOf('推荐理由');
+  if (reasonStart !== -1) {
+    let reasonText = cleanRest.substring(reasonStart).replace(/推荐理由[：:]\s*/, '').trim();
+    const reasonItems = reasonText.split(/(\d+\.\s*)/).filter(s => s.trim());
+    
+    let currentItem = '';
+    for (const item of reasonItems) {
+      if (/^\d+\.\s*/.test(item)) {
+        if (currentItem) {
+          reasons.push(currentItem.trim());
+        }
+        currentItem = item;
+      } else {
+        currentItem += item;
+      }
+    }
+    if (currentItem) {
+      reasons.push(currentItem.trim());
+    }
+  }
+  
+  if (reasons.length === 0 && cleanRest) {
+    const noLabelReasons = cleanRest.split(/(\d+\.\s*)/).filter(s => s.trim());
+    let current = '';
+    for (const item of noLabelReasons) {
+      if (/^\d+\.\s*/.test(item)) {
+        if (current) {
+          reasons.push(current.trim());
+        }
+        current = item;
+      } else {
+        current += item;
+      }
+    }
+    if (current) {
+      reasons.push(current.trim());
+    }
+  }
+  
+  let reasonsHtml = '';
+  if (reasons.length > 0) {
+    const validReasons = reasons.filter(r => r.length > 1);
+    if (validReasons.length > 0) {
+      reasonsHtml = `<ul class="msg-reasons-list">${validReasons.map(r => `<li class="msg-reason-item">${escapeHtml(r.replace(/^\d+\.\s*/, ''))}</li>`).join('')}</ul>`;
+    }
+  }
+  
+  return `<div class="msg-restaurant-card">
+    <div class="msg-restaurant-name">📍 ${escapeHtml(cleanName || '未命名餐厅')}</div>
+    <div class="msg-restaurant-addr">📍 <span class="msg-key-label">地址：</span>${escapeHtml(address || '暂无地址')}</div>
+    <div class="msg-restaurant-price">💰 <span class="msg-key-label">人均：</span>${escapeHtml(price || '暂无价格')}</div>
+    <div class="msg-restaurant-reasons">
+      <div class="msg-reasons-title">✨ <span class="msg-key-label">推荐理由：</span></div>
+      ${reasonsHtml || '<div class="msg-restaurant-info">暂无推荐理由</div>'}
+    </div>
+  </div>`;
+};
+
+const parseNormalText = (text) => {
+  if (!text || !text.trim()) return '';
+  
+  let result = escapeHtml(text);
+  
+  result = result.replace(/^(#{1,2})\s*(推荐方案|路线规划|预算测算|避雷测评|美食推荐|出行建议|方案概览|路线详情|费用明细|避坑指南)$/gm, '<h1 class="msg-h1">📌 $2</h1>');
+  result = result.replace(/^(#{2,3})\s*(方案[一二三四]|备选方案|推荐方案\d+|路线\d+|路线方案\d+|步骤\d+)$/gm, '<h2 class="msg-h2">🎯 $2</h2>');
+  result = result.replace(/^(#{3,4})\s*(优先推荐|耗时最短|费用最低|推荐指数|详细路线|乘车步骤|步行指引|注意事项|省钱小贴士)$/gm, '<h3 class="msg-h3">✨ $2</h3>');
+  
   result = result.replace(/\*\*(.+?)\*\*/g, '<strong class="msg-bold">$1</strong>');
   result = result.replace(/\*(.+?)\*/g, '<em class="msg-italic">$1</em>');
-
-  // 第七步：处理无序列表
-  result = result.replace(/^\s*[-*+]\s+(.+)$/gm, '\n<li class="msg-list-item">$1</li>');
-
-  // 第八步：处理有序列表（数字开头）
-  result = result.replace(/^\s*\d+[.、]\s+(.+)$/gm, '\n<li class="msg-ordered-item">$1</li>');
-
-  // 第九步：将连续的 li 标签包裹在 ul/ol 中
+  
+  result = result.replace(/^\s*[-*+]\s+(.+)$/gm, '<li class="msg-list-item">$1</li>');
+  result = result.replace(/^\s*\d+[.、]\s+(.+)$/gm, '<li class="msg-ordered-item">$1</li>');
+  
   result = result.replace(/(<li class="msg-list-item">[\s\S]*?<\/li>)+/g, '<ul class="msg-list">$&</ul>');
   result = result.replace(/(<li class="msg-ordered-item">[\s\S]*?<\/li>)+/g, '<ol class="msg-ordered-list">$&</ol>');
-
-  // 第十步：处理分隔线
-  result = result.replace(/^[-*_]{3,}$/gm, '\n<hr class="msg-hr">\n');
-
-  // 第十一步：处理行内代码
+  
+  result = result.replace(/^[-*_]{3,}$/gm, '<hr class="msg-hr">');
+  
   result = result.replace(/`([^`]+)`/g, '<code class="msg-code">$1</code>');
-
-  // 第十二步：处理餐厅信息卡片（【店名】格式，带详细信息）
-  result = result.replace(/【(.+?)】\s*(.*?)(?=【|$)/g, '<div class="msg-restaurant-card"><div class="msg-restaurant-name">【$1】</div><div class="msg-restaurant-info">$2</div></div>');
-
-  // 第十三步：处理关键标签的特殊样式，确保标签和内容在同一行
+  
+  result = result.replace(/(方案[一二三四]\s*[：:].*?)(?=方案[一二三四]|$)/gs, '<div class="msg-plan-card">$1</div>');
+  
   const keyLabels = ["地址：", "人均消费：", "人均：", "推荐理由：", "推荐：", "特色：", "评分：", "位置：", "菜系：", "距离：", "时间：", "费用：", "用时：", "总耗时：", "总距离：", "预计时间：", "预计费用：", "推荐指数：", "注意事项："];
   keyLabels.forEach(label => {
-    const escapedLabel = label.replace(/[：]/g, '：');
-    result = result.replace(new RegExp(`(${escapedLabel})`, "g"), '<span class="msg-key-label">$1</span>');
+    result = result.replace(new RegExp(`(${escapeHtml(label)})`, "g"), '<span class="msg-key-label">$1</span>');
   });
+  
+  result = result.replace(/\n\n+/g, '</p><p class="msg-paragraph">');
+  result = result.replace(/\n/g, '<br>');
+  
+  result = result.replace(/^(<h[1-3]|<ul|<ol|<hr|<div)/, '<p class="msg-paragraph">$&');
+  result = result.replace(/(<\/h[1-3]>|<\/ul>|<\/ol>|<hr\s\/?>|<\/div>)$/, '$&</p>');
+  
+  if (!result.startsWith('<p class="msg-paragraph">')) {
+    result = '<p class="msg-paragraph">' + result + '</p>';
+  }
+  
+  result = result.replace(/<p class="msg-paragraph">\s*<\/p>/g, '');
+  result = result.replace(/<p class="msg-paragraph">\s*(<h[1-3]\s|<ul\s|<ol\s|<hr\s|<div\s)/g, '$1');
+  result = result.replace(/(<\/h[1-3]>|<\/ul>|<\/ol>|<hr\s\/?>|<\/div>)\s*<\/p>/g, '$1');
+  
+  return result;
+};
 
-  // 第十四步：处理方案卡片（路线方案、预算方案等）
-  result = result.replace(/(方案[一二三四]\s*[：:].*?)(?=方案[一二三四]|$)/gs, '<div class="msg-plan-card">$1</div>');
-
-  // 第十五步：HTML 转义，防止 XSS 攻击（放在样式处理之后）
-  result = result
+const escapeHtml = (text) => {
+  if (!text) return "";
+  return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-
-  // 恢复 HTML 标签
-  const htmlTags = ['<h1', '</h1>', '<h2', '</h2>', '<h3', '</h3>', '<strong', '</strong>', '<em', '</em>', '<li', '</li>', '<ul', '</ul>', '<ol', '</ol>', '<hr', '<code', '</code>', '<span', '</span>', '<p', '</p>', '<br', '<div', '</div>'];
-  htmlTags.forEach(tag => {
-    result = result.replace(new RegExp(tag.replace(/</g, '&lt;').replace(/>/g, '&gt;'), 'g'), tag);
-  });
-
-  // 第十六步：处理段落（使用双重换行作为段落分隔符）
-  result = result.replace(/\n\n+/g, '</p><p class="msg-paragraph">');
-  result = '<p class="msg-paragraph">' + result + '</p>';
-  
-  // 清理空段落和多余的标签包裹
-  result = result.replace(/<p class="msg-paragraph">\s*<\/p>/g, '');
-  result = result.replace(/<p class="msg-paragraph">\s*(<h[1-3]\s|<\/h[1-3]>|<ul\s|<\/ul>|<ol\s|<\/ol>|<hr\s|<div\s)/g, '$1');
-  result = result.replace(/(<\/h[1-3]>|<\/ul>|<\/ol>|<hr\s\/?>|<\/div>)\s*<\/p>/g, '$1');
-
-  // 第十七步：处理单行换行（仅保留有意义的换行）
-  result = result.replace(/\n/g, '<br class="msg-br">');
-
-  // 清理多余的连续 br 标签
-  result = result.replace(/(<br class="msg-br">)+/g, '<br class="msg-br">');
-
-  return result;
 };
 // 滚动到消息列表底部
 const scrollToBottom = () => {
@@ -902,6 +1013,11 @@ const loadCurrentMessages = () => {
   if (saved) {
     try {
       messages.value = JSON.parse(saved);
+      messages.value.forEach(msg => {
+        if (msg.role === 'ai' && msg.content && !msg.formattedContent) {
+          msg.formattedContent = formatContent(msg.content);
+        }
+      });
     } catch {
       messages.value = [];
     }
@@ -1024,9 +1140,55 @@ const extractPresets = (reply) => {
 };
 
 const cleanReply = (reply) => {
-  const index = reply.search(/你可以继续问我[：:]/);
-  if (index !== -1) return reply.substring(0, index).trim();
-  return reply.trim();
+  if (!reply) return "";
+  let result = reply;
+  
+  // 1. 移除 "你可以继续问我：" 及其之后的内容
+  const index = result.search(/你可以继续问我[：:]/);
+  if (index !== -1) {
+    result = result.substring(0, index);
+  }
+
+  // 2. 在【店名】前添加换行（确保每家餐厅之间有分隔）
+  result = result.replace(/(?<!\n)【/g, '\n【');
+  
+  // 3. 确保【店名】后的内容正确分段
+  result = result.replace(/【(.+?)】/g, '【$1】\n');
+  
+  // 4. 在关键标签前添加换行（如果前面没有换行）
+  result = result.replace(/(?<!\n)地址[：:]/g, '\n地址：');
+  result = result.replace(/(?<!\n)人均(?:消费)?[：:]/g, '\n人均消费：');
+  result = result.replace(/(?<!\n)推荐理由[：:]/g, '\n推荐理由：\n');
+  
+  // 5. 路线规划相关标签添加换行
+  result = result.replace(/(?<!\n)起点[：:]/g, '\n起点：');
+  result = result.replace(/(?<!\n)终点[：:]/g, '\n终点：');
+  result = result.replace(/(?<!\n)出行方式[：:]/g, '\n出行方式：');
+  result = result.replace(/(?<!\n)总耗时[：:]/g, '\n总耗时：');
+  result = result.replace(/(?<!\n)总距离[：:]/g, '\n总距离：');
+  result = result.replace(/(?<!\n)详细路线[：:]/g, '\n详细路线：\n');
+  result = result.replace(/(?<!\n)出行建议[：:]/g, '\n出行建议：\n');
+  result = result.replace(/(?<!\n)高峰期建议[：:]/g, '\n高峰期建议：');
+  result = result.replace(/(?<!\n)注意事项[：:]/g, '\n注意事项：\n');
+  result = result.replace(/(?<!\n)推荐出行方式[：:]/g, '\n推荐出行方式：');
+  
+  // 6. 预算测算相关标签添加换行
+  result = result.replace(/(?<!\n)用餐人数[：:]/g, '\n用餐人数：');
+  result = result.replace(/(?<!\n)用餐用途[：:]/g, '\n用餐用途：');
+  result = result.replace(/(?<!\n)预计费用[：:]/g, '\n预计费用：');
+  result = result.replace(/(?<!\n)费用明细[：:]/g, '\n费用明细：\n');
+  result = result.replace(/(?<!\n)省钱小贴士[：:]/g, '\n省钱小贴士：\n');
+  
+  // 7. 避雷测评相关标签添加换行
+  result = result.replace(/(?<!\n)避雷类型[：:]/g, '\n避雷类型：');
+  result = result.replace(/(?<!\n)避雷理由[：:]/g, '\n避雷理由：\n');
+  result = result.replace(/(?<!\n)避坑指南[：:]/g, '\n避坑指南：\n');
+  
+  // 8. 清理多余的连续换行（3个以上合并为2个）
+  result = result.replace(/\n{3,}/g, '\n\n');
+  
+  // 9. 去掉开头的多余换行
+  return result.trim();
 };
 
 function askPresetQuestion(question) {
@@ -1087,7 +1249,7 @@ async function sendMessage() {
   isStreaming = true
   // 在消息列表末尾添加一个占位 AI 消息（内容逐步填充）
   const aiMsgIndex = messages.value.length
-  messages.value.push({ id: generateMessageId(), role: 'ai', content: '' })
+  messages.value.push({ id: generateMessageId(), role: 'ai', content: '', formattedContent: '' })
 
   try {
     const token = localStorage.getItem('token')
@@ -1163,15 +1325,18 @@ async function sendMessage() {
       extractPresets(finalContent)
       const cleanContent = cleanReply(finalContent)
       messages.value[aiMsgIndex].content = cleanContent || finalContent
+      messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
       localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     } else {
     messages.value[aiMsgIndex].content = '（AI 未返回有效内容，请重试）'
+    messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
     localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
     }
   } catch (error) {
     console.error("请求失败:", error);
     if (!error.message?.includes("aborted")) {
       messages.value[aiMsgIndex].content = "（请求失败，请重试）";
+      messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
       ElMessage.error("请求失败，请检查网络");
     }
   } finally {
@@ -1568,25 +1733,77 @@ onBeforeUnmount(() => {
 
 /* 关键标签 */
 .message.ai .bubble .msg-key-label {
-  font-weight: 600;
-  color: #2980b9;
-  min-width: 65px;
   display: inline-block;
+  background: linear-gradient(135deg, #fff5e6, #fef0d9);
+  color: #e67e22;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 10px 0 0;
+  min-width: 72px;
+  border-radius: 0;
+  flex-shrink: 0;
 }
 
 /* 餐厅信息卡片 */
 .message.ai .bubble .msg-restaurant-card {
   background: linear-gradient(135deg, #fff9f5 0%, #fff5f0 100%);
   border: 1px solid #ffe4cc;
-  border-radius: 10px;
-  padding: 12px 14px;
-  margin: 12px 0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.06);
+  transition: all 0.3s ease;
+}
+.message.ai .bubble .msg-restaurant-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(230, 126, 34, 0.12);
 }
 .message.ai .bubble .msg-restaurant-card .msg-restaurant-name {
   font-weight: 700;
   color: #d35400;
-  font-size: 15px;
+  font-size: 16px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.message.ai .bubble .msg-restaurant-card .msg-restaurant-addr {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+.message.ai .bubble .msg-restaurant-card .msg-restaurant-price {
+  font-size: 14px;
+  color: #e67e22;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.message.ai .bubble .msg-restaurant-card .msg-restaurant-reasons {
+  background: white;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.message.ai .bubble .msg-restaurant-card .msg-reasons-title {
+  font-size: 13px;
+  color: #e67e22;
+  font-weight: 600;
   margin-bottom: 8px;
+}
+.message.ai .bubble .msg-restaurant-card .msg-reasons-list {
+  list-style-type: decimal;
+  padding-left: 18px;
+  margin: 0;
+}
+.message.ai .bubble .msg-restaurant-card .msg-reason-item {
+  font-size: 12px;
+  color: #555;
+  line-height: 1.7;
+  margin: 4px 0;
+}
+.message.ai .bubble .msg-restaurant-card .msg-reason-item::marker {
+  color: #e67e22;
+  font-weight: 600;
 }
 .message.ai .bubble .msg-restaurant-card .msg-restaurant-info {
   font-size: 13px;
@@ -1617,6 +1834,10 @@ onBeforeUnmount(() => {
 .typing {
   color: #999;
   font-style: italic;
+}
+.bubble.streaming .raw-text {
+  white-space: pre-wrap;
+  line-height: 1.7;
 }
 /* 输入区 */
 .input-area {

@@ -263,12 +263,30 @@ public class TableInitRunner implements CommandLineRunner {
                 `dish_icon` VARCHAR(20) COMMENT '菜品图标',
                 `dish_reason` VARCHAR(200) COMMENT '推荐理由',
                 `sort_order` INT DEFAULT 0 COMMENT '排序序号',
-                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
+                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                UNIQUE KEY `uk_season_dish` (`season_name`, `dish_name`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='季节推荐表'
         """;
         jdbcTemplate.execute(sql);
         createIndexIfNotExists("season_recommendation", "idx_season_recommendation_season_name", "season_name");
+        cleanDuplicateSeasonData();
         System.out.println("===== season_recommendation表创建完成 =====");
+    }
+    
+    private void cleanDuplicateSeasonData() {
+        try {
+            String sql = """
+                DELETE s1 FROM season_recommendation s1
+                JOIN season_recommendation s2 
+                ON s1.season_name = s2.season_name AND s1.dish_name = s2.dish_name AND s1.id > s2.id
+            """;
+            int deleted = jdbcTemplate.update(sql);
+            if (deleted > 0) {
+                System.out.println("===== 清理了 " + deleted + " 条重复的季节推荐数据 =====");
+            }
+        } catch (Exception e) {
+            System.out.println("清理重复季节推荐数据失败: " + e.getMessage());
+        }
     }
 
     private void initRestaurantKeywordData() {
