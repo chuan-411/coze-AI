@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,13 +38,23 @@ public class SeasonController {
         String seasonTitle = items.get(0).getTitle();
         String seasonDesc = items.get(0).getDescription();
 
-        List<Map<String, Object>> dishList = items.stream().map(item -> {
-            Map<String, Object> dish = new LinkedHashMap<>();
-            dish.put("icon", item.getDishIcon());
-            dish.put("name", item.getDishName());
-            dish.put("reason", item.getDishReason());
-            return dish;
-        }).collect(Collectors.toList());
+        List<Map<String, Object>> dishList = items.stream()
+                .collect(Collectors.toMap(
+                        SeasonRecommendation::getDishName,
+                        item -> {
+                            Map<String, Object> dish = new LinkedHashMap<>();
+                            dish.put("icon", item.getDishIcon());
+                            dish.put("name", item.getDishName());
+                            dish.put("reason", item.getDishReason());
+                            dish.put("sortOrder", item.getSortOrder());
+                            return dish;
+                        },
+                        (existing, replacement) -> existing
+                ))
+                .values()
+                .stream()
+                .sorted(Comparator.comparingInt(d -> (Integer) d.get("sortOrder")))
+                .collect(Collectors.toList());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("name", seasonName);

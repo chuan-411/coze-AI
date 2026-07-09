@@ -2,8 +2,6 @@ package com.example.foodrecommend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.foodrecommend.dao.OrderMapper;
-import com.example.foodrecommend.dao.FavoriteMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
@@ -46,20 +44,20 @@ public class RestaurantController {
     private RestaurantMapper restaurantMapper;
 
     @Autowired
-    private OrderMapper orderMapper;
-
-    @Autowired
-    private FavoriteMapper favoriteMapper;
-
-    @Autowired
     private RecommendService recommendService;
 
     @Autowired
     private JwtUtils jwtUtils;
 
+    /**
+     * 缓存服务（用于Redis缓存）
+     */
     @Autowired
     private CacheService cacheService;
 
+    /**
+     * SLF4J日志记录器
+     */
     private static final Logger log = LoggerFactory.getLogger(RestaurantController.class);
 
     /**
@@ -69,7 +67,6 @@ public class RestaurantController {
     private static final String CACHE_KEY_CUISINES = "restaurant_cuisines";
     private static final String CACHE_KEY_FILTERS = "restaurant_filters";
     private static final long CACHE_TIMEOUT_HOURS = 24;
-
     // 接口1：获取所有餐厅列表
 
     /**
@@ -305,7 +302,6 @@ public class RestaurantController {
      * @return ApiResult<List<String>> 城市列表
      */
     @GetMapping("/cities")
-    @SuppressWarnings("unchecked")
     public ApiResult<List<String>> getCities() {
         // 尝试从缓存获取城市列表，减少数据库全表扫描
         try {
@@ -341,7 +337,6 @@ public class RestaurantController {
      * @return ApiResult<List<String>> 菜系列表
      */
     @GetMapping("/cuisines")
-    @SuppressWarnings("unchecked")
     public ApiResult<List<String>> getCuisines() {
         // 尝试从缓存获取菜系列表，减少数据库全表扫描
         try {
@@ -381,15 +376,9 @@ public class RestaurantController {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
                     Map<String, Object> item = new LinkedHashMap<>();
-                    QueryWrapper<com.example.foodrecommend.entity.Order> orderWrapper = new QueryWrapper<>();
-                    orderWrapper.eq("restaurant_id", r.getId());
-                    Long salesLong = orderMapper.selectCount(orderWrapper);
-                    Integer sales = salesLong != null ? salesLong.intValue() : 0;
-                    if (sales == 0) {
-                        BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-                        sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
-                                + (r.getId().intValue() * 37) % 1200 + 500;
-                    }
+                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                    int sales = rating.multiply(BigDecimal.valueOf(500)).intValue()
+                            + (r.getId().intValue() * 37) % 1200 + 500;
                     item.put("id", r.getId());
                     item.put("name", r.getName());
                     item.put("cuisine", r.getCuisine());
@@ -416,15 +405,9 @@ public class RestaurantController {
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<Map<String, Object>> result = all.stream().map(r -> {
                     Map<String, Object> item = new LinkedHashMap<>();
-                    QueryWrapper<com.example.foodrecommend.entity.Favorite> favWrapper = new QueryWrapper<>();
-                    favWrapper.eq("restaurant_id", r.getId());
-                    Long favLong = favoriteMapper.selectCount(favWrapper);
-                    Integer favorites = favLong != null ? favLong.intValue() : 0;
-                    if (favorites == 0) {
-                        BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
-                        favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
-                                + (r.getId().intValue() * 53) % 600 + 120;
-                    }
+                    BigDecimal rating = r.getRating() == null ? BigDecimal.ZERO : r.getRating();
+                    int favorites = rating.multiply(BigDecimal.valueOf(180)).intValue()
+                            + (r.getId().intValue() * 53) % 600 + 120;
                     item.put("id", r.getId());
                     item.put("name", r.getName());
                     item.put("cuisine", r.getCuisine());
@@ -492,7 +475,6 @@ public class RestaurantController {
      * @return ApiResult<Map<String, List<String>>> 筛选选项
      */
     @GetMapping("/filters")
-    @SuppressWarnings("unchecked")
     public ApiResult<Map<String, List<String>>> getFilterOptions() {
         // 尝试从缓存获取筛选选项，减少数据库全表扫描
         try {

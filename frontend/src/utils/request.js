@@ -17,31 +17,192 @@
  *   import request from '@/utils/request'
  *   const response = await request.get('/users/profile')
  */
-import axios from 'axios'
+import axios from "axios";
 
-const requestCache = new Map()
-const cacheTimeout = 30000
+// ======================== 重复请求取消机制 ========================
 
+/**
+ * 用于存储当前正在进行的请求
+ * Key: 请求标识（由 method + url + 请求参数拼接而成）
+ * Value: CancelToken 的 cancel 函数，用于取消请求
+ */
+const pendingRequests = new Map();
+
+/**
+ * 生成请求唯一标识
+ *
+ * 【设计说明】
+ * 请求标识需要能够区分不同的请求，同时对于完全相同的请求（同一接口、同一参数）应该返回相同的标识。
+ *
+ * 【生成规则】
+ * 标识格式：{method}_{url}_{请求参数序列化}
+ * - method: 请求方法（GET/POST/PUT/DELETE等），转为大写
+ * - url: 请求路径（如 /api/users/profile）
+ * - 请求参数序列化：GET 请求使用 URL 参数，POST/PUT 请求使用请求体（JSON 序列化）
+ *
+ * 【注意事项】
+ * 1. 对于 GET 请求，参数通常在 URL 中，需要将 URL 参数也纳入标识计算
+ * 2. 对于 POST/PUT 请求，参数在请求体中，需要序列化请求体
+ * 3. 请求头中的 Token 不参与标识计算（同一用户的相同请求应视为重复）
+ *
+ * @param {Object} config - Axios 请求配置对象
+ * @returns {string} 请求唯一标识
+ */
+const generateRequestKey = (config) => {
+  // 获取请求方法，转为大写（GET/POST/PUT/DELETE）
+  const method = config.method?.toUpperCase() || "GET";
+  // 获取请求完整路径（包含 baseURL）
+  const url = config.url || "";
+
+  // 根据请求方法处理参数
+  let params = "";
+  if (method === "GET") {
+    // GET 请求：参数在 params 中或 URL 查询字符串中
+    if (config.params) {
+      // 将 params 对象转为排序后的字符串，确保相同参数不同顺序生成相同标识
+      params = JSON.stringify(
+        Object.keys(config.params)
+          .sort()
+          .reduce((acc, key) => {
+            acc[key] = config.params[key];
+            return acc;
+          }, {}),
+      );
+    } else if (config.url?.includes("?")) {
+      // 如果 URL 中包含查询字符串，提取并排序
+      const queryString = config.url.split("?")[1];
+      const queryParams = new URLSearchParams(queryString);
+      const sortedParams = new URLSearchParams(
+        Array.from(queryParams.entries()).sort(),
+      );
+      params = sortedParams.toString();
+    }
+  } else {
+    // POST/PUT/DELETE 等请求：参数在 data 中
+    if (config.data) {
+      // 将 data 对象转为排序后的字符串
+      params = JSON.stringify(
+        Object.keys(config.data)
+          .sort()
+          .reduce((acc, key) => {
+            acc[key] = config.data[key];
+            return acc;
+          }, {}),
+      );
+    }
+  }
+
+  // 拼接生成唯一标识
+  return `${method}_${url}_${params}`;
+};
+
+/**
+ * 添加请求到待取消列表
+ *
+ * 在请求发送前，将该请求的 cancel 函数存储起来，以便后续相同请求可以取消它。
+ *
+ * @param {Object} config - Axios 请求配置对象
+ */
+const addPendingRequest = (config) => {
+  // 生成请求唯一标识
+  const requestKey = generateRequestKey(config);
+
+  // 为请求创建 CancelToken
+  config.cancelToken =
+    config.cancelToken ||
+    new axios.CancelToken((cancel) => {
+      // 将 cancel 函数存入 pendingRequests
+      pendingRequests.set(requestKey, cancel);
+    });
+};
+
+/**
+ * 移除请求从待取消列表
+ *
+ * 在请求完成（成功或失败）后，将该请求从 pendingRequests 中移除，释放资源。
+ *
+ * @param {Object} config - Axios 请求配置对象
+ */
+const removePendingRequest = (config) => {
+  // 生成请求唯一标识
+  const requestKey = generateRequestKey(config);
+
+  // 从 pendingRequests 中删除该请求
+  pendingRequests.delete(requestKey);
+};
+
+/**
+ * 取消重复请求
+ *
+ * 当检测到相同的请求正在进行时，取消之前的请求，并从待取消列表中移除。
+ *
+ * @param {Object} config - Axios 请求配置对象
+ */
+const cancelPendingRequest = (config) => {
+  // 生成请求唯一标识
+  const requestKey = generateRequestKey(config);
+
+  // 检查是否存在相同的请求正在进行
+  if (pendingRequests.has(requestKey)) {
+    // 获取之前请求的 cancel 函数并执行，取消该请求
+    const cancel = pendingRequests.get(requestKey);
+    cancel(`已取消重复请求: ${requestKey}`);
+
+    // 从待取消列表中移除已取消的请求
+    pendingRequests.delete(requestKey);
+  }
+};
+
+// ======================== 请求缓存机制 ========================
+
+/**
+ * 请求缓存 Map
+ * Key: 请求标识（url + 参数序列化）
+ * Value: { data: 响应数据, time: 缓存时间戳 }
+ */
+const requestCache = new Map();
+
+/**
+ * 缓存超时时间（毫秒）
+ * 超过此时间的缓存将被视为失效，需要重新请求
+ */
+const cacheTimeout = 30000;
+
+// ======================== XSS输入过滤 ========================
+
+/**
+ * 输入内容清理函数
+ * 用于防止XSS攻击，对用户输入进行过滤和转义
+ * 
+ * 【过滤步骤】
+ * 1. 移除危险标签：<script>、<iframe>
+ * 2. 移除脚本协议：javascript:
+ * 3. 移除事件处理：onclick、onload等
+ * 4. HTML实体转义：<、>、&、"、'
+ * 
+ * @param {string} str - 待过滤的字符串
+ * @returns {string} 过滤后的安全字符串
+ */
 const sanitizeInput = (str) => {
-  if (!str) return ''
-  let result = str.trim()
+  if (!str) return '';
+  let result = str.trim();
   
   // 第一步：移除危险标签和脚本
-  result = result.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-  result = result.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '')
-  result = result.replace(/javascript:/gi, '')
-  result = result.replace(/on\w+\s*=\s*["'].*?["']/gi, '')
+  result = result.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+  result = result.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
+  result = result.replace(/javascript:/gi, '');
+  result = result.replace(/on\w+\s*=\s*["'].*?["']/gi, '');
   
   // 第二步：HTML实体转义，防止XSS攻击
   // 转义顺序很重要：先转义 &，防止其他转义字符被二次转义
-  result = result.replace(/&/g, '&amp;')
-  result = result.replace(/</g, '&lt;')
-  result = result.replace(/>/g, '&gt;')
-  result = result.replace(/"/g, '&quot;')
-  result = result.replace(/'/g, '&#39;')
+  result = result.replace(/&/g, '&amp;');
+  result = result.replace(/</g, '&lt;');
+  result = result.replace(/>/g, '&gt;');
+  result = result.replace(/"/g, '&quot;');
+  result = result.replace(/'/g, '&#39;');
   
-  return result
-}
+  return result;
+};
 // ======================== 创建 Axios 实例 ========================
 
 /**
@@ -159,54 +320,101 @@ const isInWhiteList = (url) => {
  * - 防抖失效或未配置的场景
  * - 未登录用户访问公开页面（如首页、搜索页、公告列表）
  */
-instance.interceptors.request.use(async config => {
+// ======================== 请求拦截器 ========================
+
+/**
+ * 请求拦截器：在请求发送前执行以下操作
+ *
+ * 【处理流程】
+ * 1. GET请求缓存检查：如果缓存存在且未过期，直接返回缓存数据
+ * 2. 取消重复请求：检查当前请求是否与正在进行的请求重复，若重复则取消之前的请求
+ * 3. 添加请求到待取消列表：将当前请求的 cancel 函数存入 pendingRequests
+ * 4. XSS输入过滤：对请求参数和请求体中的字符串进行XSS过滤
+ * 5. 白名单判断：检查请求是否在白名单中，若在则跳过 Token 添加
+ * 6. 添加 Authorization 头：从 localStorage 读取 JWT Token 并添加到请求头（非白名单接口）
+ */
+instance.interceptors.request.use(async (config) => {
+    // 步骤1：GET请求缓存检查
     if (config.method === 'get') {
-        const cacheKey = config.url + JSON.stringify(config.params || {})
-        const cached = requestCache.get(cacheKey)
+        const cacheKey = config.url + JSON.stringify(config.params || {});
+        const cached = requestCache.get(cacheKey);
         if (cached && Date.now() - cached.time < cacheTimeout) {
-            return Promise.reject({ cached: true, data: cached.data })
+            return Promise.reject({ cached: true, data: cached.data });
         }
     }
 
-    const token = localStorage.getItem('token')
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`
-    }
+    // 步骤2：取消重复请求（如果存在相同请求正在进行）
+    cancelPendingRequest(config);
 
+    // 步骤3：将当前请求添加到待取消列表
+    addPendingRequest(config);
+
+    // 步骤4：XSS输入过滤 - 过滤请求参数
     if (config.params) {
         for (const key in config.params) {
             if (typeof config.params[key] === 'string' && key !== 'password') {
-                config.params[key] = sanitizeInput(config.params[key])
+                config.params[key] = sanitizeInput(config.params[key]);
             }
         }
     }
 
+    // 步骤5：XSS输入过滤 - 过滤请求体
     if (config.data && typeof config.data === 'object') {
         for (const key in config.data) {
             if (typeof config.data[key] === 'string' && key !== 'password') {
-                config.data[key] = sanitizeInput(config.data[key])
+                config.data[key] = sanitizeInput(config.data[key]);
             }
         }
     }
 
-    return config
-}, error => {
-    return Promise.reject(error)
-})
-
-let isRefreshing = false
-let failedQueue = []
-
-const processQueue = (error, token = null) => {
-  failedQueue.forEach(prom => {
-    if (error) {
-      prom.reject(error)
-    } else {
-      prom.resolve(token)
+    // 步骤6：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
+    const requestUrl = config.url || "";
+    if (!isInWhiteList(requestUrl)) {
+        const token = localStorage.getItem("token");
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
     }
-  })
-  failedQueue = []
-}
+
+    return config;
+}, (error) => {
+    // 请求发送失败时，确保清理待取消列表中的请求
+    if (error.config) {
+        removePendingRequest(error.config);
+    }
+    return Promise.reject(error);
+});
+
+// ======================== Token 刷新机制 ========================
+
+/**
+ * 是否正在刷新 Token 的标志
+ * 用于防止多个并发请求同时触发刷新，造成资源浪费
+ */
+let isRefreshing = false;
+
+/**
+ * 存储等待刷新完成后重新发起的请求队列
+ * 当 Token 正在刷新时，其他请求会被暂存到这个队列中
+ */
+let failedQueue = [];
+
+/**
+ * 处理等待队列中的请求
+ * 
+ * @param {Error} error - 错误对象（如果刷新失败）
+ * @param {string} token - 新的 Token（如果刷新成功）
+ */
+const processQueue = (error, token = null) => {
+    failedQueue.forEach(prom => {
+        if (error) {
+            prom.reject(error);
+        } else {
+            prom.resolve(token);
+        }
+    });
+    failedQueue = [];
+};
 
 // ======================== 响应拦截器 ========================
 
@@ -239,89 +447,111 @@ const processQueue = (error, token = null) => {
  * - 刷新接口本身不经过拦截器，避免递归调用。
  */
 instance.interceptors.response.use(response => {
+    // 请求成功完成，从待取消列表中移除
+    removePendingRequest(response.config);
+
+    // GET请求缓存存储
     if (response.config.method === 'get') {
-        const cacheKey = response.config.url + JSON.stringify(response.config.params || {})
-        requestCache.set(cacheKey, { data: response, time: Date.now() })
-    }
-    if (response.data && response.data.data === null) {
-        response.data.data = []
-    }
-    return response
-}, error => {
-    if (error.cached) {
-        return Promise.resolve(error.data)
+        const cacheKey = response.config.url + JSON.stringify(response.config.params || {});
+        requestCache.set(cacheKey, { data: response, time: Date.now() });
     }
 
+    // 处理null数据，转为空数组
+    if (response.data && response.data.data === null) {
+        response.data.data = [];
+    }
+
+    // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
+    return response;
+}, error => {
+    // 请求失败（包括取消请求、网络错误、HTTP 错误等），从待取消列表中移除
+    if (error.config) {
+        removePendingRequest(error.config);
+    }
+
+    // 处理缓存数据（GET请求缓存命中时）
+    if (error.cached) {
+        return Promise.resolve(error.data);
+    }
+
+    // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
     if (error.response && error.response.status === 401) {
+        // 登录请求的401不处理，直接返回错误
         const isLoginRequest = error.config.url.includes('/auth/login') || error.config.url.includes('/login');
         if (isLoginRequest) {
             return Promise.reject(error);
         }
 
-        const refreshToken = localStorage.getItem('refreshToken')
+        // 检查是否有 Refresh Token
+        const refreshToken = localStorage.getItem('refreshToken');
         if (!refreshToken) {
-            localStorage.removeItem('token')
-            localStorage.removeItem('user')
-            localStorage.removeItem('refreshToken')
-            window.location.href = '/login'
-            return Promise.reject(error)
+            // 没有 Refresh Token，直接跳转登录页
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(error);
         }
 
+        // 刷新接口本身的401不递归处理
         if (error.config.url.includes('/auth/refresh')) {
-            localStorage.removeItem('token')
-            localStorage.removeItem('user')
-            localStorage.removeItem('refreshToken')
-            window.location.href = '/login'
-            return Promise.reject(error)
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(error);
         }
 
+        // 如果正在刷新Token，将请求加入等待队列
         if (isRefreshing) {
             return new Promise(function(resolve, reject) {
-                failedQueue.push({ resolve, reject })
+                failedQueue.push({ resolve, reject });
             }).then(token => {
-                error.config.headers.Authorization = 'Bearer ' + token
-                return axios(error.config)
+                error.config.headers.Authorization = 'Bearer ' + token;
+                return axios(error.config);
             }).catch(err => {
-                return Promise.reject(err)
-            })
+                return Promise.reject(err);
+            });
         }
 
-        isRefreshing = true
+        // 标记正在刷新
+        isRefreshing = true;
 
+        // 执行Token刷新
         return new Promise(function(resolve, reject) {
             axios.post('/auth/refresh', null, {
                 headers: { Authorization: 'Bearer ' + refreshToken }
             }).then(res => {
                 if (res.data.code === 200) {
-                    const data = res.data.data || {}
-                    const newToken = data.token || data.accessToken
-                    const newRefreshToken = data.refreshToken || data.refresh_token
+                    const data = res.data.data || {};
+                    const newToken = data.token || data.accessToken;
+                    const newRefreshToken = data.refreshToken || data.refresh_token;
                     
                     if (newToken) {
-                        localStorage.setItem('token', newToken)
+                        localStorage.setItem('token', newToken);
                         if (newRefreshToken) {
-                            localStorage.setItem('refreshToken', newRefreshToken)
+                            localStorage.setItem('refreshToken', newRefreshToken);
                         }
-                        error.config.headers.Authorization = 'Bearer ' + newToken
-                        processQueue(null, newToken)
-                        resolve(axios(error.config))
+                        error.config.headers.Authorization = 'Bearer ' + newToken;
+                        processQueue(null, newToken);
+                        resolve(axios(error.config));
                     } else {
-                        throw new Error('Token 获取失败')
+                        throw new Error('Token 获取失败');
                     }
                 } else {
-                    throw new Error(res.data.message || 'Token 刷新失败')
+                    throw new Error(res.data.message || 'Token 刷新失败');
                 }
             }).catch(err => {
-                processQueue(err, null)
-                localStorage.removeItem('token')
-                localStorage.removeItem('user')
-                localStorage.removeItem('refreshToken')
-                window.location.href = '/login'
-                reject(err)
+                processQueue(err, null);
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                localStorage.removeItem('refreshToken');
+                window.location.href = '/login';
+                reject(err);
             }).finally(() => {
-                isRefreshing = false
-            })
-        })
+                isRefreshing = false;
+            });
+        });
     }
 
     return Promise.reject(error);

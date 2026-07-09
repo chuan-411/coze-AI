@@ -1,25 +1,15 @@
 package com.example.foodrecommend.config;
 
-import com.example.foodrecommend.dao.RestaurantKeywordMapper;
-import com.example.foodrecommend.entity.Restaurant;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Component
 public class TableInitRunner implements CommandLineRunner {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private com.example.foodrecommend.dao.RestaurantMapper restaurantMapper;
-
-    @Autowired
-    private RestaurantKeywordMapper restaurantKeywordMapper;
 
     @Override
     public void run(String... args) throws Exception {
@@ -32,13 +22,6 @@ public class TableInitRunner implements CommandLineRunner {
         addAuditStatusColumnToUser();
         fixAdminAndBossAuditStatus();
         addIsDeletedColumnToAllTables();
-        createRestaurantKeywordTable();
-        createDishCuisineMapTable();
-        createSeasonRecommendationTable();
-        initRestaurantKeywordData();
-        initDishCuisineMapData();
-        initSeasonRecommendationData();
-        updateRestaurantKeywords();
         System.out.println("===== 数据库初始化完成 =====");
     }
 
@@ -101,21 +84,21 @@ public class TableInitRunner implements CommandLineRunner {
     private void createReservationTable() {
         String sql = """
             CREATE TABLE IF NOT EXISTS `reservation` (
-                `id` BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',           -- 自增主键ID
-                `reserve_no` VARCHAR(100) NOT NULL COMMENT '预约编号',          -- 预约编号，不允许为空
-                `user_id` BIGINT NOT NULL COMMENT '用户ID',                    -- 用户ID，不允许为空
-                `restaurant_id` BIGINT NOT NULL COMMENT '餐厅ID',              -- 餐厅ID，不允许为空
-                `reserve_date` DATETIME NOT NULL COMMENT '预约日期',            -- 预约日期，不允许为空
-                `reserve_time` VARCHAR(20) NOT NULL COMMENT '预约时间',          -- 预约时间，不允许为空
-                `people_count` INT NOT NULL COMMENT '人数',                    -- 预约人数，不允许为空
-                `contact_name` VARCHAR(100) NOT NULL COMMENT '联系人',          -- 联系人姓名，不允许为空
-                `contact_phone` VARCHAR(20) NOT NULL COMMENT '联系电话',        -- 联系电话，不允许为空
-                `remark` TEXT COMMENT '备注',                                 -- 备注信息，可为空
-                `status` INT DEFAULT 0 COMMENT '预约状态：0-待确认，1-已确认，2-已完成，3-已取消',   -- 预约状态，默认为0
-                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间', -- 创建时间，默认为当前时间
-                `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', -- 更新时间，自动更新
-                `is_deleted` INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'   -- 逻辑删除标记，默认为0
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='餐厅预约表'  -- 表引擎和字符集设置
+                `id` BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+                `reserve_no` VARCHAR(100) NOT NULL COMMENT '预约编号',
+                `user_id` BIGINT NOT NULL COMMENT '用户ID',
+                `restaurant_id` BIGINT NOT NULL COMMENT '餐厅ID',
+                `reserve_date` DATETIME NOT NULL COMMENT '预约日期',
+                `reserve_time` VARCHAR(20) NOT NULL COMMENT '预约时间',
+                `people_count` INT NOT NULL COMMENT '人数',
+                `contact_name` VARCHAR(100) NOT NULL COMMENT '联系人',
+                `contact_phone` VARCHAR(20) NOT NULL COMMENT '联系电话',
+                `remark` TEXT COMMENT '备注',
+                `status` INT DEFAULT 0 COMMENT '预约状态：0-待确认，1-已确认，2-已完成，3-已取消',
+                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                `is_deleted` INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='餐厅预约表'
         """;
         jdbcTemplate.execute(sql);
         createIndexIfNotExists("reservation", "idx_reservation_user_id", "user_id");
@@ -263,12 +246,30 @@ public class TableInitRunner implements CommandLineRunner {
                 `dish_icon` VARCHAR(20) COMMENT '菜品图标',
                 `dish_reason` VARCHAR(200) COMMENT '推荐理由',
                 `sort_order` INT DEFAULT 0 COMMENT '排序序号',
-                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'
+                `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                UNIQUE KEY `uk_season_dish` (`season_name`, `dish_name`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='季节推荐表'
         """;
         jdbcTemplate.execute(sql);
         createIndexIfNotExists("season_recommendation", "idx_season_recommendation_season_name", "season_name");
+        cleanDuplicateSeasonData();
         System.out.println("===== season_recommendation表创建完成 =====");
+    }
+    
+    private void cleanDuplicateSeasonData() {
+        try {
+            String sql = """
+                DELETE s1 FROM season_recommendation s1
+                JOIN season_recommendation s2 
+                ON s1.season_name = s2.season_name AND s1.dish_name = s2.dish_name AND s1.id > s2.id
+            """;
+            int deleted = jdbcTemplate.update(sql);
+            if (deleted > 0) {
+                System.out.println("===== 清理了 " + deleted + " 条重复的季节推荐数据 =====");
+            }
+        } catch (Exception e) {
+            System.out.println("清理重复季节推荐数据失败: " + e.getMessage());
+        }
     }
 
     private void initRestaurantKeywordData() {

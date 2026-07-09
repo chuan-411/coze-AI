@@ -2,17 +2,11 @@
 spring:
   # 数据库源配置
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/food_db?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&useUnicode=true}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    # JDBC连接url
+    url: jdbc:mysql://localhost:3306/food_db?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&useUnicode=true
+    username: root
+    password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # HikariCP 连接池配置
-    hikari:
-      minimum-idle: 5
-      maximum-pool-size: 20
-      idle-timeout: 300000
-      connection-timeout: 20000
-      max-lifetime: 1800000
   # 文件上传配置
   servlet:
     multipart:
@@ -22,18 +16,6 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
-  # Redis 缓存配置
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      timeout: 6000ms
-      lettuce:
-        pool:
-          max-active: 100
-          max-idle: 20
-          min-idle: 5
 
 mybatis-plus:
   configuration:
@@ -46,11 +28,11 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 server:
-  port: 8081
+  port: 8081 # 应用启动端口
 
 coze:
   api:
-    base-url: ${COZE_BASE_URL:https://api.coze.cn}
+    base-url: https://api.coze.cn
     pat: ${COZE_PAT:pat_pRttG0Bg21V7miLzkcKYjiXdtwDiTg08fGvKAHT3Lk24nDNLLoxuEsVpYUocmMmp}
     bot:
       recommend: 7654845267112116251
@@ -59,9 +41,9 @@ coze:
       avoid-pit: 7654914624433094719
 #JWT认证配置
 jwt:
-  # JWT 密钥
-  secret: ${JWT_SECRET:foodrecommend2024springbootjwtsecretkey}
-  # JWT 过期时间
+  # 签名密钥
+  secret: ${JWT_SECRET:mySecretKeyForJwt2026FoodRecommendSystem32Bytes!}
+  # 令牌过期时间
   expiration: ${JWT_EXPIRATION:86400000}
 
 # 日志配置
