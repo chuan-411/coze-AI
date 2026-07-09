@@ -1,16 +1,25 @@
 package com.example.foodrecommend.config;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+
+import com.example.foodrecommend.dao.RestaurantKeywordMapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
+import com.example.foodrecommend.entity.Restaurant;
 
 @Component
 public class TableInitRunner implements CommandLineRunner {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
+     @Autowired
+    private RestaurantMapper restaurantMapper;
+    @Autowired
+    private RestaurantKeywordMapper restaurantKeywordMapper;
     @Override
     public void run(String... args) throws Exception {
         createNoticeTable();
@@ -22,6 +31,13 @@ public class TableInitRunner implements CommandLineRunner {
         addAuditStatusColumnToUser();
         fixAdminAndBossAuditStatus();
         addIsDeletedColumnToAllTables();
+        createRestaurantKeywordTable();
+        createDishCuisineMapTable();
+        createSeasonRecommendationTable();
+        initRestaurantKeywordData();
+        initDishCuisineMapData();
+        initSeasonRecommendationData();
+        updateRestaurantKeywords();  // 如果需要更新已有餐厅描述，可启用
         System.out.println("===== 数据库初始化完成 =====");
     }
 

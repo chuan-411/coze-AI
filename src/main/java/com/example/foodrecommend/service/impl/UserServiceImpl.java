@@ -12,6 +12,7 @@ import com.example.foodrecommend.model.dto.ReviewDTO;
 import com.example.foodrecommend.service.UserService;
 import com.example.foodrecommend.utils.EncryptUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -48,20 +49,13 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private ReviewMapper reviewMapper;
     /**
-     * 密码加密工具类实例（通过静态方法调用）
+     * BCrypt 密码编码器
      * 
-     * <p>本类中所有密码加密操作均通过 {@link EncryptUtil} 工具类完成，
-     * 该工具类封装了 MD5 加密逻辑，包括：
-     * <ul>
-     *   <li>带盐值的 MD5 加密：{@link EncryptUtil#md5WithSalt(String)}</li>
-     *   <li>双重 MD5 加密：{@link EncryptUtil#md5Double(String)}</li>
-     * </ul>
-     * 
-     * <p>当前使用的加密方式为：{@link EncryptUtil#md5WithSalt(String)}，
-     * 即带默认盐值的 MD5 加密，计算方式为：MD5(password + DEFAULT_SALT)。
-     * 盐值已在 EncryptUtil 中定义，保持与本类原来的 SALT 常量一致。
+     * <p>根据项目约束，密码必须使用 BCrypt 加密，禁止使用 MD5 + 固定盐值。
+     * BCrypt 会自动生成随机盐值，比 MD5 更安全。
      */
-    // 密码加密统一通过 EncryptUtil 工具类处理，无需在此定义盐值常量
+    @Autowired
+    private BCryptPasswordEncoder passwordEncoder;
 
     // ======================== 用户基本操作 ========================
 
@@ -88,9 +82,8 @@ public class UserServiceImpl implements UserService {
         //2.尝试恢复已删除的账号
         User deletedUser = userMapper.findDeletedByUsername(username);
         if (deletedUser != null) {
-            // 使用 EncryptUtil 工具类对密码进行 MD5 加密（带默认盐值）
-            // 加密方式：MD5(password + DEFAULT_SALT)，有效防止彩虹表攻击
-            String encryptedPassword = EncryptUtil.md5WithSalt(password);
+            // 使用 BCrypt 对密码进行加密，自动生成随机盐值
+            String encryptedPassword = passwordEncoder.encode(password);
             // 恢复账号时，管理员和商家角色自动通过审核，普通用户需要审核
             String auditStatus = "manager".equals(userRole) || "boss".equals(userRole) ? "approved" : "pending";
             userMapper.restoreUser(deletedUser.getId(), encryptedPassword, email, userRole, auditStatus, LocalDateTime.now());
@@ -106,9 +99,8 @@ public class UserServiceImpl implements UserService {
         //3.创建新用户
         User user = new User();
         user.setUsername(username);
-        // 使用 EncryptUtil 工具类对密码进行 MD5 加密（带默认盐值）
-        // 加密方式：MD5(password + DEFAULT_SALT)，与恢复账号时使用相同的加密逻辑
-        user.setPassword(EncryptUtil.md5WithSalt(password));
+        // 使用 BCrypt 对密码进行加密，自动生成随机盐值
+        user.setPassword(passwordEncoder.encode(password));
         user.setEmail(email);
         user.setRole(userRole);
         // 管理员和商家角色自动通过审核，普通用户需要审核
@@ -139,12 +131,17 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("用户不存在");
         }
         //2.密码校验
-        // 使用 EncryptUtil 工具类对输入密码进行 MD5 加密（带默认盐值）
-        // 加密方式：MD5(password + DEFAULT_SALT)，与注册时使用相同的加密逻辑
-        // 加密后与数据库中存储的加密密码进行比对
-        String encrypted = EncryptUtil.md5WithSalt(password);
-        if (!encrypted.equals(user.getPassword())) {
-            throw new RuntimeException("密码错误");
+        // 先尝试用 BCrypt 验证（新密码）
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            // BCrypt 验证失败，尝试用旧的 MD5 + 固定盐值验证（兼容旧密码）
+            String md5Encrypted = EncryptUtil.md5WithSalt(password);
+            if (!md5Encrypted.equals(user.getPassword())) {
+                throw new RuntimeException("密码错误");
+            }
+            // MD5 验证成功，将密码升级为 BCrypt 存储
+            String bcryptPassword = passwordEncoder.encode(password);
+            user.setPassword(bcryptPassword);
+            userMapper.updateById(user);
         }
         //3.检查审核状态（所有用户都需要通过审核）
         if (!"approved".equals(user.getAuditStatus())) {
@@ -225,16 +222,13 @@ public class UserServiceImpl implements UserService {
             return false;
         }
         //校验旧密码
-        // 使用 EncryptUtil 工具类对旧密码进行 MD5 加密（带默认盐值）
-        // 加密方式：MD5(oldPassword + DEFAULT_SALT)，与注册时使用相同的加密逻辑
-        String encryptedOld = EncryptUtil.md5WithSalt(oldPassword);
-        if (!encryptedOld.equals(user.getPassword())) {
+        // 使用 BCrypt 验证旧密码，BCrypt 会自动提取存储在密码中的盐值进行比对
+        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
             return false;
         }
         //加密新密码并更新
-        // 使用 EncryptUtil 工具类对新密码进行 MD5 加密（带默认盐值）
-        // 加密方式：MD5(newPassword + DEFAULT_SALT)，与注册时使用相同的加密逻辑
-        String encryptedNew = EncryptUtil.md5WithSalt(newPassword);
+        // 使用 BCrypt 对新密码进行加密，自动生成随机盐值
+        String encryptedNew = passwordEncoder.encode(newPassword);
         user.setPassword(encryptedNew);
         userMapper.updateById(user);
         return true;
