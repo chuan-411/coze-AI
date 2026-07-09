@@ -187,68 +187,115 @@ const router = createRouter({
  * 1. 检查登录状态（token）
  * 2. 根据角色限制访问
  * 3. 自动重定向到合适的首页
+ * 4. 支持"记住我"功能：当token过期但有refreshToken时，自动刷新token
  *
  * @param {RouteLocationNormalized} to   即将进入的目标路由
  * @param {RouteLocationNormalized} from 当前正要离开的路由
- * @param {Function} next               控制跳转的回调函数
  */
 
-router.beforeEach((to, from, next) => {
+import axios from "../utils/request";
+import { useUserStore } from "../stores/user";
+
+router.beforeEach(async (to, from) => {
   // ----- 1. 获取用户凭证和用户信息 -----
-  const token = localStorage.getItem('token')   // 从 localStorage 获取 JWT Token
-  const userStr = localStorage.getItem('user')   // 存储的用户信息（JSON 字符串）
+  const token = localStorage.getItem('token')
+  const refreshToken = localStorage.getItem('refreshToken')
+  const userStr = localStorage.getItem('user')
   let user = null
   try {
-    if (userStr) user = JSON.parse(userStr)  // 解析用户对象，可能包含 role、id、username 等
+    if (userStr) user = JSON.parse(userStr)
   } catch (error){}
-  // ----- 2. 未登录访问需要登录的页面 -> 跳转登录页 -----
+
+  // ----- 2. 未登录访问需要登录的页面 -> 尝试自动登录或跳转登录页 -----
   if (to.meta.requiresAuth && !token) {
-    next('/login')
-    return
+    // 如果有refreshToken，尝试自动登录（记住我功能）
+    if (refreshToken && user) {
+      try {
+        const res = await axios.post('/auth/refresh', null, {
+          headers: { Authorization: `Bearer ${refreshToken}` }
+        })
+        if (res.data.code === 200) {
+          const data = res.data.data || {}
+          const newToken = data.token || data.accessToken
+          const newRefreshToken = data.refreshToken || data.refresh_token
+          if (newToken) {
+            localStorage.setItem('token', newToken)
+            if (newRefreshToken) {
+              localStorage.setItem('refreshToken', newRefreshToken)
+            }
+            const userStore = useUserStore()
+            userStore.login(newToken, user)
+          }
+        } else {
+          // 刷新失败，清除凭证
+          localStorage.removeItem('token')
+          localStorage.removeItem('refreshToken')
+          localStorage.removeItem('user')
+          return '/login'
+        }
+      } catch {
+        // 刷新失败，清除凭证
+        localStorage.removeItem('token')
+        localStorage.removeItem('refreshToken')
+        localStorage.removeItem('user')
+        return '/login'
+      }
+    } else {
+      return '/login'
+    }
   }
+
+  // 如果 token 存在但 user 不存在或解析失败，清除无效凭证
+  if (token && !user) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    if (to.path === '/login') {
+      return true
+    } else {
+      return '/login'
+    }
+  }
+
   // ----- 3. 已登录用户访问登录页 -> 根据角色自动跳转至对应首页 -----
   if (to.path === '/login' && token) {
     if (user?.role === 'manager') {
-      next('/admin')
+      return '/admin'
     } else if (user?.role === 'boss') {
-      next('/owner')
+      return '/owner'
     } else {
-      next('/')
+      return '/'
     }
-    return
   }
-  // ----- 4. 管理员用户禁止访问普通用户页面（如首页、搜索、聊天、个人中心） -----
-  // 目的是强制管理员进入后台，避免混淆
+
+  // ----- 4. 管理员用户禁止访问普通用户页面 -----
   if (user?.role === 'manager') {
     if (['/', '/search', '/chat', '/profile'].includes(to.path)) {
-      next('/admin')
-      return
+      return '/admin'
     }
   }
-  // ----- 5. 商户用户禁止访问普通用户页面（同管理员） -----
+
+  // ----- 5. 商户用户禁止访问普通用户页面 -----
   if (user?.role === 'boss') {
     if (['/', '/search', '/chat', '/profile'].includes(to.path)) {
-      next('/owner')
-      return
+      return '/owner'
     }
   }
-  // ----- 6. 检查路由元信息中是否指定了允许的角色（roles） -----
-  // 例如 /admin 路由 meta.roles = ['manager']
+
+  // ----- 6. 检查路由元信息中是否指定了允许的角色 -----
   if (to.meta.roles) {
     if (!user || !to.meta.roles.includes(user.role)) {
-      // 根据用户角色重定向到其默认首页
       if (user?.role === 'manager') {
-        next('/admin')
+        return '/admin'
       } else if (user?.role === 'boss') {
-        next('/owner')
+        return '/owner'
       } else {
-        next('/')
+        return '/'
       }
-      return
     }
   }
+
   // ----- 7. 所有检查通过，放行 -----
-  next()
+  return true
 })
 // ======================== 导出路由实例 ========================
 export default router

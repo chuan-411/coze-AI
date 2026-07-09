@@ -302,7 +302,6 @@ public class ReservationController {
      * @return ApiResult<String> 操作结果消息
      */
     @PutMapping("/{id}/status")
-    @RequireRole({"manager", "boss"})
     public ApiResult<String> updateReservationStatus(
             @PathVariable Long id,
             @RequestParam Integer status,
@@ -320,7 +319,19 @@ public class ReservationController {
         if (status < 0 || status > 3) {
             return ApiResult.error("无效的预约状态");
         }
-        //4.更新状态
+        //4.用户权限校验：普通用户只能取消自己的预约，管理员可以管理所有预约
+        String userRole = (String) request.getAttribute("userRole");
+        if (!"manager".equals(userRole) && !"boss".equals(userRole)) {
+            //非管理员，必须是预约的创建者
+            if (!userId.equals(reservation.getUserId())) {
+                return ApiResult.error("无权取消他人的预约");
+            }
+            //普通用户只能取消预约（状态设为3），不能修改为其他状态
+            if (status != 3) {
+                return ApiResult.error("普通用户只能取消预约");
+            }
+        }
+        //5.更新状态
         reservation.setStatus(status);
         reservation.setUpdateTime(LocalDateTime.now());
         reservationMapper.updateById(reservation);

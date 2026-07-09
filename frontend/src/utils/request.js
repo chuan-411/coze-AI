@@ -153,6 +153,56 @@ const cancelPendingRequest = (config) => {
   }
 };
 
+// ======================== 请求缓存机制 ========================
+
+/**
+ * 请求缓存 Map
+ * Key: 请求标识（url + 参数序列化）
+ * Value: { data: 响应数据, time: 缓存时间戳 }
+ */
+const requestCache = new Map();
+
+/**
+ * 缓存超时时间（毫秒）
+ * 超过此时间的缓存将被视为失效，需要重新请求
+ */
+const cacheTimeout = 30000;
+
+// ======================== XSS输入过滤 ========================
+
+/**
+ * 输入内容清理函数
+ * 用于防止XSS攻击，对用户输入进行过滤和转义
+ * 
+ * 【过滤步骤】
+ * 1. 移除危险标签：<script>、<iframe>
+ * 2. 移除脚本协议：javascript:
+ * 3. 移除事件处理：onclick、onload等
+ * 4. HTML实体转义：<、>、&、"、'
+ * 
+ * @param {string} str - 待过滤的字符串
+ * @returns {string} 过滤后的安全字符串
+ */
+const sanitizeInput = (str) => {
+  if (!str) return '';
+  let result = str.trim();
+  
+  // 第一步：移除危险标签和脚本
+  result = result.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+  result = result.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
+  result = result.replace(/javascript:/gi, '');
+  result = result.replace(/on\w+\s*=\s*["'].*?["']/gi, '');
+  
+  // 第二步：HTML实体转义，防止XSS攻击
+  // 转义顺序很重要：先转义 &，防止其他转义字符被二次转义
+  result = result.replace(/&/g, '&amp;');
+  result = result.replace(/</g, '&lt;');
+  result = result.replace(/>/g, '&gt;');
+  result = result.replace(/"/g, '&quot;');
+  result = result.replace(/'/g, '&#39;');
+  
+  return result;
+};
 // ======================== 创建 Axios 实例 ========================
 
 /**
@@ -270,34 +320,70 @@ const isInWhiteList = (url) => {
  * - 防抖失效或未配置的场景
  * - 未登录用户访问公开页面（如首页、搜索页、公告列表）
  */
-instance.interceptors.request.use(
-  (config) => {
-    // 步骤1：取消重复请求（如果存在相同请求正在进行）
+// ======================== 请求拦截器 ========================
+
+/**
+ * 请求拦截器：在请求发送前执行以下操作
+ *
+ * 【处理流程】
+ * 1. GET请求缓存检查：如果缓存存在且未过期，直接返回缓存数据
+ * 2. 取消重复请求：检查当前请求是否与正在进行的请求重复，若重复则取消之前的请求
+ * 3. 添加请求到待取消列表：将当前请求的 cancel 函数存入 pendingRequests
+ * 4. XSS输入过滤：对请求参数和请求体中的字符串进行XSS过滤
+ * 5. 白名单判断：检查请求是否在白名单中，若在则跳过 Token 添加
+ * 6. 添加 Authorization 头：从 localStorage 读取 JWT Token 并添加到请求头（非白名单接口）
+ */
+instance.interceptors.request.use(async (config) => {
+    // 步骤1：GET请求缓存检查
+    if (config.method === 'get') {
+        const cacheKey = config.url + JSON.stringify(config.params || {});
+        const cached = requestCache.get(cacheKey);
+        if (cached && Date.now() - cached.time < cacheTimeout) {
+            return Promise.reject({ cached: true, data: cached.data });
+        }
+    }
+
+    // 步骤2：取消重复请求（如果存在相同请求正在进行）
     cancelPendingRequest(config);
 
-    // 步骤2：将当前请求添加到待取消列表
+    // 步骤3：将当前请求添加到待取消列表
     addPendingRequest(config);
 
-    // 步骤3：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
+    // 步骤4：XSS输入过滤 - 过滤请求参数
+    if (config.params) {
+        for (const key in config.params) {
+            if (typeof config.params[key] === 'string' && key !== 'password') {
+                config.params[key] = sanitizeInput(config.params[key]);
+            }
+        }
+    }
+
+    // 步骤5：XSS输入过滤 - 过滤请求体
+    if (config.data && typeof config.data === 'object') {
+        for (const key in config.data) {
+            if (typeof config.data[key] === 'string' && key !== 'password') {
+                config.data[key] = sanitizeInput(config.data[key]);
+            }
+        }
+    }
+
+    // 步骤6：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
     const requestUrl = config.url || "";
     if (!isInWhiteList(requestUrl)) {
-      // 从 localStorage 读取 JWT Token
-      const token = localStorage.getItem("token");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+        const token = localStorage.getItem("token");
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
     }
 
     return config;
-  },
-  (error) => {
+}, (error) => {
     // 请求发送失败时，确保清理待取消列表中的请求
     if (error.config) {
-      removePendingRequest(error.config);
+        removePendingRequest(error.config);
     }
     return Promise.reject(error);
-  },
-);
+});
 
 // ======================== Token 刷新机制 ========================
 
@@ -305,135 +391,30 @@ instance.interceptors.request.use(
  * 是否正在刷新 Token 的标志
  * 用于防止多个并发请求同时触发刷新，造成资源浪费
  */
-let isRefreshing = false
+let isRefreshing = false;
 
 /**
  * 存储等待刷新完成后重新发起的请求队列
  * 当 Token 正在刷新时，其他请求会被暂存到这个队列中
  */
-let requestsQueue = []
+let failedQueue = [];
 
 /**
- * 刷新 Token 的函数
+ * 处理等待队列中的请求
  * 
- * 【流程说明】
- * 1. 从 localStorage 获取 Refresh Token
- * 2. 调用后端 /api/auth/refresh 接口刷新 Token
- * 3. 成功：更新 localStorage 中的 Token，执行等待队列中的请求
- * 4. 失败：清除所有认证信息，跳转登录页
- * 
- * @returns {Promise} Promise 对象，resolve 时表示刷新成功
+ * @param {Error} error - 错误对象（如果刷新失败）
+ * @param {string} token - 新的 Token（如果刷新成功）
  */
-const refreshToken = async () => {
-    try {
-        // 1. 获取 Refresh Token
-        const refreshToken = localStorage.getItem('refreshToken')
-        if (!refreshToken) {
-            throw new Error('未找到 Refresh Token')
-        }
-        
-        // 2. 创建原始 axios 实例（不使用拦截器，避免递归调用）
-        const baseAxios = axios.create({
-            baseURL: '/api',
-            timeout: 10000
-        })
-        
-        // 3. 调用刷新接口（携带 Refresh Token）
-        const response = await baseAxios.post(
-            '/auth/refresh',
-            {},
-            {
-                headers: {
-                    Authorization: `Bearer ${refreshToken}`
-                }
-            }
-        )
-        
-        // 4. 检查刷新结果
-        if (response.data.code === 200) {
-            const { token, refreshToken: newRefreshToken } = response.data.data
-            
-            // 更新 localStorage 中的 Token
-            localStorage.setItem('token', token)
-            localStorage.setItem('refreshToken', newRefreshToken)
-            
-            console.log('Token 刷新成功')
-            return Promise.resolve()
+const processQueue = (error, token = null) => {
+    failedQueue.forEach(prom => {
+        if (error) {
+            prom.reject(error);
         } else {
-            throw new Error(response.data.message || 'Token 刷新失败')
+            prom.resolve(token);
         }
-    } catch (error) {
-        console.error('Token 刷新失败:', error.message)
-        return Promise.reject(error)
-    }
-}
-
-/**
- * 处理 Token 过期后的请求重试
- * 
- * 【流程说明】
- * 1. 如果正在刷新 Token，将请求加入等待队列
- * 2. 如果没有正在刷新，触发刷新流程
- * 3. 刷新成功后，更新请求的 Authorization 头并重新发起请求
- * 4. 刷新失败，跳转登录页
- * 
- * @param {Object} config - 原始请求的配置对象
- * @returns {Promise} Promise 对象，resolve 时表示请求成功
- */
-const handleTokenRefresh = async (config) => {
-    // 如果正在刷新 Token，将请求加入等待队列
-    if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-            requestsQueue.push({ config, resolve, reject })
-        })
-    }
-    
-    // 标记正在刷新
-    isRefreshing = true
-    
-    try {
-        // 执行刷新 Token
-        await refreshToken()
-        
-        // 刷新成功后，更新请求的 Authorization 头
-        config.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
-        
-        // 重新发起当前请求
-        const response = await axios(config)
-        
-        // 执行等待队列中的请求
-        requestsQueue.forEach(({ config: queuedConfig, resolve, reject }) => {
-            // 更新队列中请求的 Authorization 头
-            queuedConfig.headers.Authorization = `Bearer ${localStorage.getItem('token')}`
-            
-            // 重新发起请求
-            axios(queuedConfig)
-                .then(resolve)
-                .catch(reject)
-        })
-        
-        // 清空等待队列
-        requestsQueue = []
-        
-        return response
-    } catch (error) {
-        // 刷新失败，清空等待队列
-        requestsQueue = []
-        
-        // 清除所有认证信息
-        localStorage.removeItem('token')
-        localStorage.removeItem('refreshToken')
-        localStorage.removeItem('user')
-        
-        // 跳转登录页
-        window.location.href = '/login'
-        
-        return Promise.reject(error)
-    } finally {
-        // 标记刷新完成
-        isRefreshing = false
-    }
-}
+    });
+    failedQueue = [];
+};
 
 // ======================== 响应拦截器 ========================
 
@@ -465,39 +446,116 @@ const handleTokenRefresh = async (config) => {
  * - 取消请求的错误也会进入此拦截器，需要正确处理（不会触发 401）。
  * - 刷新接口本身不经过拦截器，避免递归调用。
  */
-instance.interceptors.response.use(
-  (response) => {
+instance.interceptors.response.use(response => {
     // 请求成功完成，从待取消列表中移除
     removePendingRequest(response.config);
 
+    // GET请求缓存存储
+    if (response.config.method === 'get') {
+        const cacheKey = response.config.url + JSON.stringify(response.config.params || {});
+        requestCache.set(cacheKey, { data: response, time: Date.now() });
+    }
+
+    // 处理null数据，转为空数组
+    if (response.data && response.data.data === null) {
+        response.data.data = [];
+    }
+
     // 2xx 状态码直接返回响应对象，业务代码通过 response.data 获取 ApiResult
     return response;
-  },
-  async (error) => {
+}, error => {
     // 请求失败（包括取消请求、网络错误、HTTP 错误等），从待取消列表中移除
     if (error.config) {
-      removePendingRequest(error.config);
+        removePendingRequest(error.config);
+    }
+
+    // 处理缓存数据（GET请求缓存命中时）
+    if (error.cached) {
+        return Promise.resolve(error.data);
     }
 
     // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
     if (error.response && error.response.status === 401) {
-      // 检查是否有 Refresh Token
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        // 尝试自动刷新 Token
-        return handleTokenRefresh(error.config);
-      } else {
-        // 没有 Refresh Token，直接跳转登录页
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-      }
+        // 登录请求的401不处理，直接返回错误
+        const isLoginRequest = error.config.url.includes('/auth/login') || error.config.url.includes('/login');
+        if (isLoginRequest) {
+            return Promise.reject(error);
+        }
+
+        // 检查是否有 Refresh Token
+        const refreshToken = localStorage.getItem('refreshToken');
+        if (!refreshToken) {
+            // 没有 Refresh Token，直接跳转登录页
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(error);
+        }
+
+        // 刷新接口本身的401不递归处理
+        if (error.config.url.includes('/auth/refresh')) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('refreshToken');
+            window.location.href = '/login';
+            return Promise.reject(error);
+        }
+
+        // 如果正在刷新Token，将请求加入等待队列
+        if (isRefreshing) {
+            return new Promise(function(resolve, reject) {
+                failedQueue.push({ resolve, reject });
+            }).then(token => {
+                error.config.headers.Authorization = 'Bearer ' + token;
+                return axios(error.config);
+            }).catch(err => {
+                return Promise.reject(err);
+            });
+        }
+
+        // 标记正在刷新
+        isRefreshing = true;
+
+        // 执行Token刷新
+        return new Promise(function(resolve, reject) {
+            axios.post('/auth/refresh', null, {
+                headers: { Authorization: 'Bearer ' + refreshToken }
+            }).then(res => {
+                if (res.data.code === 200) {
+                    const data = res.data.data || {};
+                    const newToken = data.token || data.accessToken;
+                    const newRefreshToken = data.refreshToken || data.refresh_token;
+                    
+                    if (newToken) {
+                        localStorage.setItem('token', newToken);
+                        if (newRefreshToken) {
+                            localStorage.setItem('refreshToken', newRefreshToken);
+                        }
+                        error.config.headers.Authorization = 'Bearer ' + newToken;
+                        processQueue(null, newToken);
+                        resolve(axios(error.config));
+                    } else {
+                        throw new Error('Token 获取失败');
+                    }
+                } else {
+                    throw new Error(res.data.message || 'Token 刷新失败');
+                }
+            }).catch(err => {
+                processQueue(err, null);
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                localStorage.removeItem('refreshToken');
+                window.location.href = '/login';
+                reject(err);
+            }).finally(() => {
+                isRefreshing = false;
+            });
+        });
     }
 
-    // 将错误继续抛出，供业务代码中的 catch 块处理
     return Promise.reject(error);
-  },
-);
+});
 
 // ======================== 导出实例 ========================
 export default instance;

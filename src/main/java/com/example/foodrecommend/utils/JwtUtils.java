@@ -50,6 +50,13 @@ public class JwtUtils {
     private Long refreshExpiration;
 
     /**
+     * 长期 Refresh Token 过期时间（毫秒），默认30天（记住我功能使用）
+     * 计算公式：30天 × 24小时 × 60分钟 × 60秒 × 1000毫秒
+     */
+    @Value("${jwt.long-refresh-expiration:2592000000}")
+    private Long longRefreshExpiration;
+
+    /**
      * 获取签名密钥
      * 
      * JWT 使用 HMAC-SHA256 算法进行签名，需要一个至少32字节的密钥。
@@ -124,6 +131,34 @@ public class JwtUtils {
                 .compact();
 
         log.info("生成 Refresh Token，userId={}", userId);
+        return token;
+    }
+
+    /**
+     * 生成长期 Refresh Token（记住我功能使用）
+     * 
+     * 当用户勾选"记住我"时，使用此方法生成有效期更长的 Refresh Token（默认30天），
+     * 使用户在较长时间内无需重新登录即可自动刷新 Access Token。
+     * 
+     * @param username 用户名
+     * @param userId 用户ID
+     * @return String JWT Refresh Token（长期）
+     */
+    public String generateLongRefreshToken(String username, Long userId) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", userId);
+        claims.put("tokenType", "refresh"); // 标记为刷新令牌
+        claims.put("rememberMe", true); // 标记为记住我令牌
+
+        String token = Jwts.builder()
+                .claims(claims)
+                .subject(username)  // 用户名存储在 subject 中
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + longRefreshExpiration))
+                .signWith(getSigningKey())
+                .compact();
+
+        log.info("生成长期 Refresh Token（记住我），userId={}", userId);
         return token;
     }
 

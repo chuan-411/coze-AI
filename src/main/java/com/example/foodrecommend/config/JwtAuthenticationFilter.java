@@ -47,6 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             //4.解析Token
             try {
                 Long userId = jwtUtils.getUserIdFromToken(token);
+                String role = jwtUtils.getRoleFromToken(token);
                 if (userId != null) {
                     //5.解析成功，存入request属性
                     request.setAttribute("userId", userId);
@@ -54,6 +55,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 } else {
                     //6.解析失败，记录警告日志
                     log.warn("Token 解析失败，userId 为 null");
+                }
+                if (role != null) {
+                    request.setAttribute("userRole", role);
+                    log.debug("设置 userRole={} 到请求属性", role);
                 }
             } catch (Exception e) {
                 //7.异常捕获

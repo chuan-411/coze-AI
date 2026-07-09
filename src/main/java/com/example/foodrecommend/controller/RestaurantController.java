@@ -9,6 +9,8 @@ import com.example.foodrecommend.service.RecommendService;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Parameter;   // ← 新增 import
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -46,6 +48,24 @@ public class RestaurantController {
     @Autowired
     private JwtUtils jwtUtils;
 
+    /**
+     * 缓存服务（用于Redis缓存）
+     */
+    @Autowired
+    private CacheService cacheService;
+
+    /**
+     * SLF4J日志记录器
+     */
+    private static final Logger log = LoggerFactory.getLogger(RestaurantController.class);
+
+    /**
+     * 缓存键常量
+     */
+    private static final String CACHE_KEY_CITIES = "restaurant_cities";
+    private static final String CACHE_KEY_CUISINES = "restaurant_cuisines";
+    private static final String CACHE_KEY_FILTERS = "restaurant_filters";
+    private static final long CACHE_TIMEOUT_HOURS = 24;
     // 接口1：获取所有餐厅列表
 
     /**
@@ -282,6 +302,16 @@ public class RestaurantController {
      */
     @GetMapping("/cities")
     public ApiResult<List<String>> getCities() {
+        // 尝试从缓存获取城市列表，减少数据库全表扫描
+        try {
+            Object cached = cacheService.getCache(CACHE_KEY_CITIES);
+            if (cached != null) {
+                return ApiResult.success((List<String>) cached);
+            }
+        } catch (Exception e) {
+            log.warn("Redis缓存获取城市列表失败，直接从数据库查询: {}", e.getMessage());
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cities = all.stream()
                 .map(Restaurant::getCity)
@@ -289,6 +319,13 @@ public class RestaurantController {
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
+
+        // 缓存城市列表，有效期24小时（城市数据不经常变化）
+        try {
+            cacheService.setCache(CACHE_KEY_CITIES, cities, CACHE_TIMEOUT_HOURS * 60);
+        } catch (Exception e) {
+            log.warn("Redis缓存设置城市列表失败: {}", e.getMessage());
+        }
         return ApiResult.success(cities);
     }
 
@@ -300,6 +337,16 @@ public class RestaurantController {
      */
     @GetMapping("/cuisines")
     public ApiResult<List<String>> getCuisines() {
+        // 尝试从缓存获取菜系列表，减少数据库全表扫描
+        try {
+            Object cached = cacheService.getCache(CACHE_KEY_CUISINES);
+            if (cached != null) {
+                return ApiResult.success((List<String>) cached);
+            }
+        } catch (Exception e) {
+            log.warn("Redis缓存获取菜系列表失败，直接从数据库查询: {}", e.getMessage());
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cuisines = all.stream()
                 .map(Restaurant::getCuisine)
@@ -307,6 +354,13 @@ public class RestaurantController {
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
+
+        // 缓存菜系列表，有效期24小时（菜系数据不经常变化）
+        try {
+            cacheService.setCache(CACHE_KEY_CUISINES, cuisines, CACHE_TIMEOUT_HOURS * 60);
+        } catch (Exception e) {
+            log.warn("Redis缓存设置菜系列表失败: {}", e.getMessage());
+        }
         return ApiResult.success(cuisines);
     }
 
@@ -421,7 +475,16 @@ public class RestaurantController {
      */
     @GetMapping("/filters")
     public ApiResult<Map<String, List<String>>> getFilterOptions() {
-        QueryWrapper<Restaurant> wrapper = new QueryWrapper<>();
+        // 尝试从缓存获取筛选选项，减少数据库全表扫描
+        try {
+            Object cached = cacheService.getCache(CACHE_KEY_FILTERS);
+            if (cached != null) {
+                return ApiResult.success((Map<String, List<String>>) cached);
+            }
+        } catch (Exception e) {
+            log.warn("Redis缓存获取筛选选项失败，直接从数据库查询: {}", e.getMessage());
+        }
+
         List<Restaurant> all = restaurantMapper.selectList(null);
         List<String> cities = all.stream()
                 .map(Restaurant::getCity)
@@ -438,6 +501,13 @@ public class RestaurantController {
         Map<String, List<String>> data = new HashMap<>();
         data.put("cities", cities);
         data.put("cuisines", cuisines);
+
+        // 缓存筛选选项，有效期24小时
+        try {
+            cacheService.setCache(CACHE_KEY_FILTERS, data, CACHE_TIMEOUT_HOURS * 60);
+        } catch (Exception e) {
+            log.warn("Redis缓存设置筛选选项失败: {}", e.getMessage());
+        }
         return ApiResult.success(data);
     }
 

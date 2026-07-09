@@ -150,6 +150,8 @@ public class UserServiceImpl implements UserService {
         if (!"approved".equals(user.getAuditStatus())) {
             throw new RuntimeException("账号尚未通过审核，请联系管理员");
         }
+
+        //4.登录成功，返回用户信息
         return user;
     }
 
