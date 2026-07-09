@@ -100,4 +100,19 @@ public class ApiResult<T> {
     public static <T> ApiResult<T> error(int code, String message) {
         return new ApiResult<>(code, message, null);
     }
+
+    /**
+     * 创建失败响应（自定义状态码和错误数据）
+     *
+     * 用于需要返回详细错误信息的场景，如参数校验失败时返回字段级别的错误详情。
+     *
+     * @param code    状态码
+     * @param message 错误描述
+     * @param data    错误详情数据（如校验错误字段映射）
+     * @param <T>     数据类型
+     * @return ApiResult<T> 失败响应对象（包含错误详情数据）
+     */
+    public static <T> ApiResult<T> error(int code, String message, T data) {
+        return new ApiResult<>(code, message, data);
+    }
 }

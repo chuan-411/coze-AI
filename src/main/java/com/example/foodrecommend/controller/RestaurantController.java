@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
+import com.example.foodrecommend.service.CacheService;
 import com.example.foodrecommend.service.RecommendService;
 import com.example.foodrecommend.service.RestaurantService;
 import com.example.foodrecommend.utils.JwtUtils;

@@ -1,7 +1,6 @@
 package com.example.foodrecommend.config;
 
 import com.example.foodrecommend.interceptor.PermissionInterceptor;
-import com.example.foodrecommend.interceptor.XssInterceptor;
 import com.example.foodrecommend.utils.JwtUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,19 +39,6 @@ public class WebConfig implements WebMvcConfigurer {
      */
     public WebConfig(JwtUtils jwtUtils) {
         this.jwtUtils = jwtUtils;
-    }
-
-    /**
-     * XSS攻击防护拦截器 Bean 声明
-     * 
-     * XSS拦截器在所有请求进入Controller之前对参数进行过滤，
-     * 防止恶意脚本注入。拦截顺序在权限拦截器之前，确保安全优先。
-     * 
-     * @return XssInterceptor 实例，用于XSS攻击防护
-     */
-    @Bean
-    public XssInterceptor xssInterceptor() {
-        return new XssInterceptor();
     }
 
     /**
@@ -118,13 +104,7 @@ public class WebConfig implements WebMvcConfigurer {
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // ============ XSS攻击防护拦截器（优先执行） ============
-        // 拦截所有API接口，确保用户输入的安全性
-        registry.addInterceptor(xssInterceptor())
-                .addPathPatterns("/api/**")
-                .order(1);
-
-        // ============ 权限拦截器（XSS过滤之后执行） ============
+        // ============ 权限拦截器 ============
         registry.addInterceptor(permissionInterceptor())
                 // 需要权限控制的 API 路径
                 .addPathPatterns(
