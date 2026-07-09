@@ -9,4 +9,6 @@ public class LoginRequest {
     private String username;
     @Schema(description = "密码", example = "123456")
     private String password;
+    @Schema(description = "是否记住我", example = "false")
+    private Boolean rememberMe = false;
 }

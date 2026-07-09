@@ -19,6 +19,9 @@
  */
 import axios from 'axios'
 
+const requestCache = new Map()
+const cacheTimeout = 30000
+
 const sanitizeInput = (str) => {
   if (!str) return ''
   let result = str.trim()
@@ -156,7 +159,15 @@ const isInWhiteList = (url) => {
  * - 防抖失效或未配置的场景
  * - 未登录用户访问公开页面（如首页、搜索页、公告列表）
  */
-instance.interceptors.request.use(config => {
+instance.interceptors.request.use(async config => {
+    if (config.method === 'get') {
+        const cacheKey = config.url + JSON.stringify(config.params || {})
+        const cached = requestCache.get(cacheKey)
+        if (cached && Date.now() - cached.time < cacheTimeout) {
+            return Promise.reject({ cached: true, data: cached.data })
+        }
+    }
+
     const token = localStorage.getItem('token')
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
@@ -164,7 +175,7 @@ instance.interceptors.request.use(config => {
 
     if (config.params) {
         for (const key in config.params) {
-            if (typeof config.params[key] === 'string') {
+            if (typeof config.params[key] === 'string' && key !== 'password') {
                 config.params[key] = sanitizeInput(config.params[key])
             }
         }
@@ -172,7 +183,7 @@ instance.interceptors.request.use(config => {
 
     if (config.data && typeof config.data === 'object') {
         for (const key in config.data) {
-            if (typeof config.data[key] === 'string') {
+            if (typeof config.data[key] === 'string' && key !== 'password') {
                 config.data[key] = sanitizeInput(config.data[key])
             }
         }
@@ -182,6 +193,20 @@ instance.interceptors.request.use(config => {
 }, error => {
     return Promise.reject(error)
 })
+
+let isRefreshing = false
+let failedQueue = []
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error)
+    } else {
+      prom.resolve(token)
+    }
+  })
+  failedQueue = []
+}
 
 // ======================== 响应拦截器 ========================
 
@@ -214,30 +239,93 @@ instance.interceptors.request.use(config => {
  * - 刷新接口本身不经过拦截器，避免递归调用。
  */
 instance.interceptors.response.use(response => {
+    if (response.config.method === 'get') {
+        const cacheKey = response.config.url + JSON.stringify(response.config.params || {})
+        requestCache.set(cacheKey, { data: response, time: Date.now() })
+    }
     if (response.data && response.data.data === null) {
         response.data.data = []
     }
     return response
 }, error => {
-    // 如果错误响应中存在 response 且状态码为 401（未授权/Token 过期）
-    if (error.response && error.response.status === 401) {
-      // 检查是否有 Refresh Token
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        // 尝试自动刷新 Token
-        return handleTokenRefresh(error.config);
-      } else {
-        // 没有 Refresh Token，直接跳转登录页
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-      }
+    if (error.cached) {
+        return Promise.resolve(error.data)
     }
 
-    // 将错误继续抛出，供业务代码中的 catch 块处理
+    if (error.response && error.response.status === 401) {
+        const isLoginRequest = error.config.url.includes('/auth/login') || error.config.url.includes('/login');
+        if (isLoginRequest) {
+            return Promise.reject(error);
+        }
+
+        const refreshToken = localStorage.getItem('refreshToken')
+        if (!refreshToken) {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            localStorage.removeItem('refreshToken')
+            window.location.href = '/login'
+            return Promise.reject(error)
+        }
+
+        if (error.config.url.includes('/auth/refresh')) {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            localStorage.removeItem('refreshToken')
+            window.location.href = '/login'
+            return Promise.reject(error)
+        }
+
+        if (isRefreshing) {
+            return new Promise(function(resolve, reject) {
+                failedQueue.push({ resolve, reject })
+            }).then(token => {
+                error.config.headers.Authorization = 'Bearer ' + token
+                return axios(error.config)
+            }).catch(err => {
+                return Promise.reject(err)
+            })
+        }
+
+        isRefreshing = true
+
+        return new Promise(function(resolve, reject) {
+            axios.post('/auth/refresh', null, {
+                headers: { Authorization: 'Bearer ' + refreshToken }
+            }).then(res => {
+                if (res.data.code === 200) {
+                    const data = res.data.data || {}
+                    const newToken = data.token || data.accessToken
+                    const newRefreshToken = data.refreshToken || data.refresh_token
+                    
+                    if (newToken) {
+                        localStorage.setItem('token', newToken)
+                        if (newRefreshToken) {
+                            localStorage.setItem('refreshToken', newRefreshToken)
+                        }
+                        error.config.headers.Authorization = 'Bearer ' + newToken
+                        processQueue(null, newToken)
+                        resolve(axios(error.config))
+                    } else {
+                        throw new Error('Token 获取失败')
+                    }
+                } else {
+                    throw new Error(res.data.message || 'Token 刷新失败')
+                }
+            }).catch(err => {
+                processQueue(err, null)
+                localStorage.removeItem('token')
+                localStorage.removeItem('user')
+                localStorage.removeItem('refreshToken')
+                window.location.href = '/login'
+                reject(err)
+            }).finally(() => {
+                isRefreshing = false
+            })
+        })
+    }
+
     return Promise.reject(error);
-  },
-);
+});
 
 // ======================== 导出实例 ========================
 export default instance;

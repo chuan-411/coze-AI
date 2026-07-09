@@ -140,6 +140,7 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Lock } from "@element-plus/icons-vue";
 import axios from "../utils/request";
+import { useUserStore } from '../stores/user';
 // ============================================================
 // 路由实例
 // ============================================================
@@ -173,6 +174,8 @@ const form = reactive({
   email: "",
   role: "user", // 默认个人账号
 });
+/** 用户状态管理实例 */
+const userStore = useUserStore();
 // ============================================================
 // 表单校验规则
 // ============================================================
@@ -413,9 +416,12 @@ const handleLoginFail = (username) => {
  * - 错误提示细化：区分用户名不存在、密码错误、账号锁定等
  */
 const submit = async () => {
-  // 触发表单校验
   if (!formRef.value) return;
-  await formRef.value.validate();
+  try {
+    await formRef.value.validate();
+  } catch (error) {
+    return;
+  }
 
   // 登录模式下检查账号是否被锁定
   if (isLogin.value && checkAccountLocked(form.username)) {
@@ -431,7 +437,7 @@ const submit = async () => {
     const url = isLogin.value ? "/auth/login" : "/auth/register";
     // 构造请求体
     const payload = isLogin.value
-      ? { username: form.username, password: form.password }
+      ? { username: form.username, password: form.password, rememberMe: rememberMe.value }
       : {
           username: form.username,
           password: form.password,
@@ -440,58 +446,51 @@ const submit = async () => {
         };
     const res = await axios.post(url, payload);
     if (res.data.code === 200) {
-      if (isLogin.value) {
-        // ===== 登录成功 =====
-        const { token, refreshToken, userInfo } = res.data.data;
-        // 存储 Access Token、Refresh Token 和用户信息到 localStorage
-        // Access Token：用于日常 API 认证，有效期较短（默认24小时）
-        localStorage.setItem("token", token);
-        // Refresh Token：用于在 Access Token 过期时获取新的 Access Token，有效期更长（默认7天）
-        localStorage.setItem("refreshToken", refreshToken);
+  if (isLogin.value) {
+    // ===== 登录成功 =====
+    const data = res.data.data || {};
+    const token = data.token || data.accessToken || null;
+    const refreshToken = data.refreshToken || data.refresh_token || null;
+    const userInfo = data.userInfo || data.user || { username: form.username, role: 'user' };
 
-        // 存储用户信息到 localStorage
-        localStorage.setItem("user", JSON.stringify(userInfo));
+    localStorage.setItem("refreshToken", refreshToken);
+    userStore.login(token, userInfo);
 
-        // 记住我功能：如果勾选了记住我，保存用户名到 localStorage
-        if (rememberMe.value) {
-          localStorage.setItem("rememberUsername", form.username);
-        } else {
-          localStorage.removeItem("rememberUsername");
-        }
-
-        // 登录成功，重置当前账号的失败记录
-        const record = getLoginFailRecord(form.username);
-        record.failCount = 0;
-        record.lockTime = null;
-        saveLoginFailRecord(form.username, record);
-        loginFailCount.value = 0;
-
-        ElMessage.success("登录成功");
-
-        // 根据角色跳转到对应首页
-        const role = userInfo?.role || "user";
-        switch (role) {
-          case "manager":
-            router.push("/admin");
-            break;
-          case "boss":
-            router.push("/owner");
-            break;
-          default:
-            router.push("/");
-        }
-      } else {
-        // ===== 注册成功 =====
-        ElMessage.success("注册成功，请登录");
-        // 切换到登录模式
-        isLogin.value = true;
-        // 清空表单中的密码等字段
-        form.password = "";
-        form.confirmPassword = "";
-        form.email = "";
-        form.role = "user";
-      }
+    if (rememberMe.value) {
+      localStorage.setItem("rememberUsername", form.username);
     } else {
+      localStorage.removeItem("rememberUsername");
+    }
+
+    const record = getLoginFailRecord(form.username);
+    record.failCount = 0;
+    record.lockTime = null;
+    saveLoginFailRecord(form.username, record);
+    loginFailCount.value = 0;
+
+    ElMessage.success("登录成功");
+
+    const role = userInfo?.role || "user";
+    switch (role) {
+      case "manager":
+        router.push("/admin");
+        break;
+      case "boss":
+        router.push("/owner");
+        break;
+      default:
+        router.push("/");
+    }
+  } else {
+    // 注册成功
+    ElMessage.success("注册成功，请登录");
+    isLogin.value = true;
+    form.password = "";
+    form.confirmPassword = "";
+    form.email = "";
+    form.role = "user";
+  }
+} else {
       // 后端返回的业务错误
       const message = res.data.message || "操作失败";
 
@@ -522,7 +521,7 @@ const submit = async () => {
       }
     }
   } catch (error) {
-    // 网络错误或其他异常
+    console.error("登录请求异常:", error);
     ElMessage.error("请求失败，请检查网络");
   } finally {
     loading.value = false;

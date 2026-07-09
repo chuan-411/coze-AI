@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("user")
+@TableName("`user`")
 public class User {
 
     @TableId(type = IdType.AUTO)
@@ -37,7 +37,6 @@ public class User {
     @Schema(description = "审核状态: pending-待审核, approved-已通过, rejected-已拒绝", example = "pending")
     private String auditStatus;
 
-    @TableLogic
     @Schema(description = "是否删除（0-正常，1-删除）", example = "0")
     private Integer isDeleted;
 
@@ -49,9 +48,4 @@ public class User {
     @Schema(description = "更新时间", example = "2026-07-01T12:00:00")
     private LocalDateTime updateTime;
 
-    @Schema(description = "登录失败次数", example = "0")
-    private Integer failCount;
-
-    @Schema(description = "账号锁定时间（为空表示未锁定）", example = "2026-07-01T12:00:00")
-    private LocalDateTime lockTime;
-}
+    }
