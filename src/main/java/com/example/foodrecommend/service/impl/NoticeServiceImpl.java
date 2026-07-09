@@ -1,6 +1,7 @@
 package com.example.foodrecommend.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.dao.NoticeMapper;
 import com.example.foodrecommend.entity.Notice;
 import com.example.foodrecommend.service.NoticeService;
@@ -100,8 +101,17 @@ public class NoticeServiceImpl implements NoticeService {
     @Override
     public List<Notice> listPublished() {
         LambdaQueryWrapper<Notice> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Notice::getStatus, 1)  // 只查询已发布的
+        wrapper.eq(Notice::getStatus, 1)
                 .orderByDesc(Notice::getCreateTime);
         return noticeMapper.selectList(wrapper);
+    }
+
+    @Override
+    public Page<Notice> listAll(Integer pageNum, Integer pageSize) {
+        LambdaQueryWrapper<Notice> wrapper = new LambdaQueryWrapper<>();
+        wrapper.orderByDesc(Notice::getCreateTime);
+        Page<Notice> page = new Page<>(pageNum, pageSize);
+        noticeMapper.selectPage(page, wrapper);
+        return page;
     }
 }

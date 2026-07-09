@@ -15,11 +15,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * 评论服务实现类
+ *
+ * 实现 ReviewService 接口中定义的所有评论管理功能，包括：
+ * - 添加评论（用户端）
+ * - 删除评论（用户端，需验证权限）
+ * - 获取餐厅评论列表（按时间倒序）
+ * - 计算餐厅平均评分
+ * - 获取用户评论列表（支持分页和非分页）
+ * - 管理员后台功能（查看所有评论、删除评论、统计评论数）
+ */
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
@@ -31,8 +41,6 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Autowired
     private RestaurantMapper restaurantMapper;
-
-    // ----- 用户端方法 -----
 
     @Override
     @Transactional
@@ -80,21 +88,7 @@ public class ReviewServiceImpl implements ReviewService {
         wrapper.eq(Review::getUserId, userId)
                 .orderByDesc(Review::getCreateTime);
         List<Review> reviews = reviewMapper.selectList(wrapper);
-        
-        if (!reviews.isEmpty()) {
-            List<Long> restaurantIds = reviews.stream()
-                    .map(Review::getRestaurantId)
-                    .distinct()
-                    .collect(Collectors.toList());
-            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
-            Map<Long, String> restaurantMap = restaurants.stream()
-                    .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
-            
-            reviews.forEach(review -> {
-                review.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
-            });
-        }
-        
+        fillRestaurantNames(reviews);
         return reviews;
     }
 
@@ -105,26 +99,35 @@ public class ReviewServiceImpl implements ReviewService {
                 .orderByDesc(Review::getCreateTime);
         Page<Review> page = new Page<>(pageNum, pageSize);
         reviewMapper.selectPage(page, wrapper);
-        
-        List<Review> reviews = page.getRecords();
-        if (!reviews.isEmpty()) {
-            List<Long> restaurantIds = reviews.stream()
-                    .map(Review::getRestaurantId)
-                    .distinct()
-                    .collect(Collectors.toList());
-            List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
-            Map<Long, String> restaurantMap = restaurants.stream()
-                    .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
-            
-            reviews.forEach(review -> {
-                review.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
-            });
-        }
-        
+        fillRestaurantNames(page.getRecords());
         return page;
     }
 
-    // ----- 管理员端方法 -----
+    /**
+     * 为评论列表填充餐厅名称
+     * 
+     * 通过批量查询餐厅信息，避免 N+1 查询问题，提升性能。
+     *
+     * @param reviews 评论列表
+     */
+    private void fillRestaurantNames(List<Review> reviews) {
+        if (reviews.isEmpty()) {
+            return;
+        }
+
+        List<Long> restaurantIds = reviews.stream()
+                .map(Review::getRestaurantId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+        Map<Long, String> restaurantMap = restaurants.stream()
+                .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
+
+        reviews.forEach(review -> {
+            review.setRestaurantName(restaurantMap.getOrDefault(review.getRestaurantId(), "未知餐厅"));
+        });
+    }
 
     @Override
     public List<Review> listAll() {
@@ -144,22 +147,39 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public List<ReviewDTO> listAllWithDetails() {
         List<Review> reviews = reviewMapper.selectList(null);
+        return convertToDTO(reviews);
+    }
+
+    @Override
+    public Page<ReviewDTO> listAllWithDetails(Integer pageNum, Integer pageSize) {
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<>();
+        wrapper.orderByDesc(Review::getCreateTime);
+
+        Page<Review> page = new Page<>(pageNum, pageSize);
+        reviewMapper.selectPage(page, wrapper);
+
+        Page<ReviewDTO> resultPage = new Page<>();
+        resultPage.setRecords(convertToDTO(page.getRecords()));
+        resultPage.setTotal(page.getTotal());
+        resultPage.setCurrent(page.getCurrent());
+        resultPage.setSize(page.getSize());
+        resultPage.setPages(page.getPages());
+        return resultPage;
+    }
+
+    private List<ReviewDTO> convertToDTO(List<Review> reviews) {
         if (reviews.isEmpty()) {
-            return new ArrayList<>();
+            return List.of();
         }
 
-        // 收集所有用户ID和餐厅ID
         List<Long> userIds = reviews.stream().map(Review::getUserId).distinct().collect(Collectors.toList());
         List<Long> restaurantIds = reviews.stream().map(Review::getRestaurantId).distinct().collect(Collectors.toList());
 
-        // 批量查询用户和餐厅
-        List<User> users = userMapper.selectBatchIds(userIds);
-        List<Restaurant> restaurants = restaurantMapper.selectBatchIds(restaurantIds);
+        Map<Long, String> userMap = userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<Long, String> restaurantMap = restaurantMapper.selectBatchIds(restaurantIds).stream()
+                .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
 
-        Map<Long, String> userMap = users.stream().collect(Collectors.toMap(User::getId, User::getUsername));
-        Map<Long, String> restaurantMap = restaurants.stream().collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
-
-        // 组装DTO
         return reviews.stream().map(review -> {
             ReviewDTO dto = new ReviewDTO();
             dto.setId(review.getId());

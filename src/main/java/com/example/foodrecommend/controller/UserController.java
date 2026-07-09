@@ -10,13 +10,15 @@ import com.example.foodrecommend.model.dto.UserProfileUpdateRequest;
 import com.example.foodrecommend.service.ReviewService;
 import com.example.foodrecommend.service.UserService;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 用户控制器
@@ -34,7 +36,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/user")
 @RequireRole({"user", "manager", "boss"})
-public class UserController {
+public class UserController extends BaseController {
     /**
      * 用户服务层
      */
@@ -45,10 +47,6 @@ public class UserController {
      */
     @Autowired
     private ReviewService reviewService;
-    //获取当前登录用户ID
-    private Long getUserId(HttpServletRequest request) {
-        return (Long) request.getAttribute("userId");
-    }
     //接口1：获取用户个人信息
     /**
      * 获取当前登录用户的个人信息
@@ -193,6 +191,34 @@ public class UserController {
         } catch (Exception e) {
             //捕获异常
             return ApiResult.error("上传失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 上传餐厅图片 - 商家上传餐厅图片
+     *
+     * @param file 上传的图片文件
+     * @return ApiResult<String> 文件访问路径
+     */
+    @PostMapping("/upload/restaurant")
+    @RequireRole({"manager", "boss"})
+    public ApiResult<String> uploadRestaurantImage(
+            @Parameter(description = "上传的图片文件", required = true) @RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            return ApiResult.error("文件不能为空");
+        }
+        try {
+            String uploadPath = System.getProperty("user.dir") + "/uploads/restaurants/";
+            File dir = new File(uploadPath);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            String fileName = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            File dest = new File(uploadPath + fileName);
+            file.transferTo(dest);
+            return ApiResult.success("/uploads/restaurants/" + fileName);
+        } catch (IOException e) {
+            return ApiResult.error("上传失败：" + e.getMessage());
         }
     }
 }
