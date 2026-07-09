@@ -26,6 +26,9 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 // 使用 Element Plus（中文）
 app.use(ElementPlus, { locale: zhCn })
 
+// Pinia（必须在路由之前注册，因为路由守卫会使用 store）
+app.use(createPinia())
+
 // 路由
 app.use(router)
 
