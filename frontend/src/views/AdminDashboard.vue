@@ -302,6 +302,7 @@
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-select
+                <!-- 状态可下拉修改 -->
                 v-model="row.status"
                 size="small"
                 @change="updateSuggestionStatus(row)"
@@ -383,11 +384,12 @@
     </el-dialog>
 
     <!-- ==========================================================
-         回复建议对话框
+         回复反馈对话框
          ========================================================== -->
-    <el-dialog title="回复建议" v-model="replyVisible" width="500px">
+    <el-dialog title="回复反馈" v-model="replyVisible" width="500px">
       <el-form :model="replyForm" label-width="80px">
         <el-form-item label="建议内容">
+          <!-- 只读显示当前反馈内容 -->
           <el-input
             type="textarea"
             :model-value="currentSuggestion?.content"
@@ -411,8 +413,7 @@
         >
       </template>
     </el-dialog>
-
-    </div>
+  </div>
 </template>
 
 <script setup>
@@ -436,7 +437,7 @@ const restaurants = ref([]);  //餐厅列表
 const orders = ref([]);  // 订单列表
 const reviews = ref([]);  // 评论列表
 const notices = ref([]);  // 公告列表
-const suggestions = ref([]);  // 建议列表
+const suggestions = ref([]);  // 反馈列表
 // 筛选条件
 const suggestionStatusFilter = ref("");  // 反馈状态筛选
 const userStatusFilter = ref(""); // 用户审核状态筛选（暂未使用，但预留）
@@ -475,28 +476,26 @@ const currentSuggestion = ref(null);
 // 数据加载函数
 // ============================================================
 
-const getDataList = (data) => {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (data.records && Array.isArray(data.records)) return data.records;
-  return [];
-};
-
+/**
+ * 加载用户列表（支持审核状态筛选，但当前未使用）
+ * 后端返回 Page 对象，数据在 records 字段中
+ */
 const loadUsers = async () => {
   try {
     const params = userStatusFilter.value ? { status: userStatusFilter.value } : {};
     const res = await axios.get("admin/users", { params });
     if (res.data.code === 200) {
-      users.value = getDataList(res.data.data).map(u => ({
+      // 后端返回 Page 对象，需从 records 字段提取数据
+      const data = res.data.data || {};
+      const records = data.records || data; // 兼容旧版（非分页）和新版（分页）
+      // 确保每个用户都有 auditStatus 字段，若后端未返回则默认 pending
+      users.value = records.map(u => ({
         ...u,
         auditStatus: u.auditStatus || 'pending'
       }));
-    } else {
-      users.value = [];
     }
   } catch (e) {
     console.error("加载用户失败", e);
-    users.value = [];
   }
 };
 
@@ -507,10 +506,12 @@ const loadUsers = async () => {
 const loadRestaurants = async () => {
   try {
     const res = await axios.get("admin/restaurants");
-    restaurants.value = res.data.code === 200 ? getDataList(res.data.data) : [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      restaurants.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载餐厅失败", e);
-    restaurants.value = [];
   }
 };
 
@@ -521,10 +522,12 @@ const loadRestaurants = async () => {
 const loadOrders = async () => {
   try {
     const res = await axios.get("admin/orders");
-    orders.value = res.data.code === 200 ? getDataList(res.data.data) : [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      orders.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载订单失败", e);
-    orders.value = [];
   }
 };
 
@@ -535,10 +538,12 @@ const loadOrders = async () => {
 const loadReviews = async () => {
   try {
     const res = await axios.get("admin/reviews");
-    reviews.value = res.data.code === 200 ? getDataList(res.data.data) : [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      reviews.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载评论失败", e);
-    reviews.value = [];
   }
 };
 
@@ -549,19 +554,20 @@ const loadReviews = async () => {
 const loadNotices = async () => {
   try {
     const res = await axios.get("admin/notices");
-    notices.value = res.data.code === 200 ? getDataList(res.data.data) : [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      notices.value = data.records || data;
+    }
   } catch (e) {
     console.error("加载公告失败", e);
-    notices.value = [];
   }
 };
 const loadSuggestions = async () => {
   try {
     const res = await axios.get("suggestion/list");
-    suggestions.value = res.data.code === 200 ? getDataList(res.data.data) : [];
+    if (res.data.code === 200) suggestions.value = res.data.data || [];
   } catch (e) {
-    console.error("加载建议失败", e);
-    suggestions.value = [];
+    console.error("加载反馈失败", e);
   }
 };
 const loadStats = async () => {
@@ -927,7 +933,7 @@ const openReplySuggestion = (row) => {
   replyVisible.value = true;
 };
 /**
- * 提交建议回复
+ * 提交回复
  */
 const submitReply = async () => {
   if (!replyForm.value.reply.trim()) {
@@ -948,7 +954,6 @@ const submitReply = async () => {
     replyLoading.value = false;
   }
 };
-
 // ============================================================
 // 生命周期钩子：组件挂载时加载所有数据
 // ============================================================
