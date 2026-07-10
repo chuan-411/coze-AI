@@ -193,7 +193,7 @@ const router = createRouter({
  * @param {RouteLocationNormalized} from 当前正要离开的路由
  */
 
-import axios from "../utils/request";
+import axios, { clearAllCache } from "../utils/request";
 import { useUserStore } from "../stores/user";
 
 router.beforeEach(async (to, from) => {
@@ -219,13 +219,14 @@ router.beforeEach(async (to, from) => {
           const newToken = data.token || data.accessToken
           const newRefreshToken = data.refreshToken || data.refresh_token
           if (newToken) {
-            localStorage.setItem('token', newToken)
-            if (newRefreshToken) {
-              localStorage.setItem('refreshToken', newRefreshToken)
+              localStorage.setItem('token', newToken)
+              if (newRefreshToken) {
+                localStorage.setItem('refreshToken', newRefreshToken)
+              }
+              const userStore = useUserStore()
+              userStore.login(newToken, user)
+              clearAllCache()
             }
-            const userStore = useUserStore()
-            userStore.login(newToken, user)
-          }
         } else {
           // 刷新失败，清除凭证
           localStorage.removeItem('token')

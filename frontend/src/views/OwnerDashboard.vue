@@ -370,7 +370,7 @@
  * 依赖：Axios、Element Plus、ECharts
  */
 import { ref, onMounted, computed, reactive, nextTick, watch } from 'vue'
-import axios from '@/utils/request'
+import axios, { clearCache } from '@/utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
@@ -522,7 +522,7 @@ const getFirstImage = (imageUrl) => {
  */
 const loadRestaurants = async () => {
   try {
-    const res = await axios.get('owner/restaurants')
+    const res = await axios.get('/owner/restaurants')
     if (res.data.code === 200) restaurants.value = res.data.data || []
   } catch (error) { console.error('加载店铺失败', error) }
 }
@@ -532,7 +532,7 @@ const loadRestaurants = async () => {
 const loadUnboundRestaurants = async () => {
   loadingUnbound.value = true
   try {
-    const res = await axios.get('owner/unbound')
+    const res = await axios.get('/owner/unbound')
     if (res.data.code === 200) unboundRestaurants.value = res.data.data || []
   } catch (error) { console.error('加载未绑定店铺失败', error) }
   finally { loadingUnbound.value = false }
@@ -543,7 +543,7 @@ const loadUnboundRestaurants = async () => {
 const loadFeedbacks = async () => {
   loadingFeedbacks.value = true
   try {
-    const res = await axios.get('owner/feedbacks')
+    const res = await axios.get('/owner/feedbacks')
     if (res.data.code === 200) feedbacks.value = res.data.data || []
   } catch (error) { console.error('加载反馈失败', error) }
   finally { loadingFeedbacks.value = false }
@@ -554,7 +554,7 @@ const loadFeedbacks = async () => {
 const loadReservations = async () => {
   loadingReservations.value = true
   try {
-    const res = await axios.get('owner/reservations')
+    const res = await axios.get('/owner/reservations')
     if (res.data.code === 200) reservations.value = res.data.data || []
   } catch (error) { console.error('加载预约失败', error) }
   finally { loadingReservations.value = false }
@@ -565,7 +565,7 @@ const loadReservations = async () => {
  */
 const loadStatsOverview = async () => {
   try {
-    const res = await axios.get('owner/stats/overview')
+    const res = await axios.get('/owner/stats/overview')
     if (res.data.code === 200) {
       Object.assign(statsOverview, res.data.data)
     }
@@ -576,7 +576,7 @@ const loadStatsOverview = async () => {
  */
 const loadCustomerStats = async () => {
   try {
-    const res = await axios.get('owner/stats/customer-stats')
+    const res = await axios.get('/owner/stats/customer-stats')
     if (res.data.code === 200) {
       Object.assign(customerStats, res.data.data)
     }
@@ -588,7 +588,7 @@ const loadCustomerStats = async () => {
 const loadRevenueTrend = async () => {
   loadingRevenue.value = true
   try {
-    const res = await axios.get(`owner/stats/revenue-trend?period=${revenuePeriod.value}`)
+    const res = await axios.get(`/owner/stats/revenue-trend?period=${revenuePeriod.value}`)
     if (res.data.code === 200) {
       revenueTrend.value = res.data.data
       nextTick(() => initRevenueChart())   // DOM 更新后重新渲染图表
@@ -602,7 +602,7 @@ const loadRevenueTrend = async () => {
 const loadOrderTrend = async () => {
   loadingOrder.value = true
   try {
-    const res = await axios.get('owner/stats/order-trend')
+    const res = await axios.get('/owner/stats/order-trend')
     if (res.data.code === 200) {
       orderTrendData.value = res.data.data
       nextTick(() => initOrderChart())
@@ -760,11 +760,12 @@ const filteredReservations = computed(() => {
      const imageUrls = fileList.value.filter(item => item.response && item.response.data).map(item => item.response.data)
      form.value.imageUrl = imageUrls.join(',')
      let res
-     if (isEdit.value) res = await axios.put(`owner/restaurant/${editId.value}`, form.value)
-     else res = await axios.post('owner/restaurant', form.value)
+     if (isEdit.value) res = await axios.put(`/owner/restaurant/${editId.value}`, form.value)
+     else res = await axios.post('/owner/restaurant', form.value)
      if (res.data.code === 200) {
        ElMessage.success(isEdit.value ? '店铺更新成功' : '店铺创建成功')
        dialogVisible.value = false
+       clearCache('/owner/restaurants')
        loadRestaurants()
      } else { ElMessage.error(res.data.message || '操作失败') }
    } catch (error) { ElMessage.error('操作失败，请检查网络') }
@@ -777,9 +778,11 @@ const filteredReservations = computed(() => {
  const unbindRestaurant = async (id) => {
    try {
      await ElMessageBox.confirm('确定要解绑此店铺吗？解绑后店铺仍会保留在平台上，其他商家可以绑定。', '警告', { type: 'warning' })
-     const res = await axios.put(`owner/restaurant/${id}/unbind`)
+     const res = await axios.put(`/owner/restaurant/${id}/unbind`)
      if (res.data.code === 200) {
        ElMessage.success('解绑成功')
+       clearCache('/owner/restaurants')
+       clearCache('/owner/unbound')
        loadRestaurants()
      } else { ElMessage.error(res.data.message || '解绑失败') }
    } catch (error) { if (error !== 'cancel') ElMessage.error('解绑失败') }
@@ -790,9 +793,11 @@ const filteredReservations = computed(() => {
  const deleteRestaurant = async (id) => {
    try {
      await ElMessageBox.confirm('确定要删除此店铺吗？此操作不可撤销，店铺将从平台永久删除！', '危险', { type: 'error', confirmButtonText: '确定删除', cancelButtonText: '取消' })
-     const res = await axios.delete(`owner/restaurant/${id}`)
+     const res = await axios.delete(`/owner/restaurant/${id}`)
      if (res.data.code === 200) {
        ElMessage.success('店铺已删除')
+       clearCache('/owner/restaurants')
+       clearCache('/owner/unbound')
        loadRestaurants()
      } else { ElMessage.error(res.data.message || '删除失败') }
    } catch (error) { if (error !== 'cancel') ElMessage.error('删除失败') }
@@ -802,9 +807,10 @@ const filteredReservations = computed(() => {
  */
  const toggleStatus = async (item) => {
    try {
-     const res = await axios.put(`owner/restaurant/${item.id}/status`)
+     const res = await axios.put(`/owner/restaurant/${item.id}/status`)
      if (res.data.code === 200) {
        ElMessage.success(res.data.message)
+       clearCache('/owner/restaurants')
        loadRestaurants()
      } else { ElMessage.error(res.data.message || '操作失败') }
    } catch (error) { ElMessage.error('操作失败') }
@@ -815,9 +821,11 @@ const filteredReservations = computed(() => {
  const bindRestaurant = async (id) => {
    bindingId.value = id
    try {
-     const res = await axios.post(`owner/bind/${id}`)
+     const res = await axios.post(`/owner/bind/${id}`)
      if (res.data.code === 200) {
        ElMessage.success('绑定成功')
+       clearCache('/owner/restaurants')
+       clearCache('/owner/unbound')
        loadUnboundRestaurants()
        loadRestaurants()
      } else { ElMessage.error(res.data.message || '绑定失败') }
@@ -846,7 +854,7 @@ const filteredReservations = computed(() => {
    }
    replyLoading.value = true
    try {
-     await axios.put(`owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
+     await axios.put(`/owner/feedback/${currentFeedback.value.id}/reply`, null, { params: { reply: replyForm.value.reply.trim() } })
      ElMessage.success('回复成功')
      replyVisible.value = false
      loadFeedbacks()
@@ -862,7 +870,7 @@ const filteredReservations = computed(() => {
   */
 const confirmReservation = async (row) => {
   try {
-    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 1 } })
+    await axios.put(`/owner/reservation/${row.id}/status`, null, { params: { status: 1 } })
     ElMessage.success('预约已确认')
     loadReservations()
   } catch (error) { ElMessage.error('操作失败') }
@@ -872,7 +880,7 @@ const confirmReservation = async (row) => {
  */
 const completeReservation = async (row) => {
   try {
-    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 2 } })
+    await axios.put(`/owner/reservation/${row.id}/status`, null, { params: { status: 2 } })
     ElMessage.success('预约已完成')
     loadReservations()
   } catch (error) { ElMessage.error('操作失败') }
@@ -883,7 +891,7 @@ const completeReservation = async (row) => {
 const cancelReservation = async (row) => {
   try {
     await ElMessageBox.confirm('确定要取消此预约吗？', '警告', { type: 'warning' })
-    await axios.put(`owner/reservation/${row.id}/status`, null, { params: { status: 3 } })
+    await axios.put(`/owner/reservation/${row.id}/status`, null, { params: { status: 3 } })
     ElMessage.success('预约已取消')
     loadReservations()
   } catch (error) { if (error !== 'cancel') ElMessage.error('操作失败') }

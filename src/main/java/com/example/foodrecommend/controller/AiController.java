@@ -65,6 +65,9 @@ public class AiController {
     @Value("${coze.api.bot.avoid-pit}")
     private String avoidPitBotId;
 
+    @Value("${coze.api.bot.general}")
+    private String generalBotId;
+
     // 接口1：获取美食词云数据
 
     /**
@@ -308,15 +311,18 @@ public class AiController {
     /**
      * 根据智能体类型获取对应的Bot ID
      * @param botType 类型字符串
-     * @return Bot ID，若类型无效则返回 null
+     * @return Bot ID，若类型为空或无效则返回通用智能体 ID
      */
     private String getBotIdByType(String botType) {
-        return switch (botType) {
+        if (botType == null || botType.trim().isEmpty()) {
+            return generalBotId;
+        }
+        return switch (botType.trim()) {
             case "recommend" -> recommendBotId;
             case "route" -> routeBotId;
             case "budget" -> budgetBotId;
             case "avoidPit" -> avoidPitBotId;
-            default -> null;
+            default -> generalBotId;
         };
     }
 }

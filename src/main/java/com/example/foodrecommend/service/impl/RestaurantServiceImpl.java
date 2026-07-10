@@ -315,7 +315,14 @@ public class RestaurantServiceImpl implements RestaurantService {
         if (restaurantIds.isEmpty()) {
             return Map.of();
         }
-        return orderMapper.countByRestaurantIds(restaurantIds);
+        List<Map<String, Object>> resultList = orderMapper.countByRestaurantIds(restaurantIds);
+        Map<Long, Integer> resultMap = new HashMap<>();
+        for (Map<String, Object> row : resultList) {
+            Long restaurantId = ((Number) row.get("restaurant_id")).longValue();
+            Integer count = ((Number) row.get("count")).intValue();
+            resultMap.put(restaurantId, count);
+        }
+        return resultMap;
     }
 
     /**
@@ -329,7 +336,14 @@ public class RestaurantServiceImpl implements RestaurantService {
         if (restaurantIds.isEmpty()) {
             return Map.of();
         }
-        return favoriteMapper.countByRestaurantIds(restaurantIds);
+        List<Map<String, Object>> resultList = favoriteMapper.countByRestaurantIds(restaurantIds);
+        Map<Long, Integer> resultMap = new HashMap<>();
+        for (Map<String, Object> row : resultList) {
+            Long restaurantId = ((Number) row.get("restaurant_id")).longValue();
+            Integer count = ((Number) row.get("count")).intValue();
+            resultMap.put(restaurantId, count);
+        }
+        return resultMap;
     }
 
     @Override

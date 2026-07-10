@@ -6,13 +6,14 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
 import java.util.Map;
 
 @Mapper
 public interface OrderMapper extends BaseMapper<Order> {
 
     @Select("<script>" +
-            "SELECT restaurant_id, COUNT(*) as count FROM `order` " +
+            "SELECT restaurant_id, COUNT(*) as count FROM `orders` " +
             "WHERE restaurant_id IN " +
             "<foreach item='item' index='index' collection='restaurantIds' open='(' separator=',' close=')'>" +
             "#{item}" +
@@ -20,5 +21,5 @@ public interface OrderMapper extends BaseMapper<Order> {
             " AND is_deleted = 0" +
             " GROUP BY restaurant_id" +
             "</script>")
-    Map<Long, Integer> countByRestaurantIds(@Param("restaurantIds") java.util.List<Long> restaurantIds);
+    List<Map<String, Object>> countByRestaurantIds(@Param("restaurantIds") java.util.List<Long> restaurantIds);
 }

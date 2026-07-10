@@ -139,7 +139,7 @@ import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Lock } from "@element-plus/icons-vue";
-import axios from "../utils/request";
+import axios, { clearAllCache } from "../utils/request";
 import { useUserStore } from '../stores/user';
 // ============================================================
 // 路由实例
@@ -469,6 +469,8 @@ const submit = async () => {
     loginFailCount.value = 0;
 
     ElMessage.success("登录成功");
+
+    clearAllCache();
 
     const role = userInfo?.role || "user";
     switch (role) {

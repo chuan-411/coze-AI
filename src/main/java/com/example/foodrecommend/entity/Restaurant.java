@@ -55,6 +55,7 @@ public class Restaurant {
     @Schema(description = "结束营业时间", example = "22:00:00")
     private String closeTime;
 
+    @TableLogic
     @Schema(description = "是否删除（0-正常，1-删除）", example = "0")
     private Integer isDeleted;
 }
