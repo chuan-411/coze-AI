@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface FavoriteMapper extends BaseMapper<Favorite> {
@@ -33,4 +34,15 @@ public interface FavoriteMapper extends BaseMapper<Favorite> {
 
     @Select("SELECT f.restaurant_id FROM favorite f WHERE f.user_id = #{userId} AND f.is_deleted = 0")
     List<Long> selectFavoriteRestaurantIds(@Param("userId") Long userId);
+
+    @Select("<script>" +
+            "SELECT restaurant_id, COUNT(*) as count FROM favorite " +
+            "WHERE restaurant_id IN " +
+            "<foreach item='item' index='index' collection='restaurantIds' open='(' separator=',' close=')'>" +
+            "#{item}" +
+            "</foreach>" +
+            " AND is_deleted = 0" +
+            " GROUP BY restaurant_id" +
+            "</script>")
+    Map<Long, Integer> countByRestaurantIds(@Param("restaurantIds") List<Long> restaurantIds);
 }

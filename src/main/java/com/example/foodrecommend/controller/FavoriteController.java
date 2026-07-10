@@ -5,12 +5,12 @@ import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.FavoriteService;
-import java.util.List;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 
 /**
  * 收藏控制器
@@ -30,49 +30,28 @@ import jakarta.servlet.http.HttpServletRequest;
 @RestController
 @RequestMapping("/api/favorites")
 @RequireRole({"user", "manager", "boss"})
-public class FavoriteController {
-    /**
-     * 收藏业务服务层
-     */
+public class FavoriteController extends BaseController {
+
     @Autowired
     private FavoriteService favoriteService;
-    //私有辅助方法，获取当前登录的用户ID
-    private Long getUserId(HttpServletRequest request) {
-        return (Long) request.getAttribute("userId");
-    }
-    //接口1：添加收藏
 
     /**
-     *
-     * @param restaurantId 餐厅 ID（路径变量）
-     * @param request HTTP 请求，用于获取当前用户 ID
-     * @return ApiResult<Void> 操作结果（成功或失败消息）
+     * 添加收藏
      */
     @PostMapping("/{restaurantId}")
     public ApiResult<Void> addFavorite(
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             HttpServletRequest request) {
-        //1.获取用户ID
         Long userId = getUserId(request);
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        //2.执行收藏操作
         boolean result = favoriteService.addFavorite(userId, restaurantId);
-        //3.根据结果返回响应
-        if (result) {
-            return ApiResult.success("收藏成功", null);
-        } else {
-            return ApiResult.error("已收藏或收藏失败");
-        }
+        return result ? ApiResult.success("收藏成功", null) : ApiResult.error("已收藏或收藏失败");
     }
-    //接口2：取消收藏
 
     /**
-     *
-     * @param restaurantId 餐厅ID
-     * @param request HTTP请求
-     * @return ApiResult<Void> 操作结果
+     * 取消收藏
      */
     @DeleteMapping("/{restaurantId}")
     public ApiResult<Void> removeFavorite(
@@ -83,19 +62,11 @@ public class FavoriteController {
             return ApiResult.error("请先登录");
         }
         boolean result = favoriteService.removeFavorite(userId, restaurantId);
-        if (result) {
-            return ApiResult.success("已取消收藏", null);
-        } else {
-            return ApiResult.error("取消收藏失败");
-        }
+        return result ? ApiResult.success("已取消收藏", null) : ApiResult.error("取消收藏失败");
     }
-    //接口3：检查当前用户是否已收藏指定餐厅
 
     /**
-     *
-     * @param restaurantId 餐厅ID
-     * @param request HTTP请求
-     * @return ApiResult<Boolean> 收藏状态
+     * 检查当前用户是否已收藏指定餐厅
      */
     @GetMapping("/check/{restaurantId}")
     public ApiResult<Boolean> checkFavorite(
@@ -105,17 +76,11 @@ public class FavoriteController {
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        boolean favorited = favoriteService.isFavorited(userId, restaurantId);
-        return ApiResult.success(favorited);
+        return ApiResult.success(favoriteService.isFavorited(userId, restaurantId));
     }
-    //接口4：分页获取当前用户收藏的餐厅列表
 
     /**
-     *
-     * @param pageNum 当前页面
-     * @param pageSize 每页记录数
-     * @param request HTTP请求
-     * @return ApiResult<Page<Restaurant>> 分页数据
+     * 分页获取当前用户收藏的餐厅列表
      */
     @GetMapping("/list")
     public ApiResult<Page<Restaurant>> getFavorites(
@@ -126,16 +91,11 @@ public class FavoriteController {
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        Page<Restaurant> data = favoriteService.getUserFavorites(userId, pageNum, pageSize);
-        return ApiResult.success(data);
+        return ApiResult.success(favoriteService.getUserFavorites(userId, pageNum, pageSize));
     }
 
-    //接口5：获取当前用户收藏数量
-
     /**
-     *
-     * @param request HTTP请求
-     * @return ApiResult<Integer> 收藏数量
+     * 获取当前用户收藏数量
      */
     @GetMapping("/count")
     public ApiResult<Integer> getFavoriteCount(HttpServletRequest request) {
@@ -143,10 +103,12 @@ public class FavoriteController {
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
-        int count = favoriteService.getUserFavoriteCount(userId);
-        return ApiResult.success(count);
+        return ApiResult.success(favoriteService.getUserFavoriteCount(userId));
     }
 
+    /**
+     * 批量检查收藏状态
+     */
     @GetMapping("/batch-check")
     public ApiResult<List<Long>> batchCheckFavorites(
             @Parameter(description = "餐厅ID列表", example = "[1,2,3]") @RequestParam List<Long> restaurantIds,
@@ -159,9 +121,8 @@ public class FavoriteController {
         if (restaurantIds == null || restaurantIds.isEmpty()) {
             return ApiResult.success(favoritedIds);
         }
-        List<Long> result = restaurantIds.stream()
+        return ApiResult.success(restaurantIds.stream()
                 .filter(favoritedIds::contains)
-                .collect(java.util.stream.Collectors.toList());
-        return ApiResult.success(result);
+                .collect(java.util.stream.Collectors.toList()));
     }
 }
