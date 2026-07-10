@@ -13,7 +13,7 @@ public interface ReviewMapper extends BaseMapper<Review> {
 
     @Select("SELECT r.*, u.username, u.avatar as user_avatar " +
             "FROM review r " +
-            "LEFT JOIN user u ON r.user_id = u.id " +
+            "LEFT JOIN `user` u ON r.user_id = u.id " +
             "WHERE r.restaurant_id = #{restaurantId} " +
             "ORDER BY r.create_time DESC")
     List<Review> selectByRestaurantId(@Param("restaurantId") Long restaurantId);

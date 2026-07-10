@@ -153,7 +153,8 @@ public class UserServiceImpl implements UserService {
     private void validatePassword(User user, String password) {
         if (!passwordEncoder.matches(password, user.getPassword())) {
             String md5Encrypted = EncryptUtil.md5WithSalt(password);
-            if (!md5Encrypted.equals(user.getPassword())) {
+            String md5Plain = EncryptUtil.md5(password);
+            if (!md5Encrypted.equals(user.getPassword()) && !md5Plain.equals(user.getPassword())) {
                 throw new RuntimeException("密码错误");
             }
             // MD5 验证成功，升级为 BCrypt 存储
@@ -345,5 +346,16 @@ public class UserServiceImpl implements UserService {
             wrapper.eq("audit_status", auditStatus);
         }
         return userMapper.selectCount(wrapper);
+    }
+
+    @Override
+    public void resetPassword(Long userId, String newPassword) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
     }
 }

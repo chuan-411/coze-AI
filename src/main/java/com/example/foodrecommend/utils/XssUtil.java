@@ -196,6 +196,45 @@ public final class XssUtil {
     // ==================== 核心过滤方法 ====================
 
     /**
+     * JSON请求体专用XSS过滤方法
+     * 仅移除危险标签和脚本，不进行HTML实体转义，避免破坏JSON格式
+     * 
+     * 过滤流程：
+     * 1. 检查空值：若输入为null，返回空字符串
+     * 2. 移除HTML注释：防止隐藏恶意代码
+     * 3. 移除脚本标签：<script>...</script>
+     * 4. 移除危险标签：<iframe>、<svg>、<object>、<embed>、<form>
+     * 5. 移除事件处理属性：onclick、onload、onerror等
+     * 6. 移除内联脚本协议：javascript:、vbscript:等
+     * 7. 移除CSS表达式和eval：expression()、eval()
+     * 8. 移除data:协议：防止base64编码的恶意脚本
+     * 
+     * @param input 待过滤的JSON字符串
+     * @return 过滤后的安全字符串（保持JSON格式）
+     */
+    public static String filterJson(String input) {
+        if (input == null || input.isEmpty()) {
+            return input;
+        }
+        
+        String result = input;
+        
+        result = HTML_COMMENT_PATTERN.matcher(result).replaceAll("");
+        result = SCRIPT_TAG_PATTERN.matcher(result).replaceAll("");
+        result = IFRAME_TAG_PATTERN.matcher(result).replaceAll("");
+        result = SVG_TAG_PATTERN.matcher(result).replaceAll("");
+        result = OBJECT_TAG_PATTERN.matcher(result).replaceAll("");
+        result = EMBED_TAG_PATTERN.matcher(result).replaceAll("");
+        result = FORM_TAG_PATTERN.matcher(result).replaceAll("");
+        result = EVENT_HANDLER_PATTERN.matcher(result).replaceAll("");
+        result = SCRIPT_PROTOCOL_PATTERN.matcher(result).replaceAll("");
+        result = CSS_EXPRESSION_PATTERN.matcher(result).replaceAll("");
+        result = DATA_PROTOCOL_PATTERN.matcher(result).replaceAll("");
+        
+        return result;
+    }
+
+    /**
      * 完整XSS过滤方法（推荐使用）
      * 对输入字符串进行多层过滤，确保安全
      * 

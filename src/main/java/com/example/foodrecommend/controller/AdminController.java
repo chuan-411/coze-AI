@@ -376,4 +376,16 @@ public class AdminController extends BaseController {
         );
         return ApiResult.success(stats);
     }
+
+    /**
+     * 重置用户密码为默认密码 123456
+     *
+     * @param id 用户ID
+     * @return ApiResult<String> 操作结果
+     */
+    @PutMapping("/users/{id}/reset-password")
+    public ApiResult<String> resetPassword(@PathVariable Long id) {
+        userService.resetPassword(id, "123456");
+        return ApiResult.success("密码已重置为 123456");
+    }
 }

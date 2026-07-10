@@ -76,6 +76,7 @@ public class SuggestionController {
         suggestion.setTitle(title);
         suggestion.setContent(content);
         suggestion.setStatus("pending");
+        suggestion.setCreateTime(java.time.LocalDateTime.now());
         //4.插入数据库
         suggestionMapper.insert(suggestion);
         return ApiResult.success("建议提交成功，感谢您的反馈！");
@@ -157,7 +158,9 @@ public class SuggestionController {
         if (status != null && !status.isEmpty()) {
             suggestion.setStatus(status);
         }
-        //4.更新数据库
+        //4.设置更新时间
+        suggestion.setUpdateTime(java.time.LocalDateTime.now());
+        //5.更新数据库
         suggestionMapper.updateById(suggestion);
         return ApiResult.success("回复成功");
     }
@@ -179,6 +182,7 @@ public class SuggestionController {
             return ApiResult.error("建议不存在");
         }
         suggestion.setStatus(status);
+        suggestion.setUpdateTime(java.time.LocalDateTime.now());
         suggestionMapper.updateById(suggestion);
         return ApiResult.success("状态更新成功");
     }
