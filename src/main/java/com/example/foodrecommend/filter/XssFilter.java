@@ -125,7 +125,7 @@ public class XssFilter implements Filter {
         @Override
         public jakarta.servlet.ServletInputStream getInputStream() throws IOException {
             String bodyString = new String(cachedBody, StandardCharsets.UTF_8);
-            String filteredBody = XssUtil.filter(bodyString);
+            String filteredBody = filterJsonBody(bodyString);
 
             if (!bodyString.equals(filteredBody)) {
                 logger.warn("[XSS过滤器] JSON请求体包含XSS攻击特征，已过滤");
@@ -158,6 +158,10 @@ public class XssFilter implements Filter {
                 public void setReadListener(jakarta.servlet.ReadListener listener) {
                 }
             };
+        }
+
+        private String filterJsonBody(String body) {
+            return XssUtil.filterJson(body);
         }
 
         @Override

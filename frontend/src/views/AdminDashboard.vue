@@ -121,11 +121,11 @@
               </template>
               <!-- 角色下拉框：禁用当前管理员修改自己的角色（自我降级保护） -->
               <el-select
-                v-model="row.role"
+                v-model="userRoles[row.id]"
                 size="small"
-                @change="updateRole(row)"
+                @change="(val) => updateRole(row, val)"
                 style="width: 100px; margin-left: 4px"
-                :disabled="row.id === currentUserId"   <!-- 禁用自己 -->
+                :disabled="row.id === currentUserId"
               >
                 <el-option label="普通用户" value="user" />
                 <el-option label="企业用户" value="boss" />
@@ -302,10 +302,9 @@
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-select
-                <!-- 状态可下拉修改 -->
-                v-model="row.status"
+                v-model="suggestionStatuses[row.id]"
                 size="small"
-                @change="updateSuggestionStatus(row)"
+                @change="(val) => updateSuggestionStatus(row, val)"
                 style="width: 100%"
               >
                 <el-option label="待处理" value="pending" />
@@ -438,6 +437,10 @@ const orders = ref([]);  // 订单列表
 const reviews = ref([]);  // 评论列表
 const notices = ref([]);  // 公告列表
 const suggestions = ref([]);  // 反馈列表
+// 用户角色选中状态（避免直接修改表格行数据导致的递归更新）
+const userRoles = reactive({});
+// 反馈状态选中状态
+const suggestionStatuses = reactive({});
 // 筛选条件
 const suggestionStatusFilter = ref("");  // 反馈状态筛选
 const userStatusFilter = ref(""); // 用户审核状态筛选（暂未使用，但预留）
@@ -485,14 +488,15 @@ const loadUsers = async () => {
     const params = userStatusFilter.value ? { status: userStatusFilter.value } : {};
     const res = await axios.get("admin/users", { params });
     if (res.data.code === 200) {
-      // 后端返回 Page 对象，需从 records 字段提取数据
       const data = res.data.data || {};
-      const records = data.records || data; // 兼容旧版（非分页）和新版（分页）
-      // 确保每个用户都有 auditStatus 字段，若后端未返回则默认 pending
+      const records = Array.isArray(data.records) ? data.records : [];
       users.value = records.map(u => ({
         ...u,
         auditStatus: u.auditStatus || 'pending'
       }));
+      records.forEach(u => {
+        userRoles[u.id] = u.role;
+      });
     }
   } catch (e) {
     console.error("加载用户失败", e);
@@ -508,7 +512,7 @@ const loadRestaurants = async () => {
     const res = await axios.get("admin/restaurants");
     if (res.data.code === 200) {
       const data = res.data.data || {};
-      restaurants.value = data.records || data;
+      restaurants.value = Array.isArray(data.records) ? data.records : [];
     }
   } catch (e) {
     console.error("加载餐厅失败", e);
@@ -524,7 +528,7 @@ const loadOrders = async () => {
     const res = await axios.get("admin/orders");
     if (res.data.code === 200) {
       const data = res.data.data || {};
-      orders.value = data.records || data;
+      orders.value = Array.isArray(data.records) ? data.records : [];
     }
   } catch (e) {
     console.error("加载订单失败", e);
@@ -540,7 +544,7 @@ const loadReviews = async () => {
     const res = await axios.get("admin/reviews");
     if (res.data.code === 200) {
       const data = res.data.data || {};
-      reviews.value = data.records || data;
+      reviews.value = Array.isArray(data.records) ? data.records : [];
     }
   } catch (e) {
     console.error("加载评论失败", e);
@@ -556,7 +560,7 @@ const loadNotices = async () => {
     const res = await axios.get("admin/notices");
     if (res.data.code === 200) {
       const data = res.data.data || {};
-      notices.value = data.records || data;
+      notices.value = Array.isArray(data.records) ? data.records : [];
     }
   } catch (e) {
     console.error("加载公告失败", e);
@@ -565,7 +569,13 @@ const loadNotices = async () => {
 const loadSuggestions = async () => {
   try {
     const res = await axios.get("suggestion/list");
-    if (res.data.code === 200) suggestions.value = res.data.data || [];
+    if (res.data.code === 200) {
+      const data = res.data.data || {};
+      suggestions.value = Array.isArray(data.records) ? data.records : [];
+      suggestions.value.forEach(s => {
+        suggestionStatuses[s.id] = s.status;
+      });
+    }
   } catch (e) {
     console.error("加载反馈失败", e);
   }
@@ -608,9 +618,9 @@ const auditUser = async (row, status) => {
 /**
  * 更新用户角色
  */
-const updateRole = async (row) => {
+const updateRole = async (row, val) => {
   try {
-    await axios.put(`admin/users/${row.id}/role?role=${row.role}`);
+    await axios.put(`admin/users/${row.id}/role?role=${val}`);
     ElMessage.success("角色已更新");
     loadUsers();
   } catch (e) {
@@ -913,10 +923,10 @@ const getSuggestionType = (type) => {
 /**
  * 更新反馈状态
  */
-const updateSuggestionStatus = async (row) => {
+const updateSuggestionStatus = async (row, val) => {
   try {
     await axios.put(`/suggestion/${row.id}/status`, null, {
-      params: { status: row.status },
+      params: { status: val },
     });
     ElMessage.success("状态已更新");
     loadSuggestions();

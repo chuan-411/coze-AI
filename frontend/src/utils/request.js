@@ -210,7 +210,7 @@ const sanitizeInput = (str) => {
  * 优势：可以配置多个不同 baseURL 的实例（如 /api 和 /oauth），互不干扰。
  */
 const instance = axios.create({
-  baseURL: "/api", // 所有请求自动添加 /api 前缀（配合后端 Controller 的 @RequestMapping）
+  baseURL: "/api/", // 所有请求自动添加 /api 前缀（配合后端 Controller 的 @RequestMapping）
   timeout: 10000,
 });
 
@@ -358,14 +358,7 @@ instance.interceptors.request.use(async (config) => {
         }
     }
 
-    // 步骤5：XSS输入过滤 - 过滤请求体
-    if (config.data && typeof config.data === 'object') {
-        for (const key in config.data) {
-            if (typeof config.data[key] === 'string' && key !== 'password') {
-                config.data[key] = sanitizeInput(config.data[key]);
-            }
-        }
-    }
+    
 
     // 步骤6：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
     const requestUrl = config.url || "";

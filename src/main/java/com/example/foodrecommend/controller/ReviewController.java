@@ -114,11 +114,15 @@ public class ReviewController {
             @Parameter(description = "餐厅ID", example = "1") @PathVariable Long restaurantId,
             @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") Integer pageNum,
             @Parameter(description = "每页数量", example = "10") @RequestParam(defaultValue = "10") Integer pageSize) {
-        QueryWrapper<Review> wrapper = new QueryWrapper<>();
-        wrapper.eq("restaurant_id", restaurantId);
-        wrapper.orderByDesc("create_time");
+        List<Review> allReviews = reviewMapper.selectByRestaurantId(restaurantId);
+        int total = allReviews.size();
+        int start = (pageNum - 1) * pageSize;
+        int end = Math.min(start + pageSize, total);
+        List<Review> pageReviews = start < total ? allReviews.subList(start, end) : List.of();
+        
         Page<Review> page = new Page<>(pageNum, pageSize);
-        reviewMapper.selectPage(page, wrapper);
+        page.setRecords(pageReviews);
+        page.setTotal(total);
         return ApiResult.success(page);
     }
     //接口4：获取指定餐厅的平均评分及评论总数

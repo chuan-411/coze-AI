@@ -49,4 +49,6 @@ public interface UserService {
     //按审核状态统计用户数量
     long countByAuditStatus(String auditStatus);
 
+    //重置用户密码
+    void resetPassword(Long userId, String newPassword);
 }
