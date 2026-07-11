@@ -64,27 +64,11 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="saveProfile">保存设置</el-button>
-            <el-button type="text" @click="showChangePasswordDialog = true">修改密码</el-button>
+            <el-button type="text" @click="showChangePasswordDialog = true"
+              >修改密码</el-button
+            >
           </el-form-item>
         </el-form>
-        <!-- 修改密码弹窗 -->
-        <el-dialog title="修改密码" v-model="showChangePasswordDialog" width="400px" class="profile-dialog">
-          <el-form :model="passwordForm" :rules="passwordRules" ref="passwordFormRef" label-width="100px">
-            <el-form-item label="原密码" prop="oldPassword">
-              <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
-            </el-form-item>
-            <el-form-item label="新密码" prop="newPassword">
-              <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="请输入新密码" />
-            </el-form-item>
-            <el-form-item label="确认密码" prop="confirmPassword">
-              <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
-            </el-form-item>
-          </el-form>
-          <template #footer>
-            <el-button @click="showChangePasswordDialog = false">取消</el-button>
-            <el-button type="primary" @click="changePassword">确定</el-button>
-          </template>
-        </el-dialog>
         <!-- 我的收藏 -->
         <div class="favorites-section">
           <h3>❤️ 我的收藏</h3>
@@ -155,7 +139,9 @@
                   item.restaurantName || "餐厅名"
                 }}</span>
                 <el-rate v-model="item.rating" disabled size="small" />
-                <span v-if="item.comment" class="item-desc">{{ item.comment }}</span>
+                <span v-if="item.comment" class="item-desc">{{
+                  item.comment
+                }}</span>
               </div>
               <el-button text size="small" @click="deleteReview(item.id)"
                 >删除</el-button
@@ -400,13 +386,61 @@
   </div>
   <!-- ==========================================================
        弹出对话框（查看全部）
+       - 修改密码对话框
        - 我的收藏对话框
        - 我的评论对话框
        - 我的订单对话框
        - 我的反馈对话框
        - 我的预约对话框
        ========================================================== -->
-  <el-dialog title="我的收藏" v-model="showFavoritesDialog" width="500px" class="profile-dialog">
+  <el-dialog
+    title="修改密码"
+    v-model="showChangePasswordDialog"
+    width="400px"
+    class="profile-dialog"
+  >
+    <el-form
+      :model="passwordForm"
+      :rules="passwordRules"
+      ref="passwordFormRef"
+      label-width="100px"
+    >
+      <el-form-item label="原密码" prop="oldPassword">
+        <el-input
+          v-model="passwordForm.oldPassword"
+          type="password"
+          show-password
+          placeholder="请输入原密码"
+        />
+      </el-form-item>
+      <el-form-item label="新密码" prop="newPassword">
+        <el-input
+          v-model="passwordForm.newPassword"
+          type="password"
+          show-password
+          placeholder="请输入新密码"
+        />
+      </el-form-item>
+      <el-form-item label="确认密码" prop="confirmPassword">
+        <el-input
+          v-model="passwordForm.confirmPassword"
+          type="password"
+          show-password
+          placeholder="请再次输入新密码"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="showChangePasswordDialog = false">取消</el-button>
+      <el-button type="primary" @click="changePassword">确定</el-button>
+    </template>
+  </el-dialog>
+  <el-dialog
+    title="我的收藏"
+    v-model="showFavoritesDialog"
+    width="500px"
+    class="profile-dialog"
+  >
     <div v-for="item in favorites" :key="item.id" class="dialog-item">
       <div class="dialog-info" @click="goToRestaurant(item.id)">
         <span class="dialog-name">{{ item.name }}</span>
@@ -423,7 +457,12 @@
     <div v-if="favorites.length === 0" class="empty">暂无收藏</div>
   </el-dialog>
 
-  <el-dialog title="我的评论" v-model="showReviewsDialog" width="600px" class="profile-dialog">
+  <el-dialog
+    title="我的评论"
+    v-model="showReviewsDialog"
+    width="600px"
+    class="profile-dialog"
+  >
     <div v-for="item in reviews" :key="item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
@@ -437,7 +476,12 @@
     <div v-if="reviews.length === 0" class="empty">暂无评论</div>
   </el-dialog>
 
-  <el-dialog title="我的订单" v-model="showOrdersDialog" width="600px" class="profile-dialog">
+  <el-dialog
+    title="我的订单"
+    v-model="showOrdersDialog"
+    width="600px"
+    class="profile-dialog"
+  >
     <div v-for="item in orders" :key="item.id" class="dialog-order-item">
       <div class="dialog-order-header">
         <span class="dialog-order-restaurant">{{
@@ -457,7 +501,12 @@
     <div v-if="orders.length === 0" class="empty">暂无订单</div>
   </el-dialog>
 
-  <el-dialog title="我的反馈" v-model="showFeedbacksDialog" width="500px" class="profile-dialog">
+  <el-dialog
+    title="我的反馈"
+    v-model="showFeedbacksDialog"
+    width="500px"
+    class="profile-dialog"
+  >
     <div v-for="item in suggestions" :key="'s-' + item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.title }}</span>
@@ -488,7 +537,12 @@
     </div>
   </el-dialog>
 
-  <el-dialog title="我的预约" v-model="showReservationsDialog" width="500px" class="profile-dialog">
+  <el-dialog
+    title="我的预约"
+    v-model="showReservationsDialog"
+    width="500px"
+    class="profile-dialog"
+  >
     <div v-for="item in reservations" :key="item.id" class="dialog-item">
       <div class="dialog-info">
         <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
@@ -527,7 +581,14 @@
  *   5. 响应式适配窗口变化
  * 依赖：Vue Router, Element Plus, Axios, ECharts
  */
-import { ref, reactive, onMounted, computed, nextTick, onBeforeUnmount } from "vue";
+import {
+  ref,
+  reactive,
+  onMounted,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+} from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElDialog } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
@@ -601,13 +662,13 @@ const passwordRules = {
   ],
 };
 // 对话框显示控制
-const showFavoritesDialog = ref(false)
-const showReviewsDialog = ref(false)
-const showOrdersDialog = ref(false)
-const showFeedbacksDialog = ref(false)
-const showReservationsDialog = ref(false)
-const cities = ref([])
-const cuisines = ref([])
+const showFavoritesDialog = ref(false);
+const showReviewsDialog = ref(false);
+const showOrdersDialog = ref(false);
+const showFeedbacksDialog = ref(false);
+const showReservationsDialog = ref(false);
+const cities = ref([]);
+const cuisines = ref([]);
 // 表单数据（偏好城市、菜系）
 const form = reactive({ preferCity: "", preferCuisine: "" });
 // ============================================================
@@ -880,20 +941,42 @@ const changePassword = async () => {
 const loadFilters = async () => {
   try {
     const [cityRes, cuisineRes] = await Promise.all([
-      axios.get('/restaurants/cities'),
-      axios.get('/restaurants/cuisines')
-    ])
-    cities.value = cityRes.data.data || []
-    cuisines.value = cuisineRes.data.data || []
+      axios.get("/restaurants/cities"),
+      axios.get("/restaurants/cuisines"),
+    ]);
+    cities.value = cityRes.data.data || [];
+    cuisines.value = cuisineRes.data.data || [];
   } catch (e) {
-    console.error('加载筛选选项失败', e)
-    cities.value = ['北京','上海','广州','深圳','天津','成都','杭州','长沙','西安','哈尔滨','乌鲁木齐']
-    cuisines.value = ['北京菜','火锅','川菜','粤菜','西北菜','日料','湘菜','浙菜','东北菜']
+    console.error("加载筛选选项失败", e);
+    cities.value = [
+      "北京",
+      "上海",
+      "广州",
+      "深圳",
+      "天津",
+      "成都",
+      "杭州",
+      "长沙",
+      "西安",
+      "哈尔滨",
+      "乌鲁木齐",
+    ];
+    cuisines.value = [
+      "北京菜",
+      "火锅",
+      "川菜",
+      "粤菜",
+      "西北菜",
+      "日料",
+      "湘菜",
+      "浙菜",
+      "东北菜",
+    ];
   }
-}
+};
 
-const goToRestaurant = (id) => router.push(`/restaurant/${id}`)
-const goToRoute = (route) => router.push(route)
+const goToRestaurant = (id) => router.push(`/restaurant/${id}`);
+const goToRoute = (route) => router.push(route);
 // 时间格式化
 const formatTime = (time) =>
   time ? new Date(time).toLocaleString("zh-CN", { hour12: false }) : "";
@@ -1405,30 +1488,30 @@ const initExpenseChart = () => {
 // 窗口 resize 处理
 // ============================================================
 const handleResize = () => {
-  tasteChart?.resize()
-  radarChart?.resize()
-  consumeChart?.resize()
-  expenseChart?.resize()
-}
+  tasteChart?.resize();
+  radarChart?.resize();
+  consumeChart?.resize();
+  expenseChart?.resize();
+};
 // 图表初始化定时器引用（用于组件卸载时清理）
-let chartInitTimer = null
+let chartInitTimer = null;
 
 /**
  * 所有图表初始化的入口（延迟执行确保 DOM 渲染完成）
  */
 const initAllCharts = () => {
   chartInitTimer = setTimeout(() => {
-    initTasteChart()
-    initRadarChart()
-    initConsumeChart()
-    initExpenseChart()
-  }, 300)
-}
+    initTasteChart();
+    initRadarChart();
+    initConsumeChart();
+    initExpenseChart();
+  }, 300);
+};
 // ============================================================
 // 生命周期钩子
 // ============================================================
 onMounted(async () => {
-  await loadProfile()
+  await loadProfile();
   await Promise.all([
     loadFavorites(),
     loadReviews(),
@@ -1441,8 +1524,8 @@ onMounted(async () => {
     loadConsumeData(),
     loadExpenseData(),
     loadSummary(),
-    loadFilters()
-  ])
+    loadFilters(),
+  ]);
   // 3. 等待 DOM 更新后初始化图表
   await nextTick();
   initAllCharts();
@@ -1454,17 +1537,17 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   // 清理图表初始化定时器
   if (chartInitTimer) {
-    clearTimeout(chartInitTimer)
-    chartInitTimer = null
+    clearTimeout(chartInitTimer);
+    chartInitTimer = null;
   }
   // 移除窗口 resize 事件监听
-  window.removeEventListener('resize', handleResize)
+  window.removeEventListener("resize", handleResize);
   // 销毁图表实例
-  tasteChart?.dispose()
-  radarChart?.dispose()
-  consumeChart?.dispose()
-  expenseChart?.dispose()
-})
+  tasteChart?.dispose();
+  radarChart?.dispose();
+  consumeChart?.dispose();
+  expenseChart?.dispose();
+});
 </script>
 
 <style>
@@ -1832,8 +1915,13 @@ onBeforeUnmount(() => {
   padding: 4px 12px;
 }
 
-.time-switch :deep(.el-radio-button__orig-radio:checked + .el-radio-button__inner) {
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+.time-switch
+  :deep(.el-radio-button__orig-radio:checked + .el-radio-button__inner) {
+  background: linear-gradient(
+    135deg,
+    var(--primary-color) 0%,
+    var(--primary-dark) 100%
+  );
   border-color: var(--primary-color);
 }
 
@@ -1946,7 +2034,11 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md);
   height: 40px;
   font-weight: 600;
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--primary-color) 0%,
+    var(--primary-dark) 100%
+  );
   border: none;
   transition: all 0.3s ease;
 }
@@ -2188,7 +2280,11 @@ onBeforeUnmount(() => {
 }
 
 :deep(.profile-dialog .el-dialog__header) {
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--primary-color) 0%,
+    var(--primary-dark) 100%
+  );
   padding: var(--spacing-lg);
 }
 
