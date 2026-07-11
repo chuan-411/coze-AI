@@ -58,7 +58,9 @@
             <el-menu-item index="/search">搜索</el-menu-item>
             <!-- 只有登录后才显示“个人中心” -->
             <el-menu-item index="/chat" v-if="isLoggedIn">AI助手</el-menu-item>
-            <el-menu-item index="/profile" v-if="isLoggedIn">个人中心</el-menu-item>
+            <el-menu-item index="/profile" v-if="isLoggedIn"
+              >个人中心</el-menu-item
+            >
           </template>
         </el-menu>
         <!-- 右侧用户操作区域 -->
@@ -88,7 +90,7 @@
 // ============================================================
 // 组合式 API（Composition API）脚本部分
 // ============================================================
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 // 获取路由实例和当前路由对象
@@ -106,15 +108,31 @@ const route = useRoute();
  */
 const user = ref(null);
 
-// 初始化时从 localStorage 加载用户信息
-const userStr = localStorage.getItem("user");
-if (userStr) {
-  try {
-    user.value = JSON.parse(userStr);
-  } catch (error) {
-    console.error("解析用户信息失败:", error);
+/**
+ * 从 localStorage 加载用户信息
+ */
+const loadUserInfo = () => {
+  const userStr = localStorage.getItem("user");
+  if (userStr) {
+    try {
+      user.value = JSON.parse(userStr);
+    } catch (error) {
+      console.error("解析用户信息失败:", error);
+    }
+  } else {
+    user.value = null;
   }
-}
+};
+
+// 初始化时从 localStorage 加载用户信息
+loadUserInfo();
+
+// 监听路由变化，登录成功后路由跳转时同步用户信息
+onMounted(() => {
+  router.afterEach(() => {
+    loadUserInfo();
+  });
+});
 
 /**
  * 当前用户的角色（'manager' | 'boss' | 'user' | null）
@@ -124,12 +142,9 @@ const userRole = computed(() => user.value?.role || null);
 
 /**
  * 用户是否已登录
- * 通过检查 localStorage 中的 token 是否存在判断
+ * 通过检查用户信息是否存在判断
  */
-const isLoggedIn = computed(() => {
-  const token = localStorage.getItem("token");
-  return !!token;
-});
+const isLoggedIn = computed(() => !!user.value);
 /**
  * 当前激活的菜单项索引（即当前路由路径）
  * 用于高亮导航菜单中的对应项
