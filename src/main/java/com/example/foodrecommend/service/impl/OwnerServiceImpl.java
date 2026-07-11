@@ -2,6 +2,7 @@ package com.example.foodrecommend.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.ReservationMapper;
@@ -77,8 +78,9 @@ public class OwnerServiceImpl implements OwnerService {
         if (restaurant == null) {
             throw new RuntimeException("店铺不存在");
         }
-        restaurant.setUserId(null);
-        restaurantMapper.updateById(restaurant);
+        UpdateWrapper<Restaurant> wrapper = new UpdateWrapper<>();
+        wrapper.eq("id", restaurantId).set("user_id", null);
+        restaurantMapper.update(null, wrapper);
     }
 
     @Override

@@ -44,5 +44,5 @@ public interface FavoriteMapper extends BaseMapper<Favorite> {
             " AND is_deleted = 0" +
             " GROUP BY restaurant_id" +
             "</script>")
-    Map<Long, Integer> countByRestaurantIds(@Param("restaurantIds") List<Long> restaurantIds);
+    List<Map<String, Object>> countByRestaurantIds(@Param("restaurantIds") List<Long> restaurantIds);
 }

@@ -597,7 +597,7 @@ const goDetail = (id) => router.push(`/restaurant/${id}`);
 // ============================================================
 const loadNotices = async () => {
   try {
-    const res = await axios.get("/notices/public"); // 获取已发布的公告
+    const res = await axios.get("/admin/notices/public"); // 获取已发布的公告
     if (res.data.code === 200) {
       notices.value = res.data.data?.records || [];
     }

@@ -11,7 +11,6 @@
     - 支持上下文对话和历史消息保存
     - 根据不同模式显示对应的快捷筛选面板
     - 位置信息自动获取（附近搜索时）
-    - 预设问题推荐
     - 历史消息本地存储（localStorage）
   依赖：Element Plus 组件库
   ================================================================
@@ -290,6 +289,7 @@
         <div v-if="isLoading" class="message ai">
           <div class="bubble typing">正在思考...</div>
         </div>
+        </div>
       </div>
     </div>
     <!-- ===== 输入区 ===== -->
@@ -310,7 +310,6 @@
         发送
       </el-button>
     </div>
-  </div>
 </template>
 
 <script setup>
@@ -618,7 +617,6 @@ const callCozeAgent = async (botType, userMessage) => {
     console.log('[ChatBox DEBUG] fullReply length:', finalContent ? finalContent.length : 0)
 
     if (finalContent && finalContent.trim() !== '') {
-      extractPresets(finalContent)
       const cleanContent = cleanReply(finalContent)
       messages.value[aiMsgIndex].content = cleanContent || finalContent
       messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
@@ -808,16 +806,116 @@ const getAvoidSummary = () => {
 
 const formatContent = (content) => {
   if (!content) return "";
-  
-  let result = content;
-  
-  if (result.includes('【')) {
-    result = parseRestaurantCards(result);
-  } else {
-    result = parseNormalText(result);
+  // 直接将换行转为 <br>，保留所有文字
+  return escapeHtml(content).replace(/\n/g, '<br>');
+};
+
+const parseAvoidPitCards = (content) => {
+  // 提取公共段落
+  const warningMatch = content.match(/⚠️\s*避雷提醒[：:]*\s*([\s\S]*?)(?=✅|📊|💡|$)/);
+  const suitableMatch = content.match(/✅\s*适合人群[：:]*\s*([\s\S]*?)(?=📊|💡|$)/);
+  const suggestionMatch = content.match(/📊\s*综合建议[：:]*\s*([\s\S]*?)(?=💡|$)/);
+  const tipsMatch = content.match(/💡\s*消费提示[：:]*\s*([\s\S]*?)$/);
+
+  // 按 【餐厅 分割
+  const blocks = content.split(/【餐厅/).filter(b => b.trim());
+  const cards = [];
+
+  for (const block of blocks) {
+    // 跳过标题块（不含评分）
+    if (!block.includes('评分')) continue;
+
+    // 提取名称（到】为止）
+    const nameEnd = block.indexOf('】');
+    if (nameEnd === -1) continue;
+    const name = block.substring(0, nameEnd).trim();
+    const rest = block.substring(nameEnd + 1);
+
+    // 提取评分
+    const ratingMatch = rest.match(/评分[：:]\s*([\d.]+分\/[\d.]+分)/);
+    const rating = ratingMatch ? ratingMatch[1].trim() : '暂无评分';
+
+    // 提取测评结论
+    const conclusionMatch = rest.match(/测评结论[：:]\s*([\s\S]*?)(?=【|$)/);
+    const conclusion = conclusionMatch ? conclusionMatch[1].trim() : '';
+
+    cards.push({
+      name,
+      rating,
+      conclusion,
+      warning: warningMatch ? warningMatch[1].trim() : '',
+      suitableFor: suitableMatch ? suitableMatch[1].trim() : '',
+      suggestion: suggestionMatch ? suggestionMatch[1].trim() : '',
+      tips: tipsMatch ? tipsMatch[1].trim() : ''
+    });
   }
+
+  // 如果没有解析到任何卡片，回退到普通文本
+  if (cards.length === 0) {
+    return parseNormalText(content);
+  }
+
+  // 生成卡片 HTML
+  let html = '';
+  for (const card of cards) {
+    html += parseSingleAvoidPitCard(card);
+  }
+  return html;
+};
+
+const parseAvoidPitText = (content) => {
+  let result = escapeHtml(content);
+  
+  result = result.replace(/^(北京不少价格虚高需要避雷的餐厅)/gm, '<h2 class="msg-h2">🚨 $1</h2>');
+  
+  result = result.replace(/^(\d+[.、]\s*王府井)/gm, '<div class="msg-avoid-section"><h3 class="msg-h3">🏮 $1</h3>');
+  result = result.replace(/^(\d+[.、]\s*故宫)/gm, '</div><div class="msg-avoid-section"><h3 class="msg-h3">🏛️ $1</h3>');
+  result = result.replace(/^(\d+[.、]\s*胡同)/gm, '</div><div class="msg-avoid-section"><h3 class="msg-h3">🏠 $1</h3>');
+  
+  result = result.replace(/(这类店很多主打|不少针对|很多靠)/g, '<strong>$1</strong>');
+  result = result.replace(/(单价普遍在|一份普通|菜品定价偏高)/g, '<strong class="msg-price-high">$1</strong>');
+  result = result.replace(/(性价比极低|完全是靠地理位置溢价|吃体验很不划算)/g, '<strong class="msg-warning">$1</strong>');
+  
+  result = result.replace(/如果想要避免价格虚高/g, '</div><div class="msg-avoid-tip"><strong>💡 如果想要避免价格虚高</strong>');
+  result = result.replace(/(建议优先选择|或者提前看)/g, '<br>$1');
+  
+  result = result.replace(/(人均150\+)/g, '<span class="msg-price-tag">$1</span>');
+  result = result.replace(/(20-40元|五六十|两三百)/g, '<span class="msg-price-tag">$1</span>');
+  
+  result += '</div>';
   
   return result;
+};
+
+const parseSingleAvoidPitCard = (card) => {
+  const { name, rating, conclusion, warning, suitableFor, suggestion, tips } = card;
+
+  let warningHtml = '';
+  if (warning) {
+    warningHtml = `<div class="msg-avoid-warning"><strong>⚠️ 避雷提醒</strong><p>${escapeHtml(warning)}</p></div>`;
+  }
+  let suitableHtml = '';
+  if (suitableFor) {
+    suitableHtml = `<div class="msg-avoid-suitable"><strong>✅ 适合人群</strong><p>${escapeHtml(suitableFor)}</p></div>`;
+  }
+  let suggestionHtml = '';
+  if (suggestion) {
+    suggestionHtml = `<div class="msg-avoid-suggestion"><strong>📊 综合建议</strong><p>${escapeHtml(suggestion)}</p></div>`;
+  }
+  let tipsHtml = '';
+  if (tips) {
+    tipsHtml = `<div class="msg-avoid-tips"><strong>💡 消费提示</strong><p>${escapeHtml(tips)}</p></div>`;
+  }
+
+  return `<div class="msg-avoid-card">
+    <div class="msg-avoid-name">🚨 ${escapeHtml(name || '未命名餐厅')}</div>
+    <div class="msg-avoid-rating"><span class="msg-key-label">评分：</span>${escapeHtml(rating || '暂无评分')}</div>
+    <div class="msg-avoid-conclusion"><span class="msg-key-label">测评结论：</span><strong>${escapeHtml(conclusion || '')}</strong></div>
+    ${warningHtml}
+    ${suitableHtml}
+    ${suggestionHtml}
+    ${tipsHtml}
+  </div>`;
 };
 
 const parseRestaurantCards = (content) => {
@@ -948,9 +1046,10 @@ const parseNormalText = (text) => {
   
   let result = escapeHtml(text);
   
-  result = result.replace(/^(#{1,2})\s*(推荐方案|路线规划|预算测算|避雷测评|美食推荐|出行建议|方案概览|路线详情|费用明细|避坑指南)$/gm, '<h1 class="msg-h1">📌 $2</h1>');
-  result = result.replace(/^(#{2,3})\s*(方案[一二三四]|备选方案|推荐方案\d+|路线\d+|路线方案\d+|步骤\d+)$/gm, '<h2 class="msg-h2">🎯 $2</h2>');
-  result = result.replace(/^(#{3,4})\s*(优先推荐|耗时最短|费用最低|推荐指数|详细路线|乘车步骤|步行指引|注意事项|省钱小贴士)$/gm, '<h3 class="msg-h3">✨ $2</h3>');
+  result = result.replace(/^(#{1,2})\s*(推荐方案|路线规划|预算测算|避雷测评|美食推荐|出行建议|方案概览|路线详情|费用明细|避坑指南|路线概览|预算概览)$/gm, '<h1 class="msg-h1">📌 $2</h1>');
+  result = result.replace(/^(#{2,3})\s*(方案[一二三四]|备选方案|推荐方案\d+|路线\d+|路线方案\d+|步骤\d+|出行方式\d+)$/gm, '<h2 class="msg-h2">🎯 $2</h2>');
+  result = result.replace(/^(#{2,3})\s*避雷测评报告/gm, '<h2 class="msg-h2">避雷测评报告</h2>');
+  result = result.replace(/^(#{3,4})\s*(优先推荐|耗时最短|费用最低|推荐指数|详细路线|乘车步骤|步行指引|注意事项|省钱小贴士|消费等级评估|省钱建议|测评结论|避雷提醒|适合人群|综合建议|消费提示)$/gm, '<h3 class="msg-h3">✨ $2</h3>');
   
   result = result.replace(/\*\*(.+?)\*\*/g, '<strong class="msg-bold">$1</strong>');
   result = result.replace(/\*(.+?)\*/g, '<em class="msg-italic">$1</em>');
@@ -967,7 +1066,7 @@ const parseNormalText = (text) => {
   
   result = result.replace(/(方案[一二三四]\s*[：:].*?)(?=方案[一二三四]|$)/gs, '<div class="msg-plan-card">$1</div>');
   
-  const keyLabels = ["地址：", "人均消费：", "人均：", "推荐理由：", "推荐：", "特色：", "评分：", "位置：", "菜系：", "距离：", "时间：", "费用：", "用时：", "总耗时：", "总距离：", "预计时间：", "预计费用：", "推荐指数：", "注意事项："];
+  const keyLabels = ["地址：", "人均消费：", "人均：", "推荐理由：", "推荐：", "特色：", "评分：", "位置：", "菜系：", "距离：", "时间：", "费用：", "用时：", "总耗时：", "总距离：", "预计时间：", "预计费用：", "推荐指数：", "注意事项：", "起点：", "终点：", "出行方式：", "详细路线：", "出行建议：", "高峰期建议：", "推荐出行方式：", "用餐人数：", "用餐用途：", "费用明细：", "省钱小贴士：", "避雷类型：", "避雷理由：", "避坑指南：", "总预算：", "人均预算：", "消费等级评估：", "省钱建议：", "测评结论：", "避雷提醒：", "适合人群：", "综合建议：", "消费提示：", "餐厅名称：", "菜品/项目：", "单价：", "数量：", "小计："];
   keyLabels.forEach(label => {
     result = result.replace(new RegExp(`(${escapeHtml(label)})`, "g"), '<span class="msg-key-label">$1</span>');
   });
@@ -1094,71 +1193,50 @@ const needLocation = (text) => {
   return keywords.some((kw) => text.includes(kw));
 };
 
-// ============================================================
-// 预设问题提取与处理
-// ============================================================
-const extractPresets = (reply) => {
-  const match = reply.match(/你可以继续问我[：:]\s*([\s\S]*?)$/);
-  if (match) {
-    const questionsText = match[1].trim();
-    let questions = [];
-    const numbered = questionsText.match(/\d+[.、]\s*[^\n]+/g);
-    if (numbered)
-      questions = numbered.map((q) =>
-        q
-          .replace(/^\d+[.、]\s*/, "")
-          .replace(/[，。？！]$/, "")
-          .trim(),
-      );
-    if (questions.length === 0) {
-      const parts = questionsText.split(/[、，,，\n]+/);
-      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
-    }
-    if (questions.length === 0) {
-      const parts = questionsText.split(/[？?]+/);
-      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
-    }
-    if (questions.length === 0) {
-      const parts = questionsText.split("\n");
-      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
-    }
-    if (questions.length === 0) {
-      const parts = questionsText.split(/[，,]+/);
-      questions = parts.map((s) => s.trim()).filter((s) => s.length > 3);
-    }
-    questions = questions.map((q) => q.replace(/[，。、！!]+$/, "").trim());
-    if (questions.length > 0) {
-      presetQuestions.value = questions.slice(0, 3);
-      localStorage.setItem(
-        getPresetsKey(),
-        JSON.stringify(presetQuestions.value),
-      );
-      return true;
-    }
-  }
-  return false;
-};
-
 const cleanReply = (reply) => {
   if (!reply) return "";
   let result = reply;
-  
+   // ===== 🆕 整段去重（按句号分割，检测重复） =====
+  // 如果内容中出现完全相同的两段，保留第一段，删除后面的
+  // 先按句号分割成句子数组
+  const sentences = result.match(/[^。！？]+[。！？]/g) || [];
+  // 如果句子数量少于 4 句，直接返回原内容（不处理）
+  if (sentences.length >= 4) {
+    // 从第2句开始，检查是否与前半部分重复
+    const halfLength = Math.floor(sentences.length / 2);
+    const firstHalf = sentences.slice(0, halfLength).join('');
+    const secondHalf = sentences.slice(halfLength).join('');
+    // 如果前半部分和后半部分完全相同，只保留前半部分
+    if (firstHalf.trim() === secondHalf.trim()) {
+      result = firstHalf;
+    }
+  }
+  // ===== 去重结束 =====
   // 1. 移除 "你可以继续问我：" 及其之后的内容
   const index = result.search(/你可以继续问我[：:]/);
   if (index !== -1) {
     result = result.substring(0, index);
   }
 
-  // 2. 在【店名】前添加换行（确保每家餐厅之间有分隔）
+  // 1.5 去除重复的内容（处理回复重复3遍的问题）
+  const segments = result.split(/\n---\n/);
+  const uniqueSegments = [...new Set(segments)];
+  result = uniqueSegments.join('\n---\n');
+
+  // 2. 在【店名】前添加换行（确保每家餐厅之间有分隔），但保留【餐厅名称】格式
   result = result.replace(/(?<!\n)【/g, '\n【');
   
-  // 3. 确保【店名】后的内容正确分段
-  result = result.replace(/【(.+?)】/g, '【$1】\n');
+  // 3. 确保【店名】后的内容正确分段，但【餐厅名称】后面不添加换行
+  result = result.replace(/【(?!餐厅名称)(?!美食推荐助手)(?!美食推荐)(?!路线规划)(?!预算测算)(?!避雷测评)(.+?)】/g, '【$1】\n');
   
-  // 4. 在关键标签前添加换行（如果前面没有换行）
-  result = result.replace(/(?<!\n)地址[：:]/g, '\n地址：');
-  result = result.replace(/(?<!\n)人均(?:消费)?[：:]/g, '\n人均消费：');
-  result = result.replace(/(?<!\n)推荐理由[：:]/g, '\n推荐理由：\n');
+  // 4. 在关键标签前添加换行（如果前面没有换行），但保留 emoji 格式
+  result = result.replace(/(?<!\n)(?<!📍 )地址[：:]/g, '\n📍 地址：');
+  result = result.replace(/(?<!\n)(?<!💰 )人均(?:消费)?[：:]/g, '\n💰 人均：');
+  result = result.replace(/(?<!\n)(?<!✨ )推荐理由[：:]/g, '\n✨ 推荐理由：\n');
+  
+  // 4.1 在评分和测评结论前添加换行
+  result = result.replace(/(?<!\n)评分[：:]/g, '\n评分：');
+  result = result.replace(/(?<!\n)测评结论[：:]/g, '\n测评结论：');
   
   // 5. 路线规划相关标签添加换行
   result = result.replace(/(?<!\n)起点[：:]/g, '\n起点：');
@@ -1172,17 +1250,37 @@ const cleanReply = (reply) => {
   result = result.replace(/(?<!\n)注意事项[：:]/g, '\n注意事项：\n');
   result = result.replace(/(?<!\n)推荐出行方式[：:]/g, '\n推荐出行方式：');
   
+  // 5.1 在 --- 和 ###出行方式 前添加换行（处理分隔符未换行的情况）
+  result = result.replace(/(?<!\n)---/g, '\n---\n');
+  result = result.replace(/(?<!\n)###出行方式/g, '\n###出行方式');
+  
+  // 5.2 在"其他出行方式参考"和"出行建议"前添加换行
+  result = result.replace(/(?<!\n)其他出行方式参考[：:]/g, '\n\n其他出行方式参考：\n');
+  result = result.replace(/(?<!\n)出行建议[：:]/g, '\n\n出行建议：\n');
+  result = result.replace(/(?<!\n)高峰期建议[：:]/g, '\n高峰期建议：');
+  result = result.replace(/(?<!\n)注意事项[：:]/g, '\n\n注意事项：\n');
+  
   // 6. 预算测算相关标签添加换行
   result = result.replace(/(?<!\n)用餐人数[：:]/g, '\n用餐人数：');
   result = result.replace(/(?<!\n)用餐用途[：:]/g, '\n用餐用途：');
   result = result.replace(/(?<!\n)预计费用[：:]/g, '\n预计费用：');
   result = result.replace(/(?<!\n)费用明细[：:]/g, '\n费用明细：\n');
   result = result.replace(/(?<!\n)省钱小贴士[：:]/g, '\n省钱小贴士：\n');
+  result = result.replace(/(?<!\n)总预算[：:]/g, '\n总预算：');
+  result = result.replace(/(?<!\n)人均预算[：:]/g, '\n人均预算：');
+  result = result.replace(/(?<!\n)消费等级评估/g, '\n消费等级评估\n');
+  result = result.replace(/(?<!\n)省钱建议/g, '\n省钱建议\n');
   
-  // 7. 避雷测评相关标签添加换行
+  // 7. 避雷测评相关标签添加换行（仅当没有 emoji 前缀时添加）
   result = result.replace(/(?<!\n)避雷类型[：:]/g, '\n避雷类型：');
   result = result.replace(/(?<!\n)避雷理由[：:]/g, '\n避雷理由：\n');
   result = result.replace(/(?<!\n)避坑指南[：:]/g, '\n避坑指南：\n');
+  result = result.replace(/(?<!\n)(?<!⚠️)测评结论[：:]/g, '\n测评结论：');
+  result = result.replace(/(?<!\n)(?<!⚠️)避雷提醒/g, '\n⚠️避雷提醒');
+  result = result.replace(/(?<!\n)(?<!✅)适合人群/g, '\n✅适合人群');
+  result = result.replace(/(?<!\n)(?<!📊)综合建议/g, '\n📊综合建议');
+  result = result.replace(/(?<!\n)(?<!💡)消费提示/g, '\n💡消费提示');
+  result = result.replace(/(?<!\n)(🚨[^\n]*避雷餐厅测评报告|[^\n]*避雷测评报告)/g, '\n$1\n');
   
   // 8. 清理多余的连续换行（3个以上合并为2个）
   result = result.replace(/\n{3,}/g, '\n\n');
@@ -1226,22 +1324,20 @@ async function sendMessage() {
 
   let userMsg = userInput.value;
 
-  // 3. 位置处理：如果消息包含位置关键词（如"附近"、"周边"等），尝试获取浏览器定位
-  if (needLocation(userMsg)) {
-    try {
-      const pos = await getUserPosition();
-      if (pos) {
-        const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
-        if (addr) {
-          userMsg = `我的位置在：${addr}。${userMsg}`;
-        } else {
-          userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`;
-        }
+  /// 3. 位置处理：只有用户消息包含"附近""周边"等关键词时才获取定位
+if (needLocation(userMsg)) {
+  try {
+    const pos = await getUserPosition();
+    if (pos) {
+      const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
+      if (addr) {
+        userMsg = `我的位置在：${addr}。${userMsg}`;
+      } else {
+        userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`;
       }
-    } catch (e) {
-      /* ignore */
     }
-  }
+  } catch (e) { /* ignore */ }
+}
   // 添加用户消息
   messages.value.push({ id: generateMessageId(), role: 'user', content: userMsg })
   userInput.value = ''
@@ -1311,6 +1407,33 @@ async function sendMessage() {
 
     // 流结束，使用 fullReply 作为最终内容（后端已过滤内部消息并提取有效内容）
     let finalContent = fullReply
+    // ===== 🆕 强制去重：如果后半部分与前半部分完全相同，只保留前半部分 =====
+if (finalContent.length > 50) {
+  const half = Math.floor(finalContent.length / 2);
+  // 取前半部分和后半部分（尽量对齐到标点符号）
+  let firstHalf = finalContent.substring(0, half);
+  let secondHalf = finalContent.substring(half);
+  
+  // 去除首尾空白后比较
+  if (firstHalf.trim() === secondHalf.trim()) {
+    finalContent = firstHalf;
+    console.log('[去重] 检测到完全重复，已截断为前半部分');
+  } else {
+    // 如果不等，再尝试从后往前找重复点（可能是分段重复）
+    // 简单再试：将内容按句号分成句子，如果前一半句子和后一半句子完全相同，也截断
+    const sentences = finalContent.match(/[^。！？]+[。！？]/g) || [];
+    if (sentences.length >= 4) {
+      const halfSentences = Math.floor(sentences.length / 2);
+      const firstHalfSentences = sentences.slice(0, halfSentences).join('');
+      const secondHalfSentences = sentences.slice(halfSentences).join('');
+      if (firstHalfSentences.trim() === secondHalfSentences.trim()) {
+        finalContent = firstHalfSentences;
+        console.log('[去重] 检测到句子重复，已截断');
+      }
+    }
+  }
+}
+// ===== 去重结束 =====
     if (!finalContent || finalContent.trim() === '') {
       finalContent = messages.value[aiMsgIndex].content
     }
@@ -1319,10 +1442,9 @@ async function sendMessage() {
     // DEBUG: 打印完整响应内容
     // ============================================================
     console.log('[ChatBox DEBUG] fullReply length:', finalContent ? finalContent.length : 0)
-    console.log('[ChatBox DEBUG] fullReply content:', finalContent ? finalContent.substring(0, 500) + (finalContent.length > 500 ? '...' : '') : 'empty')
+    console.log('[ChatBox DEBUG] fullReply content:', finalContent);
 
     if (finalContent && finalContent.trim() !== '') {
-      extractPresets(finalContent)
       const cleanContent = cleanReply(finalContent)
       messages.value[aiMsgIndex].content = cleanContent || finalContent
       messages.value[aiMsgIndex].formattedContent = formatContent(messages.value[aiMsgIndex].content)
@@ -1398,19 +1520,27 @@ watch(
 watch(
   () => props.botType,
   (newVal) => {
-    const effectiveType = newVal || "recommend";
-    selectedBot.value = effectiveType;
-    const botNames = {
-      recommend: "美食推荐",
-      route: "路线规划",
-      budget: "预算测算",
-      avoidPit: "避雷测评",
-    };
-    presetQuestions.value = [
-      `推荐一家特色餐厅`,
-      `附近有什么好吃的？`,
-      `适合${botNames[effectiveType] || ""}的餐厅推荐`,
-    ];
+    selectedBot.value = newVal || '';
+    
+    if (newVal) {
+      const botNames = {
+        recommend: "美食推荐",
+        route: "路线规划",
+        budget: "预算测算",
+        avoidPit: "避雷测评",
+      };
+      presetQuestions.value = [
+        `推荐一家特色餐厅`,
+        `附近有什么好吃的？`,
+        `适合${botNames[newVal] || ""}的餐厅推荐`,
+      ];
+    } else {
+      presetQuestions.value = [
+        `推荐一家特色餐厅`,
+        `附近有什么好吃的？`,
+        `帮我规划一下出行路线`,
+      ];
+    }
   },
   { immediate: true },
 );
@@ -1818,6 +1948,165 @@ onBeforeUnmount(() => {
   padding: 14px 16px;
   margin: 12px 0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+/* 避雷测评卡片 */
+.message.ai .bubble .msg-avoid-card {
+  background: linear-gradient(135deg, #fff5f5 0%, #fff0f0 100%);
+  border: 1px solid #ffe0e0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.08);
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-name {
+  font-weight: 700;
+  color: #c0392b;
+  font-size: 16px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-addr {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-price {
+  font-size: 14px;
+  color: #e74c3c;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-rating {
+  font-size: 13px;
+  color: #7f8c8d;
+  margin-bottom: 10px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-conclusion {
+  font-size: 14px;
+  color: #c0392b;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #fff;
+  border-radius: 6px;
+  border-left: 4px solid #e74c3c;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-warning {
+  background: #fff5f5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-warning strong {
+  color: #e74c3c;
+  display: block;
+  margin-bottom: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-warning p {
+  margin: 0;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.7;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suitable {
+  background: #f0fff5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suitable strong {
+  color: #27ae60;
+  display: block;
+  margin-bottom: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suitable p {
+  margin: 0;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.7;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suggestion {
+  background: #fffbf5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suggestion strong {
+  color: #e67e22;
+  display: block;
+  margin-bottom: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-suggestion p {
+  margin: 0;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.7;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-tips {
+  background: #f5f5f5;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-tips strong {
+  color: #7f8c8d;
+  display: block;
+  margin-bottom: 6px;
+}
+.message.ai .bubble .msg-avoid-card .msg-avoid-tips p {
+  margin: 0;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.7;
+}
+
+/* 避雷测评文本分区样式 */
+.message.ai .bubble .msg-avoid-section {
+  background: linear-gradient(135deg, #fff5f5 0%, #fff0f0 100%);
+  border: 1px solid #ffe0e0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+.message.ai .bubble .msg-avoid-section .msg-h3 {
+  margin: 0 0 8px 0;
+  padding: 0;
+  background: transparent;
+  border-left: none;
+}
+.message.ai .bubble .msg-price-high {
+  color: #e74c3c;
+  font-weight: 600;
+}
+.message.ai .bubble .msg-warning {
+  color: #c0392b;
+  font-weight: 700;
+  background: #fff5f5;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.message.ai .bubble .msg-price-tag {
+  background: #ffebee;
+  color: #c62828;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.message.ai .bubble .msg-avoid-tip {
+  background: #fff3e0;
+  border: 1px solid #ffe0b2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+}
+.message.ai .bubble .msg-avoid-tip strong {
+  color: #e67e22;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 8px;
 }
 
 /* 段落和换行 */

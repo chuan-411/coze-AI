@@ -244,6 +244,7 @@ const whiteList = [
   "/login", // 登录接口（精确匹配）
   "/register", // 注册接口（精确匹配）
   "/notices/", // 公告相关接口（前缀匹配，覆盖 /notices/public、/notices/{id} 等）
+  "/admin/notices/", // 管理员公告公共接口（前缀匹配，覆盖 /admin/notices/public）
   "/restaurants/", // 餐厅相关接口（前缀匹配，覆盖所有餐厅查询接口）
   "/recommend/", // 推荐相关接口（前缀匹配）
   "/route/", // 路线规划接口（前缀匹配）
@@ -334,8 +335,10 @@ const isInWhiteList = (url) => {
  * 6. 添加 Authorization 头：从 localStorage 读取 JWT Token 并添加到请求头（非白名单接口）
  */
 instance.interceptors.request.use(async (config) => {
-    // 步骤1：GET请求缓存检查
-    if (config.method === 'get') {
+    const requestUrl = config.url || "";
+    
+    // 步骤1：GET请求缓存检查（仅对白名单接口启用缓存）
+    if (config.method === 'get' && isInWhiteList(requestUrl)) {
         const cacheKey = config.url + JSON.stringify(config.params || {});
         const cached = requestCache.get(cacheKey);
         if (cached && Date.now() - cached.time < cacheTimeout) {
@@ -358,10 +361,7 @@ instance.interceptors.request.use(async (config) => {
         }
     }
 
-    
-
-    // 步骤6：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
-    const requestUrl = config.url || "";
+    // 步骤5：检查是否为白名单接口，若不在白名单中则添加 Authorization 头
     if (!isInWhiteList(requestUrl)) {
         const token = localStorage.getItem("token");
         if (token) {
@@ -443,8 +443,8 @@ instance.interceptors.response.use(response => {
     // 请求成功完成，从待取消列表中移除
     removePendingRequest(response.config);
 
-    // GET请求缓存存储
-    if (response.config.method === 'get') {
+    // GET请求缓存存储（仅对白名单接口启用缓存）
+    if (response.config.method === 'get' && isInWhiteList(response.config.url || "")) {
         const cacheKey = response.config.url + JSON.stringify(response.config.params || {});
         requestCache.set(cacheKey, { data: response, time: Date.now() });
     }
@@ -550,5 +550,30 @@ instance.interceptors.response.use(response => {
     return Promise.reject(error);
 });
 
+/**
+ * 清除指定URL的缓存
+ * 
+ * 用于在数据更新后清除GET请求缓存，确保下次获取最新数据
+ * 
+ * @param {string} url - 要清除缓存的URL路径
+ * @param {Object} params - 请求参数（可选）
+ */
+const clearCache = (url, params = {}) => {
+    const cacheKey = url + JSON.stringify(params);
+    requestCache.delete(cacheKey);
+};
+
+/**
+ * 清除所有缓存
+ * 
+ * 用于在用户登录/登出等场景下清除所有缓存
+ */
+const clearAllCache = () => {
+    requestCache.clear();
+};
+
 // ======================== 导出实例 ========================
 export default instance;
+
+// 导出辅助函数
+export { clearCache, clearAllCache };

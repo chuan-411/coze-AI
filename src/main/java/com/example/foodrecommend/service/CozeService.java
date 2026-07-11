@@ -167,7 +167,8 @@ public class CozeService {
                     innerEvent.startsWith("knowledge") || 
                     innerEvent.startsWith("tool_result") ||
                     innerEvent.startsWith("bot_info") ||
-                    innerEvent.startsWith("system.")) {
+                    innerEvent.startsWith("system.") ||
+                    innerEvent.equals("conversation.message.completed")) {
                     log.info("📌 过滤内部事件: {}", innerEvent);
                     return null;
                 }
