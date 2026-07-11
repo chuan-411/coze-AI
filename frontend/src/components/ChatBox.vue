@@ -1196,7 +1196,22 @@ const needLocation = (text) => {
 const cleanReply = (reply) => {
   if (!reply) return "";
   let result = reply;
-  
+   // ===== 🆕 整段去重（按句号分割，检测重复） =====
+  // 如果内容中出现完全相同的两段，保留第一段，删除后面的
+  // 先按句号分割成句子数组
+  const sentences = result.match(/[^。！？]+[。！？]/g) || [];
+  // 如果句子数量少于 4 句，直接返回原内容（不处理）
+  if (sentences.length >= 4) {
+    // 从第2句开始，检查是否与前半部分重复
+    const halfLength = Math.floor(sentences.length / 2);
+    const firstHalf = sentences.slice(0, halfLength).join('');
+    const secondHalf = sentences.slice(halfLength).join('');
+    // 如果前半部分和后半部分完全相同，只保留前半部分
+    if (firstHalf.trim() === secondHalf.trim()) {
+      result = firstHalf;
+    }
+  }
+  // ===== 去重结束 =====
   // 1. 移除 "你可以继续问我：" 及其之后的内容
   const index = result.search(/你可以继续问我[：:]/);
   if (index !== -1) {
@@ -1212,7 +1227,7 @@ const cleanReply = (reply) => {
   result = result.replace(/(?<!\n)【/g, '\n【');
   
   // 3. 确保【店名】后的内容正确分段，但【餐厅名称】后面不添加换行
-  result = result.replace(/【(?!餐厅名称)(.+?)】/g, '【$1】\n');
+  result = result.replace(/【(?!餐厅名称)(?!美食推荐助手)(?!美食推荐)(?!路线规划)(?!预算测算)(?!避雷测评)(.+?)】/g, '【$1】\n');
   
   // 4. 在关键标签前添加换行（如果前面没有换行），但保留 emoji 格式
   result = result.replace(/(?<!\n)(?<!📍 )地址[：:]/g, '\n📍 地址：');
@@ -1392,6 +1407,33 @@ if (needLocation(userMsg)) {
 
     // 流结束，使用 fullReply 作为最终内容（后端已过滤内部消息并提取有效内容）
     let finalContent = fullReply
+    // ===== 🆕 强制去重：如果后半部分与前半部分完全相同，只保留前半部分 =====
+if (finalContent.length > 50) {
+  const half = Math.floor(finalContent.length / 2);
+  // 取前半部分和后半部分（尽量对齐到标点符号）
+  let firstHalf = finalContent.substring(0, half);
+  let secondHalf = finalContent.substring(half);
+  
+  // 去除首尾空白后比较
+  if (firstHalf.trim() === secondHalf.trim()) {
+    finalContent = firstHalf;
+    console.log('[去重] 检测到完全重复，已截断为前半部分');
+  } else {
+    // 如果不等，再尝试从后往前找重复点（可能是分段重复）
+    // 简单再试：将内容按句号分成句子，如果前一半句子和后一半句子完全相同，也截断
+    const sentences = finalContent.match(/[^。！？]+[。！？]/g) || [];
+    if (sentences.length >= 4) {
+      const halfSentences = Math.floor(sentences.length / 2);
+      const firstHalfSentences = sentences.slice(0, halfSentences).join('');
+      const secondHalfSentences = sentences.slice(halfSentences).join('');
+      if (firstHalfSentences.trim() === secondHalfSentences.trim()) {
+        finalContent = firstHalfSentences;
+        console.log('[去重] 检测到句子重复，已截断');
+      }
+    }
+  }
+}
+// ===== 去重结束 =====
     if (!finalContent || finalContent.trim() === '') {
       finalContent = messages.value[aiMsgIndex].content
     }
