@@ -2,6 +2,7 @@
 
 import os
 import json
+import re
 import logging
 from typing import Annotated
 
@@ -22,6 +23,22 @@ LLM_CONFIG = "config/agent_llm_config.json"
 # 默认保留最近 20 轮对话 (40 条消息)
 MAX_MESSAGES = 40
 
+# ========== 位置提取正则（覆盖城市和常见区名） ==========
+CITY_PATTERN = re.compile(
+    r'(北京|上海|天津|广州|深圳|杭州|成都|西安|重庆|武汉|南京|长沙|郑州|东莞|青岛|沈阳|宁波|昆明|大连|厦门|合肥|佛山|福州|哈尔滨|济南|温州|长春|石家庄|常州|泉州|南宁|贵阳|南昌|南通|徐州|太原|嘉兴|烟台|兰州|海口|乌鲁木齐|银川|西宁|拉萨|呼和浩特|'
+    r'西青区|天河区|朝阳区|浦东新区|西湖区|锦江区|碑林区|芙蓉区|福田区|和平区|道里区|海珠区|越秀区|荔湾区|黄浦区|徐汇区|静安区|长宁区|虹口区|杨浦区|宝山区|闵行区|嘉定区|松江区|青浦区|奉贤区|金山区|崇明区)'
+)
+
+
+def extract_location(text: str) -> str:
+    """从文本中提取第一个匹配的城市或区域名称"""
+    if not text:
+        return ""
+    match = CITY_PATTERN.search(text)
+    if match:
+        return match.group(1)
+    return ""
+
 
 def _windowed_messages(old, new):
     """滑动窗口: 只保留最近 MAX_MESSAGES 条消息"""
@@ -38,9 +55,18 @@ class _AgentBundle:
         self.builder = builder
 
 
-def _build_system_prompt(cfg: dict) -> str:
-    """从配置中获取系统提示词"""
-    return cfg.get("sp", "You are a helpful assistant.")
+def _build_system_prompt(cfg: dict, location: str = "") -> str:
+    """从配置中获取系统提示词，并注入位置信息"""
+    base_prompt = cfg.get("sp", "You are a helpful assistant.")
+    if location:
+        # 在系统提示词开头强制注入位置信息
+        location_instruction = (
+            f"\n\n【重要】用户当前所在位置是：{location}。"
+            "请直接基于此位置进行推荐，绝对不要反问用户位置。"
+            "如果用户说“附近”，就使用这个位置。"
+        )
+        return base_prompt + location_instruction
+    return base_prompt
 
 
 def build_agent(ctx=None):
@@ -72,19 +98,34 @@ def build_agent(ctx=None):
     tools = [web_search]
     llm_with_tools = llm.bind_tools(tools)
 
-    # 系统提示词
-    system_prompt = _build_system_prompt(cfg)
-
     # 定义 agent 节点
     def agent_node(state: AgentState):
-        """调用 LLM 节点"""
+        """调用 LLM 节点，自动注入位置信息"""
         messages = state.get("messages", [])
-        # 注入系统提示词
+        
+        # 提取最新一条用户消息中的位置
+        location = ""
+        for msg in reversed(messages):
+            if isinstance(msg, HumanMessage):
+                content = msg.content if hasattr(msg, 'content') else str(msg)
+                location = extract_location(content)
+                if location:
+                    break
+
+        # 构建系统提示词（注入位置）
+        system_prompt = _build_system_prompt(cfg, location)
+
+        # 确保系统消息在最前面
         if messages and not isinstance(messages[0], SystemMessage):
             messages = [SystemMessage(content=system_prompt)] + list(messages)
-        elif not messages:
-            messages = [SystemMessage(content=system_prompt)]
+        else:
+            # 如果已有系统消息，替换内容
+            if messages and isinstance(messages[0], SystemMessage):
+                messages[0] = SystemMessage(content=system_prompt)
+            else:
+                messages = [SystemMessage(content=system_prompt)] + list(messages)
 
+        # 调用 LLM
         response = llm_with_tools.invoke(messages)
         return {"messages": [response]}
 
