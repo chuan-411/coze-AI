@@ -1,6 +1,7 @@
 package com.example.foodrecommend.config;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
@@ -210,9 +211,114 @@ public class TableInitRunner implements CommandLineRunner {
             addColumnIfNotExists("orders", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
             addColumnIfNotExists("review", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
             addColumnIfNotExists("restaurant", "is_deleted", "INT DEFAULT 0 COMMENT '是否删除（0-正常，1-删除）'");
+            addReviewReplyColumns();
+            initReviewData();
             System.out.println("===== 所有表逻辑删除字段添加完成 =====");
         } catch (Exception e) {
             System.out.println("逻辑删除字段添加失败或已存在: " + e.getMessage());
+        }
+    }
+
+    private void addReviewReplyColumns() {
+        try {
+            System.out.println("===== 开始添加review表回复字段 =====");
+            createReviewTableIfNotExists();
+            
+            addColumnIfNotExists("review", "reply", "TEXT COMMENT '商家回复内容'");
+            addColumnIfNotExists("review", "reply_time", "DATETIME DEFAULT NULL COMMENT '商家回复时间'");
+            
+            String checkSql = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'review' AND COLUMN_NAME IN ('reply', 'reply_time')";
+            List<Map<String, Object>> columns = jdbcTemplate.queryForList(checkSql);
+            System.out.println("===== review表中存在的回复相关字段: " + columns.toString() + " =====");
+            
+            System.out.println("===== review表回复字段添加完成 =====");
+        } catch (Exception e) {
+            System.out.println("review表回复字段添加失败: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void createReviewTableIfNotExists() {
+        try {
+            String sql = """
+                CREATE TABLE IF NOT EXISTS `review` (
+                    `id` bigint NOT NULL AUTO_INCREMENT COMMENT '评论ID',
+                    `user_id` bigint NOT NULL COMMENT '用户ID',
+                    `restaurant_id` bigint NOT NULL COMMENT '餐厅ID',
+                    `rating` tinyint NOT NULL COMMENT '评分（1-5）',
+                    `comment` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '评论内容',
+                    `reply` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '商家回复',
+                    `reply_time` datetime DEFAULT NULL COMMENT '回复时间',
+                    `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评论时间',
+                    `is_deleted` int DEFAULT '0' COMMENT '是否删除（0-正常，1-删除）',
+                    PRIMARY KEY (`id`),
+                    KEY `idx_restaurant_id` (`restaurant_id`),
+                    KEY `idx_user_id` (`user_id`),
+                    KEY `idx_review_create_time` (`create_time`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='餐厅评论表'
+            """;
+            jdbcTemplate.execute(sql);
+            System.out.println("===== review表创建/检查完成 =====");
+            
+            addColumnIfNotExists("review", "reply", "TEXT COMMENT '商家回复内容'");
+            addColumnIfNotExists("review", "reply_time", "DATETIME DEFAULT NULL COMMENT '回复时间'");
+            System.out.println("===== review表回复字段检查/添加完成 =====");
+            
+        } catch (Exception e) {
+            System.out.println("review表创建失败或已存在: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void initReviewData() {
+        try {
+            System.out.println("===== 开始初始化review表数据 =====");
+            jdbcTemplate.execute("TRUNCATE TABLE review");
+            System.out.println("===== review表已清空 =====");
+            
+            String[][] reviews = {
+                { "1", "3", "5", "达美乐披萨的榴莲披萨真的太好吃了！芝士浓郁，榴莲果肉饱满，下次还会再来！", "感谢您的好评！我们会继续保持品质，期待您的再次光临！", "2026-07-01 10:30:00", "2026-06-30 18:30:00" },
+                { "1", "5", "5", "海底捞的服务真的没话说，番茄锅底yyds！服务员小哥还帮我调了专属蘸料，太贴心了。", "感谢您对海底捞的认可！我们会继续努力，让每位顾客都能感受到家的温暖。", "2026-06-29 15:00:00", "2026-06-28 19:30:00" },
+                { "1", "4", "4", "全聚德的烤鸭还是一如既往的好，皮酥肉嫩，就是价格有点贵。", "感谢您的评价！我们坚持选用优质食材，确保每只烤鸭都是最佳品质。", "2026-06-27 11:00:00", "2026-06-26 12:00:00" },
+                { "1", "1", "5", "粤味轩的烧鹅皮脆肉嫩，配上酸梅酱简直绝了！早茶点心也很精致。", "感谢您的喜爱！粤味轩传承经典粤式风味，期待您常来品尝。", "2026-06-25 09:00:00", "2026-06-24 20:00:00" },
+                { "1", "8", "4", "胡大饭馆的麻辣小龙虾确实不错，就是排队太久了，建议早点来。", null, null, "2026-06-23 19:00:00" },
+                { "2", "6", "5", "四季民福的烤鸭真的名不虚传！皮脆肉嫩，环境也很好，适合家庭聚餐。", "感谢您的认可！四季民福坚持传承与创新，为您呈现最地道的北京味道。", "2026-07-02 14:00:00", "2026-07-01 12:30:00" },
+                { "2", "7", "4", "牛街清真满恒记的涮羊肉真的很棒，麻酱蘸料很香，就是停车不太方便。", null, null, "2026-06-30 13:00:00" },
+                { "2", "10", "5", "川味观的水煮鱼非常正宗，麻辣鲜香，鱼肉嫩滑，推荐给爱吃辣的朋友！", "感谢您的推荐！川味观坚持地道川味，让您在上海也能品尝到正宗川菜。", "2026-06-28 17:30:00", "2026-06-27 20:00:00" },
+                { "2", "11", "4", "樱之味日料的刺身很新鲜，寿司拼盘也不错，就是价格偏高。", null, null, "2026-06-25 18:00:00" },
+                { "2", "46", "5", "潮汕牛肉火锅的吊龙真的太嫩了！清汤锅底鲜甜，沙茶蘸料是灵魂！", "感谢您的好评！我们坚持每天现切新鲜牛肉，只为给您最好的口感。", "2026-06-23 10:00:00", "2026-06-22 19:30:00" },
+                { "1", "16", "5", "粤珍轩的早茶点心精致美味，虾饺皇必点！服务也很周到。", "感谢您的喜爱！粤珍轩专注广式早茶三十年，期待您下次光临。", "2026-06-20 11:00:00", "2026-06-19 09:15:00" },
+                { "2", "17", "4", "陶陶居的百年烧鹅确实名不虚传，环境优雅，适合宴请宾客。", "感谢您的评价！陶陶居始于1880年，传承百年匠心，只为呈现正宗粤菜。", "2026-06-18 16:00:00", "2026-06-17 12:00:00" },
+                { "1", "22", "5", "老四川火锅的牛油锅底醇厚浓郁，毛肚新鲜爽脆，太好吃了！", "感谢您的认可！老四川火锅传承百年技艺，让您品尝最地道的川味。", "2026-06-15 14:00:00", "2026-06-14 20:00:00" },
+                { "2", "23", "5", "巴蜀大将火锅的鲜牛肉系列真的绝了！辣而不燥，越吃越香。", "感谢您的好评！巴蜀大将坚持非遗传承，让您体验正宗川味火锅。", "2026-06-12 15:30:00", "2026-06-11 19:00:00" },
+                { "1", "40", "4", "湘味人家的剁椒鱼头很入味，就是太辣了，不太能吃辣的慎点。", "感谢您的评价！湘菜讲究香辣，我们会根据顾客需求调整辣度。", "2026-06-10 10:00:00", "2026-06-09 19:00:00" },
+                { "2", "59", "5", "老厨家的锅包肉外酥里嫩，酸甜可口，果然是非遗口味！", "感谢您的喜爱！老厨家传承百年技艺，只为呈现最正宗的锅包肉。", "2026-06-08 17:00:00", "2026-06-07 12:00:00" },
+            };
+
+            int count = 0;
+            for (String[] row : reviews) {
+                try {
+                    String sql = "INSERT INTO review (user_id, restaurant_id, rating, comment, reply, reply_time, create_time, is_deleted) VALUES (?, ?, ?, ?, ?, ?, ?, 0)";
+                    int affected = jdbcTemplate.update(sql, row[0], row[1], row[2], row[3], row[4], row[5], row[6]);
+                    if (affected > 0) {
+                        count++;
+                        System.out.println("插入评论成功: user_id=" + row[0] + ", restaurant_id=" + row[1] + ", reply=" + (row[4] != null ? "有" : "无"));
+                    }
+                } catch (Exception e) {
+                    System.out.println("插入评论失败: " + e.getMessage());
+                    e.printStackTrace();
+                }
+            }
+            
+            Integer total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM review", Integer.class);
+            System.out.println("===== review表数据初始化完成，共插入 " + count + " 条，表中总记录数: " + total + " =====");
+            
+            List<Map<String, Object>> sampleData = jdbcTemplate.queryForList("SELECT id, user_id, restaurant_id, reply FROM review LIMIT 5");
+            System.out.println("===== review表样本数据: " + sampleData.toString() + " =====");
+            
+        } catch (Exception e) {
+            System.out.println("review表数据初始化失败: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
