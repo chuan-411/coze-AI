@@ -9,6 +9,7 @@ import com.example.foodrecommend.model.dto.PasswordUpdateRequest;
 import com.example.foodrecommend.model.dto.UserProfileUpdateRequest;
 import com.example.foodrecommend.service.ReviewService;
 import com.example.foodrecommend.service.UserService;
+import com.example.foodrecommend.utils.ImageUtils;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -165,28 +166,29 @@ public class UserController extends BaseController {
         if (userId == null) {
             return ApiResult.error("请先登录");
         }
+        if (!ImageUtils.isAllowedContentType(file.getContentType()) || !ImageUtils.isAllowedExtension(file.getOriginalFilename())) {
+            return ApiResult.error("不支持的图片格式，请上传 JPG/PNG/WebP/GIF/BMP 格式");
+        }
         try {
-            //2.获取原始文件名和扩展名
-            String originalName = file.getOriginalFilename();
-            String ext = originalName.substring(originalName.lastIndexOf("."));
-            //3.生成唯一文件名：userId + 时间戳 + 扩展名
-            String fileName = userId + "_" + System.currentTimeMillis() + ext;
-            //4.构建上传目录路径
+            //2.构建上传目录路径
             String uploadPath = System.getProperty("user.dir") + "/uploads/avatars/";
-            //5.确保目录存在（不存在则递归创建）
+            //3.确保目录存在（不存在则递归创建）
             File dir = new File(uploadPath);
             if (!dir.exists()) {
                 dir.mkdirs();
             }
-            //6.创建目标文件对象
+            //4.保留原文件名和扩展名
+            String originalName = file.getOriginalFilename();
+            String fileName = userId + "_" + System.currentTimeMillis() + originalName.substring(originalName.lastIndexOf("."));
+            //5.创建目标文件对象
             File destFile = new File(uploadPath + fileName);
-            //7。将上传的文件保存到目标位置
+            //6.保存上传的文件
             file.transferTo(destFile);
-            //8.构建访问URL（相对路径）
+            //7.构建访问URL（相对路径）
             String avatarUrl = "/uploads/avatars/" + fileName;
-            //9.更新数据库中的头像URL
+            //8.更新数据库中的头像URL
             userService.updateAvatar(userId, avatarUrl);
-            //10.返回头像URL
+            //9.返回头像URL
             return ApiResult.success("上传成功", avatarUrl);
         } catch (Exception e) {
             //捕获异常
@@ -207,15 +209,20 @@ public class UserController extends BaseController {
         if (file.isEmpty()) {
             return ApiResult.error("文件不能为空");
         }
+        if (!ImageUtils.isAllowedContentType(file.getContentType()) || !ImageUtils.isAllowedExtension(file.getOriginalFilename())) {
+            return ApiResult.error("不支持的图片格式，请上传 JPG/PNG/WebP/GIF/BMP 格式");
+        }
         try {
             String uploadPath = System.getProperty("user.dir") + "/uploads/restaurants/";
             File dir = new File(uploadPath);
             if (!dir.exists()) {
                 dir.mkdirs();
             }
-            String fileName = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String originalName = file.getOriginalFilename();
+            String fileName = UUID.randomUUID() + "_" + originalName;
             File dest = new File(uploadPath + fileName);
             file.transferTo(dest);
+            
             return ApiResult.success("/uploads/restaurants/" + fileName);
         } catch (IOException e) {
             return ApiResult.error("上传失败：" + e.getMessage());

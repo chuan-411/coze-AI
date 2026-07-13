@@ -691,7 +691,7 @@ const loadNewDishes = async () => {
         city: "北京",
         cuisine: "北京菜",
         dishPrice: 198,
-        imageUrl: "/images/quanjude_duck.jpg",
+        imageUrl: "/uploads/restaurants/quanjude_duck.webp",
       },
       {
         id: 2,
@@ -700,7 +700,7 @@ const loadNewDishes = async () => {
         city: "北京",
         cuisine: "火锅",
         dishPrice: 150,
-        imageUrl: "/images/haidilao.jpg",
+        imageUrl: "/uploads/restaurants/haidilao.webp",
       },
     ];
   }

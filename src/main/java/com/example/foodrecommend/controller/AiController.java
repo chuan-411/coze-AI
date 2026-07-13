@@ -9,6 +9,7 @@ import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.CozeService;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -286,11 +287,16 @@ public class AiController {
      * @return Flux<String> SSE 格式的数据流，每个事件为前端期望的 JSON 格式 {"type": "answer", "content": "..."}
      */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.TEXT_PLAIN_VALUE)
+    @RequireRole(value = {"user", "manager", "boss"}, allowAnonymous = true)
     public Flux<String> chatStream(
             @Parameter(description = "智能体类型：recommend/route/budget/avoidPit", example = "recommend")
             @RequestParam String botType,
             @RequestBody String userMessage,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("Connection", "keep-alive");
+        response.setHeader("X-Accel-Buffering", "no");
         // 1. 根据类型获取对应的 Bot ID
         String botId = getBotIdByType(botType);
         if (botId == null) {

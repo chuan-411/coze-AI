@@ -603,6 +603,10 @@ const callCozeAgent = async (botType, userMessage) => {
           continue
         }
         
+        if (content.startsWith('event: error')) {
+          continue
+        }
+        
         fullReply += content
         messages.value[aiMsgIndex].content = fullReply
         localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
@@ -1177,8 +1181,25 @@ const getAddressFromCoords = async (lat, lng) => {
   }
 };
 // 判断用户消息是否需要获取位置（包含附近、周边等关键词）
+const hasLocationInfo = (text) => {
+  if (!text) return false;
+  const locationPrefixes = [
+    "我的位置在",
+    "我在",
+    "位于",
+    "位置是",
+    "我现在在",
+    "当前位置是",
+    "地址是",
+  ];
+  return locationPrefixes.some((prefix) => text.includes(prefix));
+};
+
 const needLocation = (text) => {
   if (!text) return false;
+  if (hasLocationInfo(text)) {
+    return false;
+  }
   const keywords = [
     "附近",
     "周边",
@@ -1196,49 +1217,110 @@ const needLocation = (text) => {
 const cleanReply = (reply) => {
   if (!reply) return "";
   let result = reply;
-   // ===== 🆕 整段去重（按句号分割，检测重复） =====
-  // 如果内容中出现完全相同的两段，保留第一段，删除后面的
-  // 先按句号分割成句子数组
-  const sentences = result.match(/[^。！？]+[。！？]/g) || [];
-  // 如果句子数量少于 4 句，直接返回原内容（不处理）
-  if (sentences.length >= 4) {
-    // 从第2句开始，检查是否与前半部分重复
-    const halfLength = Math.floor(sentences.length / 2);
-    const firstHalf = sentences.slice(0, halfLength).join('');
-    const secondHalf = sentences.slice(halfLength).join('');
-    // 如果前半部分和后半部分完全相同，只保留前半部分
-    if (firstHalf.trim() === secondHalf.trim()) {
+
+  // ===== 🆕 智能去重逻辑开始 =====
+  
+  // 1. 整段去重：检测内容是否被重复多次（前半部分与后半部分相同）
+  if (result.length > 50) {
+    const half = Math.floor(result.length / 2);
+    const firstHalf = result.substring(0, half).trim();
+    const secondHalf = result.substring(half).trim();
+    if (firstHalf === secondHalf) {
       result = firstHalf;
+      console.log('[去重] 检测到整段重复，已截断');
     }
   }
-  // ===== 去重结束 =====
-  // 1. 移除 "你可以继续问我：" 及其之后的内容
+
+  // 2. 按分隔符去重（处理回复重复多遍的问题）
+  const segments = result.split(/\n---\n/);
+  const uniqueSegments = [...new Set(segments)];
+  result = uniqueSegments.join('\n---\n');
+
+  // 3. 句子级别去重：检测连续重复的句子或语义重复的位置提示
+  // 先按标点分割成句子
+  const sentences = result.split(/([。！？；；\n])/).filter(s => s.trim());
+  
+  // 定义位置相关的关键词（用于检测语义重复）
+  const locationKeywords = [
+    '位置', '地点', '在哪里', '附近', '周边', '坐标', '地址', '定位',
+    '请提供', '告诉我', '需要', '想知道', '确认', '当前位置', '所在位置'
+  ];
+  
+  // 标记已保留的句子，避免重复
+  const seenSentences = new Set();
+  const finalSentences = [];
+  
+  for (let i = 0; i < sentences.length; i++) {
+    const sentence = sentences[i].trim();
+    
+    // 跳过空句子
+    if (!sentence) continue;
+    
+    // 检查是否是标点符号
+    if (/[。！？；；\n]/.test(sentence)) {
+      finalSentences.push(sentence);
+      continue;
+    }
+    
+    // 检查是否与前面的句子完全重复
+    if (seenSentences.has(sentence)) {
+      console.log('[去重] 检测到重复句子:', sentence);
+      continue;
+    }
+    
+    // 检查是否是语义重复的位置提示
+    let isDuplicateLocationPrompt = false;
+    const currentHasLocationKeywords = locationKeywords.some(kw => sentence.includes(kw));
+    
+    if (currentHasLocationKeywords) {
+      for (const seen of finalSentences) {
+        const seenHasLocationKeywords = locationKeywords.some(kw => seen.includes(kw));
+        // 如果前面已经有位置相关的提示，且当前句子较短（可能是重复的简短提示）
+        if (seenHasLocationKeywords && sentence.length < 50) {
+          isDuplicateLocationPrompt = true;
+          console.log('[去重] 检测到重复的位置提示:', sentence);
+          break;
+        }
+      }
+    }
+    
+    if (!isDuplicateLocationPrompt) {
+      seenSentences.add(sentence);
+      finalSentences.push(sentence);
+    }
+  }
+  
+  result = finalSentences.join('');
+  
+  // 4. 检测并移除重复的短语（连续重复的片段）
+  // 例如："请提供位置信息，请提供位置信息"
+  const duplicatePattern = /(.{10,}?)\s*\1+/g;
+  result = result.replace(duplicatePattern, '$1');
+  
+  // ===== 🆕 智能去重逻辑结束 =====
+  
+  // 5. 移除 "你可以继续问我：" 及其之后的内容
   const index = result.search(/你可以继续问我[：:]/);
   if (index !== -1) {
     result = result.substring(0, index);
   }
 
-  // 1.5 去除重复的内容（处理回复重复3遍的问题）
-  const segments = result.split(/\n---\n/);
-  const uniqueSegments = [...new Set(segments)];
-  result = uniqueSegments.join('\n---\n');
-
-  // 2. 在【店名】前添加换行（确保每家餐厅之间有分隔），但保留【餐厅名称】格式
+  // 6. 在【店名】前添加换行（确保每家餐厅之间有分隔），但保留【餐厅名称】格式
   result = result.replace(/(?<!\n)【/g, '\n【');
   
-  // 3. 确保【店名】后的内容正确分段，但【餐厅名称】后面不添加换行
+  // 7. 确保【店名】后的内容正确分段，但【餐厅名称】后面不添加换行
   result = result.replace(/【(?!餐厅名称)(?!美食推荐助手)(?!美食推荐)(?!路线规划)(?!预算测算)(?!避雷测评)(.+?)】/g, '【$1】\n');
   
-  // 4. 在关键标签前添加换行（如果前面没有换行），但保留 emoji 格式
+  // 8. 在关键标签前添加换行（如果前面没有换行），但保留 emoji 格式
   result = result.replace(/(?<!\n)(?<!📍 )地址[：:]/g, '\n📍 地址：');
   result = result.replace(/(?<!\n)(?<!💰 )人均(?:消费)?[：:]/g, '\n💰 人均：');
   result = result.replace(/(?<!\n)(?<!✨ )推荐理由[：:]/g, '\n✨ 推荐理由：\n');
   
-  // 4.1 在评分和测评结论前添加换行
+  // 8.1 在评分和测评结论前添加换行
   result = result.replace(/(?<!\n)评分[：:]/g, '\n评分：');
   result = result.replace(/(?<!\n)测评结论[：:]/g, '\n测评结论：');
   
-  // 5. 路线规划相关标签添加换行
+  // 9. 路线规划相关标签添加换行
   result = result.replace(/(?<!\n)起点[：:]/g, '\n起点：');
   result = result.replace(/(?<!\n)终点[：:]/g, '\n终点：');
   result = result.replace(/(?<!\n)出行方式[：:]/g, '\n出行方式：');
@@ -1250,17 +1332,17 @@ const cleanReply = (reply) => {
   result = result.replace(/(?<!\n)注意事项[：:]/g, '\n注意事项：\n');
   result = result.replace(/(?<!\n)推荐出行方式[：:]/g, '\n推荐出行方式：');
   
-  // 5.1 在 --- 和 ###出行方式 前添加换行（处理分隔符未换行的情况）
+  // 9.1 在 --- 和 ###出行方式 前添加换行（处理分隔符未换行的情况）
   result = result.replace(/(?<!\n)---/g, '\n---\n');
   result = result.replace(/(?<!\n)###出行方式/g, '\n###出行方式');
   
-  // 5.2 在"其他出行方式参考"和"出行建议"前添加换行
+  // 9.2 在"其他出行方式参考"和"出行建议"前添加换行
   result = result.replace(/(?<!\n)其他出行方式参考[：:]/g, '\n\n其他出行方式参考：\n');
   result = result.replace(/(?<!\n)出行建议[：:]/g, '\n\n出行建议：\n');
   result = result.replace(/(?<!\n)高峰期建议[：:]/g, '\n高峰期建议：');
   result = result.replace(/(?<!\n)注意事项[：:]/g, '\n\n注意事项：\n');
   
-  // 6. 预算测算相关标签添加换行
+  // 10. 预算测算相关标签添加换行
   result = result.replace(/(?<!\n)用餐人数[：:]/g, '\n用餐人数：');
   result = result.replace(/(?<!\n)用餐用途[：:]/g, '\n用餐用途：');
   result = result.replace(/(?<!\n)预计费用[：:]/g, '\n预计费用：');
@@ -1271,7 +1353,7 @@ const cleanReply = (reply) => {
   result = result.replace(/(?<!\n)消费等级评估/g, '\n消费等级评估\n');
   result = result.replace(/(?<!\n)省钱建议/g, '\n省钱建议\n');
   
-  // 7. 避雷测评相关标签添加换行（仅当没有 emoji 前缀时添加）
+  // 11. 避雷测评相关标签添加换行（仅当没有 emoji 前缀时添加）
   result = result.replace(/(?<!\n)避雷类型[：:]/g, '\n避雷类型：');
   result = result.replace(/(?<!\n)避雷理由[：:]/g, '\n避雷理由：\n');
   result = result.replace(/(?<!\n)避坑指南[：:]/g, '\n避坑指南：\n');
@@ -1282,10 +1364,10 @@ const cleanReply = (reply) => {
   result = result.replace(/(?<!\n)(?<!💡)消费提示/g, '\n💡消费提示');
   result = result.replace(/(?<!\n)(🚨[^\n]*避雷餐厅测评报告|[^\n]*避雷测评报告)/g, '\n$1\n');
   
-  // 8. 清理多余的连续换行（3个以上合并为2个）
+  // 12. 清理多余的连续换行（3个以上合并为2个）
   result = result.replace(/\n{3,}/g, '\n\n');
   
-  // 9. 去掉开头的多余换行
+  // 13. 去掉开头的多余换行
   return result.trim();
 };
 
@@ -1324,20 +1406,26 @@ async function sendMessage() {
 
   let userMsg = userInput.value;
 
-  /// 3. 位置处理：只有用户消息包含"附近""周边"等关键词时才获取定位
-if (needLocation(userMsg)) {
-  try {
-    const pos = await getUserPosition();
-    if (pos) {
-      const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
-      if (addr) {
-        userMsg = `我的位置在：${addr}。${userMsg}`;
-      } else {
-        userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`;
+  // 3. 添加城市信息：如果用户已选择城市，自动添加到消息中
+  const hasCityKeywords = /(北京|上海|广州|深圳|成都|杭州|西安|南京|武汉|重庆|天津|苏州|郑州|长沙|东莞|佛山|合肥|青岛|沈阳|厦门)/.test(userMsg);
+  if (selectedCity.value && !hasCityKeywords) {
+    userMsg = `我在${selectedCity.value}，${userMsg}`;
+  }
+
+  // 4. 位置处理：只有用户消息包含"附近""周边"等关键词时才获取定位
+  if (needLocation(userMsg)) {
+    try {
+      const pos = await getUserPosition();
+      if (pos) {
+        const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
+        if (addr) {
+          userMsg = `我的位置在：${addr}。${userMsg}`;
+        } else {
+          userMsg = `我的位置在：${pos.latitude},${pos.longitude}。${userMsg}`;
+        }
       }
-    }
-  } catch (e) { /* ignore */ }
-}
+    } catch (e) { /* ignore */ }
+  }
   // 添加用户消息
   messages.value.push({ id: generateMessageId(), role: 'user', content: userMsg })
   userInput.value = ''
@@ -1397,8 +1485,31 @@ if (needLocation(userMsg)) {
           continue
         }
         
+        // 尝试解析JSON，提取纯文本内容
+        let textContent = content
+        try {
+          const json = JSON.parse(content)
+          if (json.content) {
+            if (typeof json.content === 'string') {
+              textContent = json.content
+            } else if (json.content.text) {
+              textContent = json.content.text
+            } else if (Array.isArray(json.content)) {
+              textContent = json.content.map(item => item.text || '').join('')
+            }
+          } else if (json.data && json.data.content) {
+            if (typeof json.data.content === 'string') {
+              textContent = json.data.content
+            } else if (json.data.content.text) {
+              textContent = json.data.content.text
+            }
+          }
+        } catch (e) {
+          // 不是JSON，保持原样
+        }
+        
         // 直接追加纯文本内容（后端已过滤内部消息并提取有效内容）
-        fullReply += content
+        fullReply += textContent
         messages.value[aiMsgIndex].content = fullReply
         localStorage.setItem(getStorageKey(), JSON.stringify(messages.value))
         console.debug('追加内容，当前长度:', fullReply.length)

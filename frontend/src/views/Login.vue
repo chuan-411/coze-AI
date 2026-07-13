@@ -192,24 +192,50 @@ const validateConfirm = (rule, value, callback) => {
 };
 
 /**
- * 密码强度校验器（注册时使用）
- * 密码强度规则：
- * - 弱（1级）：仅包含字母或数字，长度 >= 6
- * - 中（2级）：包含字母和数字，长度 >= 8
- * - 强（3级）：包含字母、数字和特殊字符，长度 >= 8
- * - 非常强（4级）：包含大小写字母、数字和特殊字符，长度 >= 10
+ * 密码复杂度校验器（注册时使用）
+ * 密码必须满足以下条件：
+ * - 长度至少8位，不超过64位
+ * - 包含至少一个大写字母
+ * - 包含至少一个小写字母
+ * - 包含至少一个数字
+ * - 包含至少一个特殊字符（!@#$%^&*等）
  */
 const validatePasswordStrength = (rule, value, callback) => {
-  // 计算密码强度
+  if (!value) {
+    callback();
+    return;
+  }
+
+  if (!isLogin.value) {
+    if (value.length < 8) {
+      callback(new Error("密码长度至少8位"));
+      return;
+    }
+    if (value.length > 64) {
+      callback(new Error("密码长度不能超过64位"));
+      return;
+    }
+    if (!/[A-Z]/.test(value)) {
+      callback(new Error("密码必须包含至少一个大写字母"));
+      return;
+    }
+    if (!/[a-z]/.test(value)) {
+      callback(new Error("密码必须包含至少一个小写字母"));
+      return;
+    }
+    if (!/[0-9]/.test(value)) {
+      callback(new Error("密码必须包含至少一个数字"));
+      return;
+    }
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(value)) {
+      callback(new Error("密码必须包含至少一个特殊字符（如!@#$%^&*）"));
+      return;
+    }
+  }
+
   const strength = calculatePasswordStrength(value);
   passwordStrength.value = strength;
-
-  // 注册时要求至少中等强度
-  if (!isLogin.value && strength < 2) {
-    callback(new Error("密码强度不足，建议使用字母+数字组合，长度至少8位"));
-  } else {
-    callback();
-  }
+  callback();
 };
 
 /**
@@ -226,31 +252,29 @@ const calculatePasswordStrength = (password) => {
   let score = 0;
 
   // 长度检查
-  if (password.length >= 6) score += 1;
   if (password.length >= 8) score += 1;
   if (password.length >= 10) score += 1;
+  if (password.length >= 12) score += 1;
 
-  // 字符类型检查
-  if (/[a-zA-Z]/.test(password)) score += 1;
+  // 字符类型检查（与后端规则一致）
+  if (/[A-Z]/.test(password)) score += 1;
+  if (/[a-z]/.test(password)) score += 1;
   if (/[0-9]/.test(password)) score += 1;
-  if (/[^a-zA-Z0-9]/.test(password)) score += 1;
-
-  // 大小写检查
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(password)) score += 1;
 
   // 归一化到 0-3 等级
   let level = 0;
   if (score >= 6) {
-    level = 3; // 非常强
+    level = 3;
     passwordStrengthText.value = "非常强";
   } else if (score >= 4) {
-    level = 2; // 强
+    level = 2;
     passwordStrengthText.value = "强";
   } else if (score >= 2) {
-    level = 1; // 中
+    level = 1;
     passwordStrengthText.value = "中等";
   } else {
-    level = 0; // 弱
+    level = 0;
     passwordStrengthText.value = "弱";
   }
 
@@ -286,7 +310,6 @@ const rules = {
   username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
   password: [
     { required: true, message: "请输入密码", trigger: "blur" },
-    { min: 6, message: "密码长度至少6位", trigger: "blur" },
     { validator: validatePasswordStrength, trigger: "blur" },
   ],
   confirmPassword: [

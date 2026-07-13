@@ -8,6 +8,7 @@ import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.service.UserService;
 import com.example.foodrecommend.utils.EncryptUtil;
+import com.example.foodrecommend.utils.PasswordValidator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User register(String username, String password, String email, String role) {
+        // 密码复杂度验证
+        List<String> passwordErrors = PasswordValidator.validate(password);
+        if (!passwordErrors.isEmpty()) {
+            throw new RuntimeException(String.join("；", passwordErrors));
+        }
+
         // 检查用户名是否已被使用（包括未删除的用户）
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username);
@@ -210,6 +217,12 @@ public class UserServiceImpl implements UserService {
         
         if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
             return false;
+        }
+        
+        // 新密码复杂度验证
+        List<String> passwordErrors = PasswordValidator.validate(newPassword);
+        if (!passwordErrors.isEmpty()) {
+            throw new RuntimeException(String.join("；", passwordErrors));
         }
         
         user.setPassword(passwordEncoder.encode(newPassword));

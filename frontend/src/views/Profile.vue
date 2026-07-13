@@ -641,11 +641,39 @@ const passwordForm = reactive({
   newPassword: "",
   confirmPassword: "",
 });
+const validatePasswordComplexity = (rule, value, callback) => {
+  if (!value) {
+    callback();
+    return;
+  }
+  if (value.length < 8) {
+    callback(new Error("密码长度至少8位"));
+    return;
+  }
+  if (!/[A-Z]/.test(value)) {
+    callback(new Error("密码必须包含至少一个大写字母"));
+    return;
+  }
+  if (!/[a-z]/.test(value)) {
+    callback(new Error("密码必须包含至少一个小写字母"));
+    return;
+  }
+  if (!/[0-9]/.test(value)) {
+    callback(new Error("密码必须包含至少一个数字"));
+    return;
+  }
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(value)) {
+    callback(new Error("密码必须包含至少一个特殊字符（如!@#$%^&*）"));
+    return;
+  }
+  callback();
+};
+
 const passwordRules = {
   oldPassword: [{ required: true, message: "请输入原密码", trigger: "blur" }],
   newPassword: [
     { required: true, message: "请输入新密码", trigger: "blur" },
-    { min: 6, message: "密码长度至少6位", trigger: "blur" },
+    { validator: validatePasswordComplexity, trigger: "blur" },
   ],
   confirmPassword: [
     { required: true, message: "请确认新密码", trigger: "blur" },

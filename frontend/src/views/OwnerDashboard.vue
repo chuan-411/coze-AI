@@ -324,11 +324,11 @@
         </el-form-item>
         <el-form-item label="店铺图片">
           <div class="upload-container">
-            <!-- 图片上传组件：使用后端 /api/upload 接口 -->
-            <el-upload class="upload-demo" action="/api/upload" :headers="{ Authorization: 'Bearer ' + token }" :file-list="fileList" :on-success="handleUploadSuccess" :on-remove="handleRemove" :before-upload="beforeUpload" list-type="picture-card" :limit="6" multiple>
+            <!-- 图片上传组件：使用后端 /api/user/upload/restaurant 接口 -->
+            <el-upload class="upload-demo" action="/api/user/upload/restaurant" :headers="{ Authorization: 'Bearer ' + token }" :file-list="fileList" :on-success="handleUploadSuccess" :on-remove="handleRemove" :before-upload="beforeUpload" list-type="picture-card" :limit="6" multiple>
               <el-icon><Plus /></el-icon>
             </el-upload>
-            <div class="upload-tip">支持 JPG/PNG 格式，最多上传 6 张</div>
+            <div class="upload-tip">支持 JPG/PNG/WebP/GIF/BMP 格式，最多上传 6 张</div>
           </div>
         </el-form-item>
       </el-form>

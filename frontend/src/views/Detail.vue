@@ -399,7 +399,7 @@ const reserveRules = {
  * 餐厅图片列表（用于轮播）
  * 从 restaurant.imageUrl 解析：
  *   - 若为逗号分隔的多张图片，直接分割
- *   - 若只有一张且以 .jpg 结尾，自动生成 _1.jpg 和 _2.jpg 作为补充
+ *   - 若只有一张且以 .jpg 或 .webp 结尾，自动生成 _1 和 _2 作为补充
  *   - 若无图片，使用 picsum 占位图
  */
 const restaurantImages = computed(() => {
@@ -409,13 +409,18 @@ const restaurantImages = computed(() => {
   if (restaurant.value.imageUrl) {
     const urls = restaurant.value.imageUrl.split(',').filter(url => url.trim())
 
-    // 如果只有一张图片，自动补充 _1.jpg 和 _2.jpg
-    if (urls.length === 1 && urls[0].endsWith('.jpg')) {
+    // 如果只有一张图片，自动补充 _1 和 _2
+    if (urls.length === 1) {
       const baseUrl = urls[0]
       const imageUrls = [baseUrl]
       // 自动生成第二张和第三张图片路径
-      imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
-      imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
+      if (baseUrl.endsWith('.jpg')) {
+        imageUrls.push(baseUrl.replace('.jpg', '_1.jpg'))
+        imageUrls.push(baseUrl.replace('.jpg', '_2.jpg'))
+      } else if (baseUrl.endsWith('.webp')) {
+        imageUrls.push(baseUrl.replace('.webp', '_1.webp'))
+        imageUrls.push(baseUrl.replace('.webp', '_2.webp'))
+      }
 
       return imageUrls
     }
