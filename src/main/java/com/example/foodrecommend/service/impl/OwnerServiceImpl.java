@@ -7,11 +7,13 @@ import com.example.foodrecommend.dao.FeedbackMapper;
 import com.example.foodrecommend.dao.OrderMapper;
 import com.example.foodrecommend.dao.ReservationMapper;
 import com.example.foodrecommend.dao.RestaurantMapper;
+import com.example.foodrecommend.dao.ReviewMapper;
 import com.example.foodrecommend.dao.UserMapper;
 import com.example.foodrecommend.entity.Feedback;
 import com.example.foodrecommend.entity.Order;
 import com.example.foodrecommend.entity.Reservation;
 import com.example.foodrecommend.entity.Restaurant;
+import com.example.foodrecommend.entity.Review;
 import com.example.foodrecommend.entity.User;
 import com.example.foodrecommend.service.OwnerService;
 import com.example.foodrecommend.service.RestaurantService;
@@ -48,6 +50,9 @@ public class OwnerServiceImpl implements OwnerService {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private ReviewMapper reviewMapper;
 
     @Override
     public List<Restaurant> getMyRestaurants(Long userId) {
@@ -116,42 +121,50 @@ public class OwnerServiceImpl implements OwnerService {
         Map<Long, String> restaurantNameMap = restaurants.stream()
                 .collect(Collectors.toMap(Restaurant::getId, Restaurant::getName));
 
-        QueryWrapper<Feedback> wrapper = new QueryWrapper<>();
+        QueryWrapper<Review> wrapper = new QueryWrapper<>();
         wrapper.in("restaurant_id", restaurantIds);
         wrapper.orderByDesc("create_time");
-        List<Feedback> feedbacks = feedbackMapper.selectList(wrapper);
+        List<Review> reviews = reviewMapper.selectList(wrapper);
 
-        return feedbacks.stream().map(f -> {
+        Map<Long, String> userNameMap = reviews.stream()
+                .map(Review::getUserId)
+                .distinct()
+                .collect(Collectors.toMap(uid -> uid, uid -> {
+                    User user = userMapper.selectById(uid);
+                    return user != null ? user.getUsername() : "未知用户";
+                }));
+
+        return reviews.stream().map(r -> {
             Map<String, Object> map = new HashMap<>();
-            map.put("id", f.getId());
-            map.put("userId", f.getUserId());
-            map.put("userName", f.getUserName());
-            map.put("restaurantId", f.getRestaurantId());
-            map.put("restaurantName", restaurantNameMap.get(f.getRestaurantId()));
-            map.put("content", f.getContent());
-            map.put("rating", f.getRating());
-            map.put("reply", f.getReply());
-            map.put("createTime", f.getCreateTime());
-            map.put("replyTime", f.getReplyTime());
+            map.put("id", r.getId());
+            map.put("userId", r.getUserId());
+            map.put("userName", userNameMap.get(r.getUserId()));
+            map.put("restaurantId", r.getRestaurantId());
+            map.put("restaurantName", restaurantNameMap.get(r.getRestaurantId()));
+            map.put("content", r.getComment());
+            map.put("rating", r.getRating());
+            map.put("reply", r.getReply());
+            map.put("createTime", r.getCreateTime());
+            map.put("replyTime", r.getReplyTime());
             return map;
         }).collect(Collectors.toList());
     }
 
     @Override
-    public void replyFeedback(Long feedbackId, Long userId, String reply) {
-        Feedback feedback = feedbackMapper.selectById(feedbackId);
-        if (feedback == null) {
-            throw new RuntimeException("反馈不存在");
+    public void replyFeedback(Long reviewId, Long userId, String reply) {
+        Review review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            throw new RuntimeException("评论不存在");
         }
 
-        Restaurant restaurant = restaurantMapper.selectById(feedback.getRestaurantId());
+        Restaurant restaurant = restaurantMapper.selectById(review.getRestaurantId());
         if (restaurant == null || !userId.equals(restaurant.getUserId())) {
-            throw new RuntimeException("无权回复此反馈");
+            throw new RuntimeException("无权回复此评论");
         }
 
-        feedback.setReply(reply);
-        feedback.setReplyTime(LocalDateTime.now());
-        feedbackMapper.updateById(feedback);
+        review.setReply(reply);
+        review.setReplyTime(LocalDateTime.now());
+        reviewMapper.updateById(review);
     }
 
     @Override

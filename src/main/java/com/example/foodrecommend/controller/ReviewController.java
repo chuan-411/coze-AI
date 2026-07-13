@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.foodrecommend.annotation.RequireRole;
 import com.example.foodrecommend.dao.ReviewMapper;
+import com.example.foodrecommend.dao.RestaurantMapper;
 import com.example.foodrecommend.entity.Review;
+import com.example.foodrecommend.entity.Restaurant;
 import com.example.foodrecommend.model.ApiResult;
 import com.example.foodrecommend.service.ReviewService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,6 +39,9 @@ public class ReviewController {
 
     @Autowired
     private ReviewMapper reviewMapper;
+
+    @Autowired
+    private RestaurantMapper restaurantMapper;
     //提取用户ID
     private Long getUserId(HttpServletRequest request) {
         return (Long) request.getAttribute("userId");
@@ -142,5 +147,34 @@ public class ReviewController {
         result.put("avgRating", avg != null ? Math.round(avg * 10) / 10.0 : 0.0);
         result.put("count", avg != null ? 1 : 0);
         return ApiResult.success(result);
+    }
+
+    @PutMapping("/{reviewId}/reply")
+    @RequireRole({"manager", "boss"})
+    public ApiResult<String> replyReview(
+            @Parameter(description = "评论ID", example = "1") @PathVariable Long reviewId,
+            @Parameter(description = "回复内容", example = "感谢您的评价") @RequestParam String reply,
+            HttpServletRequest request) {
+        Long userId = getUserId(request);
+        if (userId == null) {
+            return ApiResult.error("请先登录");
+        }
+        
+        Review review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            return ApiResult.error("评论不存在");
+        }
+        
+        Restaurant restaurant = restaurantMapper.selectById(review.getRestaurantId());
+        if (restaurant == null || !restaurant.getUserId().equals(userId)) {
+            return ApiResult.error("无权回复此评论");
+        }
+        
+        int result = reviewMapper.replyReview(reviewId, reply);
+        if (result > 0) {
+            return ApiResult.success("回复成功");
+        } else {
+            return ApiResult.error("回复失败");
+        }
     }
 }

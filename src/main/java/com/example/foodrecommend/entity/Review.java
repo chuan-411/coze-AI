@@ -40,4 +40,10 @@ public class Review {
     @TableField(exist = false)
     @Schema(description = "餐厅名（关联字段）", example = "海底捞")
     private String restaurantName;
+
+    @Schema(description = "商家回复内容", example = "感谢您的评价")
+    private String reply;
+
+    @Schema(description = "商家回复时间", example = "2026-07-01T10:00:00")
+    private LocalDateTime replyTime;
 }

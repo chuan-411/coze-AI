@@ -386,6 +386,19 @@
     <!-- 底部留白 -->
     <div style="height: 20px"></div>
   </div>
+
+  <!-- 公告详情弹窗 -->
+  <el-dialog 
+    v-model="showNoticeDialog" 
+    :title="currentNotice?.title" 
+    width="450px"
+    class="notice-detail-dialog"
+  >
+    <div class="notice-dialog-content">
+      <p class="notice-dialog-text">{{ currentNotice?.content }}</p>
+      <p class="notice-dialog-time">{{ formatTime(currentNotice?.createTime) }}</p>
+    </div>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -607,13 +620,21 @@ const loadNotices = async () => {
     notices.value = [
       {
         id: 1,
+        title: "新餐厅加入",
+        content: "达美乐披萨正式入驻平台，开业期间全场8折优惠，欢迎品尝正宗意式披萨！",
+        createTime: "2026-07-13 10:00:00",
+        status: 1,
+        restaurantId: 1,
+      },
+      {
+        id: 2,
         title: "系统升级维护通知",
         content: "平台将于6月30日22:00-24:00进行升级，届时将暂停服务，请谅解。",
         createTime: "2026-06-28 10:00:00",
         status: 1,
       },
       {
-        id: 2,
+        id: 3,
         title: "新增5家成都特色餐厅",
         content: "新增川西坝子、蜀九香等5家成都地道餐厅，欢迎体验。",
         createTime: "2026-06-27 15:30:00",
@@ -622,15 +643,16 @@ const loadNotices = async () => {
     ];
   }
 };
-// 点击公告弹窗显示完整内容
+const showNoticeDialog = ref(false);
+const currentNotice = ref(null);
+
 const openNotice = (notice) => {
-  ElMessage({
-    message: `📢 ${notice.title}\n\n${notice.content}`,
-    type: "info",
-    duration: 2500,
-    showClose: true,
-    customClass: "notice-message",
-  });
+  if (notice.title.includes("新餐厅加入") || notice.restaurantId) {
+    router.push(`/restaurant/${notice.restaurantId || 1}`);
+  } else {
+    currentNotice.value = notice;
+    showNoticeDialog.value = true;
+  }
 };
 // 截取内容预览（超长省略）
 const truncateContent = (text, maxLen) => {
@@ -1775,5 +1797,28 @@ onBeforeUnmount(() => {
   max-height: 300px;
   overflow-y: auto;
   text-align: left;
+}
+
+.notice-detail-dialog {
+  .el-dialog__body {
+    padding: 24px;
+  }
+}
+
+.notice-dialog-content {
+  text-align: center;
+}
+
+.notice-dialog-text {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.8;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.notice-dialog-time {
+  font-size: 12px;
+  color: #999;
 }
 </style>

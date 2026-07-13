@@ -5,14 +5,13 @@
     1. 展示餐厅详细信息（名称、地址、评分、图片轮播、营业状态等）
     2. 评分分布条形图
     3. 发表评论（含评分和文字）
-    4. 收藏/取消收藏
-    5. 下单（创建订单）
-    6. 预约（弹出表单提交预约）
-    7. 向商家提交反馈（含评分和文字）
+    4. 查看商家回复
+    5. 收藏/取消收藏
+    6. 下单（创建订单）
+    7. 预约（弹出表单提交预约）
   数据来源：
     - /restaurants/{id} 获取餐厅信息
-    - /reviews/restaurant/{id} 获取评论列表
-    - /feedback/restaurant/{id} 获取该餐厅的反馈列表
+    - /reviews/restaurant/{id} 获取评论列表（含商家回复）
     - /favorites/check/{id} 检查当前用户是否已收藏
   依赖：Element Plus 组件库，Axios 请求封装
   ================================================================-->
@@ -171,6 +170,14 @@
               <span class="review-time">{{ formatTime(item.createTime) }}</span>
             </div>
             <p class="review-comment">{{ item.comment || '（无文字评论）' }}</p>
+            <!-- 商家回复 -->
+            <div v-if="item.reply" class="review-reply">
+              <div class="reply-header">
+                <span class="reply-label">商家回复</span>
+                <span class="reply-time">{{ formatTime(item.replyTime) }}</span>
+              </div>
+              <p class="reply-content">{{ item.reply }}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -217,42 +224,7 @@
         </el-card>
       </div>
 
-      <!-- ===== 反馈区域（提交反馈 + 已反馈列表） ===== -->
-      <div class="feedback-section">
-        <h3>📮 向商家反馈</h3>
-
-        <!-- 提交反馈 -->
-        <el-card class="feedback-form-card" shadow="never">
-          <div class="feedback-rating">
-            <span class="label">评分：</span>
-            <el-rate v-model="feedbackRating" :colors="['#f39c12', '#f39c12', '#f39c12']" />
-            <span class="rating-hint" v-if="feedbackRating">{{ feedbackRating }} 星</span>
-          </div>
-          <el-input
-            v-model="feedbackContent"
-            type="textarea"
-            :rows="3"
-            placeholder="有任何意见或建议，请告诉我们..."
-            maxlength="500"
-            show-word-limit
-          />
-          <el-input
-            v-model="feedbackUserName"
-            placeholder="您的昵称（选填）"
-            class="feedback-name-input"
-          />
-          <el-button
-            class="submit-feedback-btn"
-            type="primary"
-            @click="submitFeedback"
-            :loading="feedbackSubmitting"
-            :disabled="!feedbackContent.trim()"
-          >
-            {{ feedbackSubmitting ? '提交中...' : '提交反馈' }}
-          </el-button>
-        </el-card>
       </div>
-    </div>
 
     <!-- ===== 加载状态 ===== -->
     <div v-else class="loading">
@@ -314,8 +286,8 @@
  * 使用 Vue 3 组合式 API (script setup)
  * 路由参数：id（餐厅ID）
  * 功能模块：
- *   - 数据加载：餐厅详情、评论、反馈、收藏状态
- *   - 交互操作：收藏切换、发表评论、提交反馈、下单、预约
+ *   - 数据加载：餐厅详情、评论（含商家回复）、收藏状态
+ *   - 交互操作：收藏切换、发表评论、下单、预约
  *   - 计算属性：图片列表、评分分布
  */
 import { ref, computed, onMounted } from 'vue'
@@ -359,13 +331,6 @@ const isFavorited = ref(false)
 const newRating = ref(0)  // 评分（1-5）
 const newComment = ref('')  // 评论内容
 const submitting = ref(false)  // 提交中状态
-// 反馈列表（本页未直接展示，但用于提交后刷新）
-const feedbacks = ref([])
-// 反馈表单
-const feedbackRating = ref(0)
-const feedbackContent = ref('')
-const feedbackUserName = ref('')
-const feedbackSubmitting = ref(false)
 // 订单表单
 const orderAmount = ref(0)  // 支付金额
 const orderRemark = ref('')  // 订单备注
@@ -465,7 +430,6 @@ const loadRestaurant = async () => {
     if (res.data.code === 200) {
       restaurant.value = res.data.data
       loadReviews()
-      loadFeedbacks()
       checkFavorite()
     }
   } catch (error) {
@@ -484,20 +448,6 @@ const loadReviews = async () => {
     }
   } catch (error) {
     console.error('加载评论失败', error)
-  }
-}
-
-/**
- * 加载该餐厅的反馈列表（当前仅用于刷新数据）
- */
-const loadFeedbacks = async () => {
-  try {
-    const res = await axios.get(`/feedback/restaurant/${restaurantId.value}`)
-    if (res.data.code === 200) {
-      feedbacks.value = res.data.data || []
-    }
-  } catch (error) {
-    console.error('加载反馈失败', error)
   }
 }
 
@@ -571,42 +521,6 @@ const submitReview = async () => {
     ElMessage.error('评论失败，请重试')
   } finally {
     submitting.value = false
-  }
-}
-
-/**
- * 提交反馈
- * 调用 /feedback/submit 接口（POST）
- */
-const submitFeedback = async () => {
-  if (!checkLogin()) return
-  if (!feedbackContent.value.trim()) {
-    ElMessage.warning('请输入反馈内容')
-    return
-  }
-  feedbackSubmitting.value = true
-  try {
-    const res = await axios.post('/feedback/submit', null, {
-      params: {
-        restaurantId: restaurantId.value,
-        content: feedbackContent.value.trim(),
-        rating: feedbackRating.value,
-        userName: feedbackUserName.value
-      }
-    })
-    if (res.data.code === 200) {
-      ElMessage.success('反馈提交成功，商家会尽快回复您')
-      feedbackRating.value = 0
-      feedbackContent.value = ''
-      feedbackUserName.value = ''
-      loadFeedbacks()   // 刷新反馈列表
-    } else {
-      ElMessage.error(res.data.message || '提交失败')
-    }
-  } catch (error) {
-    ElMessage.error('提交失败，请重试')
-  } finally {
-    feedbackSubmitting.value = false
   }
 }
 
@@ -719,7 +633,25 @@ const formatTime = (time) => {
 // ============================================================
 onMounted(() => {
   loadRestaurant()
+  loadDietaryRestrictions()
 })
+
+/**
+ * 从 localStorage 加载饮食忌口并填入订单备注
+ */
+const loadDietaryRestrictions = () => {
+  const stored = localStorage.getItem('user_dietary_restrictions');
+  if (stored) {
+    try {
+      const restrictions = JSON.parse(stored);
+      if (restrictions.length > 0) {
+        orderRemark.value = '饮食忌口：' + restrictions.join('、');
+      }
+    } catch (e) {
+      console.error('解析饮食忌口失败', e);
+    }
+  }
+};
 </script>
 
 <style scoped>
@@ -1006,113 +938,37 @@ onMounted(() => {
   font-weight: 600;
 }
 
-/* ===== 反馈区域 ===== */
-.feedback-section {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #f0ebe6;
-}
-.feedback-section h3 {
-  margin: 0 0 16px 0;
-  color: #2c3e50;
-}
-.feedback-count-badge {
-  background: #3498db;
-  color: white;
-  font-size: 12px;
-  padding: 2px 10px;
-  border-radius: 12px;
-  margin-left: 8px;
-}
-
-.feedback-form-card {
-  background: #f0f7ff;
-  border: none;
-  border-radius: 12px;
-  margin-bottom: 20px;
-  padding: 4px 0;
-}
-.feedback-rating {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.feedback-rating .label {
-  font-size: 14px;
-  color: #555;
-}
-.feedback-name-input {
+/* ===== 商家回复样式 ===== */
+.review-reply {
   margin-top: 12px;
-}
-.submit-feedback-btn {
-  margin-top: 12px;
-  background: #3498db;
-  border-color: #3498db;
-  width: 100%;
-}
-.submit-feedback-btn:hover {
-  background: #2980b9;
-  border-color: #2980b9;
-}
-
-/* ===== 反馈列表 ===== */
-.feedbacks-list {
-  max-height: 500px;
-  overflow-y: auto;
-}
-.feedback-item {
-  padding: 14px 0;
-  border-bottom: 1px solid #f5f0eb;
-}
-.feedback-item:last-child {
-  border-bottom: none;
-}
-.feedback-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.feedback-user-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.feedback-user {
-  font-size: 15px;
-  font-weight: 600;
-  color: #2c3e50;
-}
-.feedback-time {
-  font-size: 13px;
-  color: #aaa;
-}
-.feedback-content {
-  margin: 6px 0 0 0;
-  color: #555;
-  line-height: 1.6;
-}
-.feedback-reply {
-  margin-top: 10px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: #f0f7ff;
   border-radius: 8px;
   border-left: 3px solid #3498db;
 }
+
+.reply-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
 .reply-label {
   font-size: 13px;
   font-weight: 600;
   color: #3498db;
 }
-.reply-content {
-  font-size: 14px;
-  color: #555;
-  margin-left: 6px;
-}
+
 .reply-time {
   font-size: 12px;
   color: #aaa;
-  margin-left: 8px;
+}
+
+.reply-content {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.6;
 }
 
 /* ===== 加载状态 ===== */

@@ -62,25 +62,66 @@
               />
             </el-select>
           </el-form-item>
+          <el-form-item label="饮食忌口">
+            <div class="dietary-tags">
+              <div
+                v-for="tag in dietaryTags"
+                :key="tag.value"
+                class="dietary-tag"
+                :class="{ active: form.dietaryRestrictions.includes(tag.value) }"
+                :style="{ '--tag-color': tag.color, '--tag-bg': tag.bgColor }"
+                @click="toggleDietaryTag(tag.value)"
+              >
+                <span class="tag-icon">{{ tag.icon }}</span>
+                <span class="tag-name">{{ tag.label }}</span>
+              </div>
+            </div>
+          </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="saveProfile">保存设置</el-button>
-            <el-button type="text" @click="showChangePasswordDialog = true"
-              >修改密码</el-button
-            >
+            <el-input 
+              v-model="form.customDietary" 
+              placeholder="其他忌口（选填）"
+              class="custom-dietary-input"
+            />
+          </el-form-item>
+          <el-form-item label="月度预算">
+            <div class="budget-input-wrapper">
+              <el-input-number 
+                v-model="form.monthlyBudget" 
+                :min="100" 
+                :max="10000" 
+                :step="100"
+                placeholder="3000"
+                style="flex: 1"
+                controls-position="right"
+              />
+              <span class="budget-suffix">元</span>
+            </div>
+          </el-form-item>
+          <el-form-item class="form-actions">
+            <el-button type="primary" @click="saveProfile" class="save-btn">保存设置</el-button>
+            <el-button type="info" plain @click="showChangePasswordDialog = true" class="change-pwd-btn">修改密码</el-button>
           </el-form-item>
         </el-form>
         <!-- 我的收藏 -->
         <div class="favorites-section">
-          <h3>❤️ 我的收藏</h3>
+          <div class="favorites-header">
+            <h3>❤️ 我的收藏</h3>
+            <span class="favorites-count">{{ favorites.length }} 家</span>
+          </div>
           <div
             v-if="loadingFavorites"
             v-loading="loadingFavorites"
             style="min-height: 60px"
           ></div>
-          <div v-else-if="favorites.length === 0" class="empty">暂无收藏</div>
-          <div v-else>
+          <div v-else-if="favorites.length === 0" class="empty-state">
+            <div class="empty-icon">⭐</div>
+            <p class="empty-text">还没有收藏任何商家</p>
+            <el-button type="primary" size="small" @click="goToRoute('/search')">去发现</el-button>
+          </div>
+          <div v-else class="favorites-list">
             <div
-              v-for="item in favorites.slice(0, 5)"
+              v-for="item in favorites"
               :key="item.id"
               class="favorites-item"
             >
@@ -93,11 +134,11 @@
                 size="small"
                 plain
                 @click="removeFavorite(item.id)"
-                >取消</el-button
+                >取消收藏</el-button
               >
             </div>
             <div
-              v-if="favorites.length > 5"
+              v-if="showFavoritesMore"
               class="more-link"
               @click="showFavoritesDialog = true"
             >
@@ -109,230 +150,170 @@
     </div>
     <!-- ==========================================================
          右侧区域：展示各类列表和数据图表
-         分为上下两部分：
-         - 上部分：四个小卡片（评论、订单、反馈、预约），每个显示前5条
-         - 下部分：四个图表卡片（口味偏好饼图、菜系偏好雷达图、消费趋势折线图、开销分布饼图）
+         分为上下部分：
+         - 上部分：订单/预约面包屑切换（占原四大列表位置）
+         - 下部分：四个图表卡片（口味偏好饼图+菜系偏好雷达图合并、消费趋势折线图、开销分布饼图）
+         - 底部：我的评论模块
          ========================================================== -->
     <div class="profile-right">
-      <!-- 四个小卡片（网格布局） -->
-      <div class="content-grid">
-        <!-- 我的评论 -->
-        <el-card class="content-card" shadow="hover">
-          <div class="card-header">
-            <h3>💬 我的评论</h3>
-            <span class="card-count">{{ reviews.length }}</span>
-          </div>
-          <div
-            v-if="loadingReviews"
-            v-loading="loadingReviews"
-            style="min-height: 60px"
-          ></div>
-          <div v-else-if="reviews.length === 0" class="empty">暂无评论</div>
-          <div v-else class="card-content">
+      <!-- 订单/预约面包屑切换区域 -->
+      <el-card class="order-reservation-card" shadow="hover">
+        <div class="breadcrumb-tabs">
+          <div class="breadcrumb-list">
             <div
-              v-for="item in reviews.slice(0, 5)"
-              :key="item.id"
-              class="list-item"
+              class="breadcrumb-item"
+              :class="{ active: activeTab === 'orders' }"
+              @click="activeTab = 'orders'"
             >
-              <div class="item-info">
-                <span class="item-name">{{
-                  item.restaurantName || "餐厅名"
-                }}</span>
-                <el-rate v-model="item.rating" disabled size="small" />
-                <span v-if="item.comment" class="item-desc">{{
-                  item.comment
-                }}</span>
-              </div>
-              <el-button text size="small" @click="deleteReview(item.id)"
-                >删除</el-button
-              >
+              🛒 我的订单
+              <span v-if="orders.length > 0" class="tab-count">{{ orders.length }}</span>
             </div>
+            <span class="breadcrumb-separator">/</span>
             <div
-              v-if="reviews.length > 5"
-              class="more-link"
-              @click="showReviewsDialog = true"
+              class="breadcrumb-item"
+              :class="{ active: activeTab === 'reservations' }"
+              @click="activeTab = 'reservations'"
             >
-              查看全部 →
+              📅 我的预约
+              <span v-if="reservations.length > 0" class="tab-count">{{ reservations.length }}</span>
             </div>
           </div>
-        </el-card>
-        <!-- 我的订单 -->
-        <el-card class="content-card" shadow="hover">
-          <div class="card-header">
-            <h3>🛒 我的订单</h3>
-            <span class="card-count">{{ orders.length }}</span>
+        </div>
+        
+        <!-- 订单列表 -->
+        <div v-show="activeTab === 'orders'" class="tab-content">
+          <div v-if="loadingOrders" v-loading="loadingOrders" style="min-height: 200px"></div>
+          <div v-else-if="orders.length === 0" class="empty-state">
+            <div class="empty-icon">📦</div>
+            <p class="empty-text">还没有订单记录</p>
+            <el-button type="primary" @click="goToRoute('/search')">去逛逛</el-button>
           </div>
-          <div
-            v-if="loadingOrders"
-            v-loading="loadingOrders"
-            style="min-height: 60px"
-          ></div>
-          <div v-else-if="orders.length === 0" class="empty">暂无订单</div>
-          <div v-else class="card-content">
-            <div
-              v-for="item in orders.slice(0, 5)"
-              :key="item.id"
-              class="order-item"
-            >
-              <div class="order-header">
-                <span class="order-restaurant">{{
-                  item.restaurantName || "餐厅名"
-                }}</span>
-                <el-tag :type="getOrderStatusType(item.status)" size="small">{{
-                  item.statusText
-                }}</el-tag>
+          <div v-else class="orders-list">
+            <div v-for="item in paginatedOrders" :key="item.id" class="order-card">
+              <div class="order-card-header">
+                <div class="order-restaurant-info">
+                  <el-icon class="restaurant-icon"><Shop /></el-icon>
+                  <span class="order-restaurant-name">{{ item.restaurantName || "餐厅名" }}</span>
+                </div>
+                <el-tag :type="getOrderStatusType(item.status)" size="small">{{ item.statusText }}</el-tag>
               </div>
-              <div class="order-info">
-                <span class="order-amount"
-                  >¥{{ formatMoney(item.totalAmount) }}</span
-                >
-                <span class="order-time">{{
-                  formatTimeShort(item.createTime)
-                }}</span>
+              <div class="order-card-body">
+                <div class="order-detail-row">
+                  <span class="detail-label">订单号</span>
+                  <span class="detail-value">{{ item.orderNo || '未知' }}</span>
+                </div>
+                <div class="order-detail-row">
+                  <span class="detail-label">消费金额</span>
+                  <span class="detail-value amount">¥{{ formatMoney(item.totalAmount) }}</span>
+                </div>
+                <div class="order-detail-row">
+                  <span class="detail-label">下单时间</span>
+                  <span class="detail-value">{{ formatTime(item.createTime) }}</span>
+                </div>
+                <div v-if="item.items" class="order-items">
+                  <span class="detail-label">菜品</span>
+                  <span class="detail-value">{{ item.items }}</span>
+                </div>
               </div>
-            </div>
-            <div
-              v-if="orders.length > 5"
-              class="more-link"
-              @click="showOrdersDialog = true"
-            >
-              查看全部 →
-            </div>
-          </div>
-        </el-card>
-        <!-- 我的反馈（建议 + 反馈） -->
-        <el-card class="content-card" shadow="hover">
-          <div class="card-header">
-            <h3>📮 我的反馈</h3>
-            <span class="card-count">{{
-              suggestions.length + userFeedbacks.length
-            }}</span>
-          </div>
-          <div
-            v-if="loadingSuggestions || loadingFeedbacks"
-            v-loading="loadingSuggestions || loadingFeedbacks"
-            style="min-height: 60px"
-          ></div>
-          <div
-            v-else-if="suggestions.length === 0 && userFeedbacks.length === 0"
-            class="empty"
-          >
-            暂无反馈
-          </div>
-          <div v-else class="card-content">
-            <div
-              v-for="item in suggestions.slice(0, 3)"
-              :key="'s-' + item.id"
-              class="list-item"
-            >
-              <div class="item-info">
-                <span class="item-name">{{ item.title }}</span>
-                <el-tag
-                  :type="item.reply ? 'success' : 'warning'"
-                  size="small"
-                  >{{ item.reply ? "已回复" : "待回复" }}</el-tag
-                >
+              <div class="order-card-footer">
+                <span class="order-tips">如需开发票，请联系餐厅</span>
               </div>
             </div>
-            <div
-              v-for="item in userFeedbacks.slice(0, 3)"
-              :key="'f-' + item.id"
-              class="list-item"
-            >
-              <div class="item-info">
-                <span class="item-name">{{
-                  item.restaurantName || "餐厅名"
-                }}</span>
-                <el-tag
-                  :type="item.reply ? 'success' : 'warning'"
-                  size="small"
-                  >{{ item.reply ? "已回复" : "未回复" }}</el-tag
-                >
-              </div>
-            </div>
-            <div
-              v-if="suggestions.length > 3 || userFeedbacks.length > 3"
-              class="more-link"
-              @click="showFeedbacksDialog = true"
-            >
-              查看全部 →
-            </div>
-          </div>
-        </el-card>
-        <!-- 我的预约 -->
-        <el-card class="content-card" shadow="hover">
-          <div class="card-header">
-            <h3>📅 我的预约</h3>
-            <span class="card-count">{{ reservations.length }}</span>
-          </div>
-          <div
-            v-if="loadingReservations"
-            v-loading="loadingReservations"
-            style="min-height: 60px"
-          ></div>
-          <div v-else-if="reservations.length === 0" class="empty">
-            暂无预约
-          </div>
-          <div v-else class="card-content">
-            <div
-              v-for="item in reservations.slice(0, 5)"
-              :key="item.id"
-              class="reservation-item"
-            >
-              <div class="reservation-header">
-                <span class="reservation-restaurant">{{
-                  item.restaurantName || "餐厅名"
-                }}</span>
-                <el-tag
-                  :type="getReservationStatusType(item.status)"
-                  size="small"
-                  >{{ getReservationStatusText(item.status) }}</el-tag
-                >
-              </div>
-              <div class="reservation-info">
-                <span class="reservation-date"
-                  >{{ formatDate(item.reserveDate) }}
-                  {{ item.reserveTime }}</span
-                >
-                <span class="reservation-people">{{ item.peopleCount }}人</span>
-              </div>
-              <el-button
-                type="danger"
+            <div class="pagination-wrapper">
+              <el-pagination
+                v-model:current-page="ordersPage.currentPage"
+                :page-size="ordersPage.pageSize"
+                :total="orders.length"
+                layout="total, prev, pager, next"
                 size="small"
-                plain
-                @click="cancelReservation(item.id)"
-                v-if="item.status === 0 || item.status === 1"
-                >取消预约</el-button
-              >
-            </div>
-            <div
-              v-if="reservations.length > 5"
-              class="more-link"
-              @click="showReservationsDialog = true"
-            >
-              查看全部 →
+              />
             </div>
           </div>
-        </el-card>
-      </div>
-      <!-- 四个图表卡片（网格布局） -->
+        </div>
+        
+        <!-- 预约列表 -->
+        <div v-show="activeTab === 'reservations'" class="tab-content">
+          <div v-if="loadingReservations" v-loading="loadingReservations" style="min-height: 200px"></div>
+          <div v-else-if="reservations.length === 0" class="empty-state">
+            <div class="empty-icon">📅</div>
+            <p class="empty-text">还没有预约记录</p>
+            <el-button type="primary" @click="goToRoute('/search')">去预约</el-button>
+          </div>
+          <div v-else class="reservations-list">
+            <div v-for="item in paginatedReservations" :key="item.id" class="reservation-card">
+              <div class="reservation-card-header">
+                <div class="reservation-restaurant-info">
+                  <el-icon class="restaurant-icon"><MapLocation /></el-icon>
+                  <span class="reservation-restaurant-name">{{ item.restaurantName || "餐厅名" }}</span>
+                </div>
+                <el-tag :type="getReservationStatusType(item.status)" size="small">{{ getReservationStatusText(item.status) }}</el-tag>
+              </div>
+              <div class="reservation-card-body">
+                <div class="reservation-detail-row">
+                  <span class="detail-label">预约日期</span>
+                  <span class="detail-value">{{ formatDate(item.reserveDate) }}</span>
+                </div>
+                <div class="reservation-detail-row">
+                  <span class="detail-label">预约时间</span>
+                  <span class="detail-value">{{ item.reserveTime }}</span>
+                </div>
+                <div class="reservation-detail-row">
+                  <span class="detail-label">用餐人数</span>
+                  <span class="detail-value">{{ item.peopleCount }}人</span>
+                </div>
+                <div v-if="item.contactName" class="reservation-detail-row">
+                  <span class="detail-label">联系人</span>
+                  <span class="detail-value">{{ item.contactName }}</span>
+                </div>
+                <div v-if="item.contactPhone" class="reservation-detail-row">
+                  <span class="detail-label">联系电话</span>
+                  <span class="detail-value">{{ item.contactPhone }}</span>
+                </div>
+                <div v-if="item.remark" class="reservation-detail-row">
+                  <span class="detail-label">备注</span>
+                  <span class="detail-value">{{ item.remark }}</span>
+                </div>
+              </div>
+              <div class="reservation-card-footer">
+                <div class="reservation-actions">
+                  <el-button
+                    type="primary"
+                    size="small"
+                    @click="showModifyReservation(item)"
+                    v-if="item.status === 0 || item.status === 1"
+                  >
+                    修改预约
+                  </el-button>
+                  <el-button
+                    type="danger"
+                    size="small"
+                    plain
+                    @click="cancelReservation(item.id)"
+                    v-if="item.status === 0 || item.status === 1"
+                  >
+                    取消预约
+                  </el-button>
+                </div>
+              </div>
+            </div>
+            <div class="pagination-wrapper">
+              <el-pagination
+                v-model:current-page="reservationsPage.currentPage"
+                :page-size="reservationsPage.pageSize"
+                :total="reservations.length"
+                layout="total, prev, pager, next"
+                size="small"
+              />
+            </div>
+          </div>
+        </div>
+      </el-card>
+      <!-- 图表卡片区域 -->
       <div class="charts-section">
-        <!-- 口味偏好分析（饼图） -->
-        <el-card class="chart-card" shadow="hover">
+        <!-- 口味偏好 + 菜系偏好合并模块 -->
+        <el-card class="chart-card merged-chart-card" shadow="hover">
           <div class="chart-header">
-            <h3>🎯 口味偏好分析</h3>
-            <p class="chart-desc">基于您的点击、收藏记录，展示口味偏好分布</p>
-          </div>
-          <div
-            ref="tasteChartRef"
-            class="chart-container"
-            v-loading="loadingTaste"
-          ></div>
-        </el-card>
-        <!-- 菜系偏好雷达图 -->
-        <el-card class="chart-card" shadow="hover">
-          <div class="chart-header">
-            <h3>📊 菜系偏好雷达图</h3>
+            <h3>⭐ 饮食偏好分析</h3>
             <div class="time-switch">
               <el-radio-group
                 v-model="radarTimeRange"
@@ -344,55 +325,200 @@
               </el-radio-group>
             </div>
           </div>
-          <div
-            ref="radarChartRef"
-            class="chart-container radar"
-            v-loading="loadingRadar"
-          ></div>
+          <div class="merged-chart-content">
+            <div class="taste-chart-wrapper">
+              <div
+                ref="tasteChartRef"
+                class="chart-container"
+                v-loading="loadingTaste"
+              ></div>
+            </div>
+            <div class="radar-chart-wrapper">
+              <div
+                ref="radarChartRef"
+                class="chart-container radar"
+                v-loading="loadingRadar"
+              ></div>
+            </div>
+          </div>
+          <!-- AI饮食建议 -->
+          <div class="ai-suggestion">
+            <div class="suggestion-header">
+              <el-icon><MagicStick /></el-icon>
+              <span>AI饮食建议</span>
+            </div>
+            <div class="suggestion-content">
+              <p>{{ aiDietSuggestion }}</p>
+            </div>
+          </div>
         </el-card>
-        <!-- 消费频次趋势（折线图） -->
-        <el-card class="chart-card" shadow="hover">
+        
+        <!-- 消费频次趋势 -->
+        <el-card class="chart-card consume-summary-card" shadow="hover">
           <div class="chart-header">
-            <h3>📈 消费频次趋势</h3>
+            <h3>⭐ 消费频次趋势</h3>
             <p class="chart-desc">近30天用餐记录，帮您发现用餐规律</p>
           </div>
-          <div
-            ref="consumeChartRef"
-            class="chart-container"
-            v-loading="loadingConsume"
-          ></div>
+          <div class="consume-summary-content">
+            <div class="consume-chart-wrapper">
+              <div
+                ref="consumeChartRef"
+                class="chart-container"
+                v-loading="loadingConsume"
+              ></div>
+            </div>
+            <div class="consume-text-wrapper">
+              <div class="summary-card">
+                <div class="summary-item">
+                  <span class="summary-label">本周用餐</span>
+                  <span class="summary-value">{{ weeklyConsumeCount }}次</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">本月用餐</span>
+                  <span class="summary-value">{{ monthlyConsumeCount }}次</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">日均用餐</span>
+                  <span class="summary-value">{{ averageDailyCount }}次</span>
+                </div>
+              </div>
+              <div class="consume-insight">
+                <h4>📝 就餐频次小结</h4>
+                <p>{{ consumeInsight }}</p>
+              </div>
+            </div>
+          </div>
         </el-card>
-        <!-- 饮食开销分布（饼图） -->
-        <el-card class="chart-card" shadow="hover">
+        
+        <!-- 饮食开销分布 -->
+        <el-card class="chart-card expense-warning-card" shadow="hover">
           <div class="chart-header">
-            <h3>💰 饮食开销分布</h3>
+            <h3>⭐ 饮食开销分布</h3>
             <p class="chart-desc">了解您的美食消费去向，合理规划开支</p>
           </div>
-          <div
-            ref="expenseChartRef"
-            class="chart-container expense"
-            v-loading="loadingExpense"
-          ></div>
-          <div class="expense-summary">
-            <span class="total-expense"
-              >本月总支出：<strong
-                >¥{{ summaryData.totalExpense || 0 }}</strong
-              ></span
-            >
+          <div class="expense-warning-content">
+            <div class="expense-text-wrapper">
+              <div class="budget-section">
+                <div class="budget-header">
+                  <span>月度预算</span>
+                  <span class="budget-amount">¥{{ monthlyBudget }}</span>
+                </div>
+                <div class="budget-progress">
+                  <div 
+                    class="progress-bar" 
+                    :class="{ 'over-budget': summaryData.totalExpense > monthlyBudget }"
+                    :style="{ width: budgetPercent + '%' }"
+                  ></div>
+                </div>
+                <div class="budget-info">
+                  <span>已支出：¥{{ summaryData.totalExpense || 0 }}</span>
+                  <span :class="{ 'over-budget-text': summaryData.totalExpense > monthlyBudget }">
+                    {{ summaryData.totalExpense > monthlyBudget ? '⚠️ 已超预算' : `剩余：¥${Math.max(0, monthlyBudget - (summaryData.totalExpense || 0))}` }}
+                  </span>
+                </div>
+              </div>
+              <div class="expense-insight">
+                <h4>💡 省钱建议</h4>
+                <p>{{ expenseInsight }}</p>
+              </div>
+            </div>
+            <div class="expense-chart-wrapper">
+              <div
+                ref="expenseChartRef"
+                class="chart-container expense"
+                v-loading="loadingExpense"
+              ></div>
+            </div>
           </div>
         </el-card>
       </div>
+      
+      <!-- 我的评论模块（图表下方） -->
+      <el-card class="reviews-card" shadow="hover">
+        <div class="card-header">
+          <h3>✍️ 我的评论</h3>
+          <span class="card-count">{{ reviews.length }}</span>
+        </div>
+        <div v-if="loadingReviews" v-loading="loadingReviews" style="min-height: 100px"></div>
+        <div v-else-if="reviews.length === 0" class="empty-state">
+          <div class="empty-icon">✍️</div>
+          <p class="empty-text">还没写过探店评价，去商家主页分享用餐体验吧</p>
+          <el-button type="primary" @click="goToRoute('/search')">去写评论</el-button>
+        </div>
+        <div v-else class="reviews-list">
+          <div v-for="item in paginatedReviews" :key="item.id" class="review-card">
+            <div class="review-header">
+              <div class="review-restaurant" @click="goToRestaurant(item.restaurantId)">
+                <el-icon><MapLocation /></el-icon>
+                <span>{{ item.restaurantName || "餐厅名" }}</span>
+                <el-badge 
+                  v-if="item.hasReply && !item.replyRead" 
+                  type="danger" 
+                  :value="1" 
+                  :hidden="false"
+                />
+              </div>
+              <div class="review-rating">
+                <el-rate v-model="item.rating" disabled size="small" />
+              </div>
+            </div>
+            <div class="review-content">
+              <p>{{ item.comment || '无评论内容' }}</p>
+              <div v-if="item.reply" class="review-reply">
+                <div class="reply-header">
+                  <span class="reply-label">商家回复：</span>
+                  <span class="reply-time">{{ formatTime(item.replyTime) }}</span>
+                </div>
+                <p>{{ item.reply }}</p>
+              </div>
+            </div>
+            <div class="review-footer">
+              <div class="review-stats">
+                <span class="stat-item">
+                  <el-icon><Star /></el-icon>
+                  <span>{{ item.likeCount || 0 }}</span>
+                </span>
+                <span class="stat-item">
+                  <el-icon><Message /></el-icon>
+                  <span>{{ item.replyCount || 0 }}</span>
+                </span>
+                <span class="review-time">{{ formatTime(item.createTime) }}</span>
+              </div>
+              <div class="review-actions">
+                <el-button text size="small" @click="editReview(item)">编辑</el-button>
+                <el-button text size="small" type="danger" @click="deleteReview(item.id)">删除</el-button>
+                <el-button 
+                  text 
+                  size="small" 
+                  @click="goToRestaurant(item.restaurantId)"
+                  v-if="item.hasReply"
+                >
+                  去追评
+                </el-button>
+              </div>
+            </div>
+          </div>
+          <div class="pagination-wrapper">
+            <el-pagination
+              v-model:current-page="reviewsPage.currentPage"
+              :page-size="reviewsPage.pageSize"
+              :total="reviews.length"
+              layout="total, prev, pager, next"
+              size="small"
+            />
+          </div>
+        </div>
+      </el-card>
     </div>
   </div>
   <!-- ==========================================================
-       弹出对话框（查看全部）
+       弹出对话框
        - 修改密码对话框
-       - 我的收藏对话框
-       - 我的评论对话框
-       - 我的订单对话框
-       - 我的反馈对话框
-       - 我的预约对话框
+       - 修改预约对话框
+       - 编辑评论对话框
+       - 收藏分组管理对话框
        ========================================================== -->
+  <!-- 修改密码对话框 -->
   <el-dialog
     title="修改密码"
     v-model="showChangePasswordDialog"
@@ -435,139 +561,101 @@
       <el-button type="primary" @click="changePassword">确定</el-button>
     </template>
   </el-dialog>
+  
+  <!-- 修改预约对话框 -->
   <el-dialog
-    title="我的收藏"
+    title="修改预约"
+    v-model="showModifyReservationDialog"
+    width="500px"
+    class="profile-dialog"
+  >
+    <el-form :model="modifyReservationForm" label-width="100px">
+      <el-form-item label="预约日期">
+        <el-date-picker
+          v-model="modifyReservationForm.reserveDate"
+          type="date"
+          placeholder="请选择日期"
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="预约时间">
+        <el-select v-model="modifyReservationForm.reserveTime" placeholder="请选择时间" style="width: 100%">
+          <el-option label="11:00" value="11:00" />
+          <el-option label="11:30" value="11:30" />
+          <el-option label="12:00" value="12:00" />
+          <el-option label="12:30" value="12:30" />
+          <el-option label="17:00" value="17:00" />
+          <el-option label="17:30" value="17:30" />
+          <el-option label="18:00" value="18:00" />
+          <el-option label="18:30" value="18:30" />
+          <el-option label="19:00" value="19:00" />
+          <el-option label="19:30" value="19:30" />
+          <el-option label="20:00" value="20:00" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="用餐人数">
+        <el-input-number v-model="modifyReservationForm.peopleCount" :min="1" :max="20" style="width: 100%" />
+      </el-form-item>
+      <el-form-item label="联系人">
+        <el-input v-model="modifyReservationForm.contactName" placeholder="请输入联系人姓名" />
+      </el-form-item>
+      <el-form-item label="联系电话">
+        <el-input v-model="modifyReservationForm.contactPhone" placeholder="请输入联系电话" />
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="modifyReservationForm.remark" type="textarea" :rows="3" placeholder="请输入备注信息" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="showModifyReservationDialog = false">取消</el-button>
+      <el-button type="primary" @click="submitModifyReservation">确认修改</el-button>
+    </template>
+  </el-dialog>
+  
+  <!-- 编辑评论对话框 -->
+  <el-dialog
+    title="编辑评论"
+    v-model="showEditReviewDialog"
+    width="500px"
+    class="profile-dialog"
+  >
+    <el-form :model="editReviewForm" label-width="100px">
+      <el-form-item label="评分">
+        <el-rate v-model="editReviewForm.rating" />
+      </el-form-item>
+      <el-form-item label="评论内容">
+        <el-input v-model="editReviewForm.comment" type="textarea" :rows="5" placeholder="请输入评论内容" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="showEditReviewDialog = false">取消</el-button>
+      <el-button type="primary" @click="submitEditReview">保存修改</el-button>
+    </template>
+  </el-dialog>
+  
+  <!-- 查看全部收藏弹窗 -->
+  <el-dialog
+    title="❤️ 我的收藏"
     v-model="showFavoritesDialog"
-    width="500px"
+    width="450px"
     class="profile-dialog"
   >
-    <div v-for="item in favorites" :key="item.id" class="dialog-item">
-      <div class="dialog-info" @click="goToRestaurant(item.id)">
-        <span class="dialog-name">{{ item.name }}</span>
-        <span class="dialog-tag">{{ item.city }}</span>
-      </div>
-      <el-button
-        type="danger"
-        size="small"
-        plain
-        @click="removeFavorite(item.id)"
-        >取消</el-button
+    <div class="favorites-dialog-list">
+      <div
+        v-for="item in favorites"
+        :key="item.id"
+        class="favorites-dialog-item"
       >
-    </div>
-    <div v-if="favorites.length === 0" class="empty">暂无收藏</div>
-  </el-dialog>
-
-  <el-dialog
-    title="我的评论"
-    v-model="showReviewsDialog"
-    width="600px"
-    class="profile-dialog"
-  >
-    <div v-for="item in reviews" :key="item.id" class="dialog-item">
-      <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
-        <el-rate v-model="item.rating" disabled size="small" />
-        <div v-if="item.comment" class="dialog-comment">{{ item.comment }}</div>
+        <div class="favorites-dialog-info" @click="goToRestaurant(item.id)">
+          <span class="favorites-dialog-name">{{ item.name }}</span>
+          <span class="favorites-dialog-tag">{{ item.city }}</span>
+        </div>
+        <el-button type="danger" size="small" plain @click="removeFavorite(item.id)">取消收藏</el-button>
       </div>
-      <el-button text size="small" @click="deleteReview(item.id)"
-        >删除</el-button
-      >
-    </div>
-    <div v-if="reviews.length === 0" class="empty">暂无评论</div>
-  </el-dialog>
-
-  <el-dialog
-    title="我的订单"
-    v-model="showOrdersDialog"
-    width="600px"
-    class="profile-dialog"
-  >
-    <div v-for="item in orders" :key="item.id" class="dialog-order-item">
-      <div class="dialog-order-header">
-        <span class="dialog-order-restaurant">{{
-          item.restaurantName || "餐厅名"
-        }}</span>
-        <el-tag :type="getOrderStatusType(item.status)" size="small">{{
-          item.statusText
-        }}</el-tag>
-      </div>
-      <div class="dialog-order-info">
-        <span class="dialog-order-amount"
-          >¥{{ formatMoney(item.totalAmount) }}</span
-        >
-        <span class="dialog-order-time">{{ formatTime(item.createTime) }}</span>
-      </div>
-    </div>
-    <div v-if="orders.length === 0" class="empty">暂无订单</div>
-  </el-dialog>
-
-  <el-dialog
-    title="我的反馈"
-    v-model="showFeedbacksDialog"
-    width="500px"
-    class="profile-dialog"
-  >
-    <div v-for="item in suggestions" :key="'s-' + item.id" class="dialog-item">
-      <div class="dialog-info">
-        <span class="dialog-name">{{ item.title }}</span>
-        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{
-          item.reply ? "已回复" : "待回复"
-        }}</el-tag>
-      </div>
-      <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
-    </div>
-    <div
-      v-for="item in userFeedbacks"
-      :key="'f-' + item.id"
-      class="dialog-item"
-    >
-      <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
-        <el-tag :type="item.reply ? 'success' : 'warning'" size="small">{{
-          item.reply ? "已回复" : "未回复"
-        }}</el-tag>
-      </div>
-      <div v-if="item.reply" class="dialog-reply">{{ item.reply }}</div>
-    </div>
-    <div
-      v-if="suggestions.length === 0 && userFeedbacks.length === 0"
-      class="empty"
-    >
-      暂无反馈
     </div>
   </el-dialog>
-
-  <el-dialog
-    title="我的预约"
-    v-model="showReservationsDialog"
-    width="500px"
-    class="profile-dialog"
-  >
-    <div v-for="item in reservations" :key="item.id" class="dialog-item">
-      <div class="dialog-info">
-        <span class="dialog-name">{{ item.restaurantName || "餐厅名" }}</span>
-        <el-tag :type="getReservationStatusType(item.status)" size="small">{{
-          getReservationStatusText(item.status)
-        }}</el-tag>
-      </div>
-      <div class="dialog-reservation-info">
-        <span
-          >{{ formatDate(item.reserveDate) }} {{ item.reserveTime }} ·
-          {{ item.peopleCount }}人</span
-        >
-      </div>
-      <el-button
-        type="danger"
-        size="small"
-        plain
-        @click="cancelReservation(item.id)"
-        v-if="item.status === 0 || item.status === 1"
-        >取消预约</el-button
-      >
-    </div>
-    <div v-if="reservations.length === 0" class="empty">暂无预约</div>
-  </el-dialog>
-</template>
+  
+  </template>
 
 <script setup>
 /**
@@ -591,7 +679,7 @@ import {
 } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElDialog } from "element-plus";
-import { Plus } from "@element-plus/icons-vue";
+import { Plus, Shop, MapLocation, MagicStick, Star, Message, Folder } from "@element-plus/icons-vue";
 import axios from "../utils/request";
 import * as echarts from "echarts";
 // ============================================================
@@ -662,15 +750,157 @@ const passwordRules = {
   ],
 };
 // 对话框显示控制
-const showFavoritesDialog = ref(false);
 const showReviewsDialog = ref(false);
 const showOrdersDialog = ref(false);
 const showFeedbacksDialog = ref(false);
 const showReservationsDialog = ref(false);
+const showModifyReservationDialog = ref(false);
+const showEditReviewDialog = ref(false);
 const cities = ref([]);
 const cuisines = ref([]);
+
+// 是否显示收藏"查看全部"按钮（当左侧高度超过右侧时显示）
+const showFavoritesMore = ref(false);
+const showFavoritesDialog = ref(false);
 // 表单数据（偏好城市、菜系）
-const form = reactive({ preferCity: "", preferCuisine: "" });
+const form = reactive({ 
+  preferCity: "", 
+  preferCuisine: "",
+  dietaryRestrictions: [],
+  customDietary: "",
+  monthlyBudget: 3000 
+});
+
+// 饮食忌口标签配置
+const dietaryTags = ref([
+  { value: "seafood_allergy", label: "海鲜过敏", icon: "🦐", color: "#ef4444", bgColor: "#fef2f2" },
+  { value: "no_onion_garlic", label: "不吃葱蒜", icon: "🧅", color: "#22c55e", bgColor: "#f0fdf4" },
+  { value: "no_coriander", label: "不吃香菜", icon: "🌿", color: "#10b981", bgColor: "#ecfdf5" },
+  { value: "halal", label: "清真忌口", icon: "🕌", color: "#3b82f6", bgColor: "#eff6ff" },
+]);
+
+// 切换饮食忌口标签
+const toggleDietaryTag = (value) => {
+  const index = form.dietaryRestrictions.indexOf(value);
+  if (index > -1) {
+    form.dietaryRestrictions.splice(index, 1);
+  } else {
+    form.dietaryRestrictions.push(value);
+  }
+};
+
+// Tab切换
+const activeTab = ref("orders");
+
+// 分页配置
+const ordersPage = ref({
+  currentPage: 1,
+  pageSize: 3,
+});
+const reservationsPage = ref({
+  currentPage: 1,
+  pageSize: 3,
+});
+const reviewsPage = ref({
+  currentPage: 1,
+  pageSize: 3,
+});
+
+// 分页后的数据
+const paginatedOrders = computed(() => {
+  const start = (ordersPage.value.currentPage - 1) * ordersPage.value.pageSize;
+  const end = start + ordersPage.value.pageSize;
+  return orders.value.slice(start, end);
+});
+
+const paginatedReservations = computed(() => {
+  const start = (reservationsPage.value.currentPage - 1) * reservationsPage.value.pageSize;
+  const end = start + reservationsPage.value.pageSize;
+  return reservations.value.slice(start, end);
+});
+
+const paginatedReviews = computed(() => {
+  const start = (reviewsPage.value.currentPage - 1) * reviewsPage.value.pageSize;
+  const end = start + reviewsPage.value.pageSize;
+  return reviews.value.slice(start, end);
+});
+
+// 修改预约表单
+const modifyingReservationId = ref(null);
+const modifyReservationForm = reactive({
+  reserveDate: "",
+  reserveTime: "",
+  peopleCount: 1,
+  contactName: "",
+  contactPhone: "",
+  remark: "",
+});
+
+// 编辑评论表单
+const editingReviewId = ref(null);
+const editReviewForm = reactive({
+  rating: 5,
+  comment: "",
+});
+
+// AI饮食建议
+const aiDietSuggestion = ref("根据您的口味偏好，建议尝试新的菜系组合，均衡营养搭配。");
+
+// 消费频次统计
+const weeklyConsumeCount = computed(() => {
+  const values = consumeData.value.values || [];
+  const weekValues = values.slice(-7);
+  return weekValues.reduce((sum, v) => sum + v, 0);
+});
+const monthlyConsumeCount = computed(() => {
+  const values = consumeData.value.values || [];
+  return values.reduce((sum, v) => sum + v, 0);
+});
+const averageDailyCount = computed(() => {
+  const values = consumeData.value.values || [];
+  if (values.length === 0) return 0;
+  return (values.reduce((sum, v) => sum + v, 0) / values.length).toFixed(1);
+});
+
+// 消费频次小结
+const consumeInsight = computed(() => {
+  const total = monthlyConsumeCount.value;
+  const avg = averageDailyCount.value;
+  if (total === 0) return "本月暂无用餐记录，快去发现美食吧！";
+  if (total >= 20) return "本月用餐次数较多，注意饮食健康，适当减少外出就餐频率。";
+  if (total >= 10) return "本月用餐频率适中，继续保持健康的饮食习惯。";
+  return "本月用餐较少，可以多尝试一些新餐厅，丰富您的味蕾体验。";
+});
+
+// 月度预算
+const monthlyBudget = ref(3000);
+
+// 预算百分比
+const budgetPercent = computed(() => {
+  const expense = summaryData.value.totalExpense || 0;
+  return Math.min((expense / monthlyBudget.value) * 100, 100);
+});
+
+// 开销洞察
+const expenseInsight = computed(() => {
+  const expense = summaryData.value.totalExpense || 0;
+  const topCategory = summaryData.value.topCategory || "";
+  if (expense > monthlyBudget.value) {
+    if (topCategory === "正餐") {
+      return `⚠️ 本月开销已超预算！正餐占比较高，可试试平台工作日套餐，享受更多优惠。`;
+    }
+    if (topCategory === "外卖") {
+      return `⚠️ 本月开销已超预算！外卖消费较多，建议适当减少，尝试自己做饭更健康省钱。`;
+    }
+    return `⚠️ 本月开销已超预算！建议回顾消费记录，优化饮食支出。`;
+  }
+  const remaining = monthlyBudget.value - expense;
+  const remainingPercent = (remaining / monthlyBudget.value) * 100;
+  if (remainingPercent > 50) {
+    return `本月预算充足，还剩 ¥${remaining}。可以尝试一些高端餐厅或特色美食。`;
+  }
+  return `本月预算使用正常，还剩 ¥${remaining}，继续保持理性消费。`;
+});
 // ============================================================
 // 图表相关数据
 // ============================================================
@@ -742,6 +972,10 @@ const loadProfile = async () => {
       user.value = res.data.data;
       form.preferCity = user.value.preferCity || "";
       form.preferCuisine = user.value.preferCuisine || "";
+      form.dietaryRestrictions = user.value.dietaryRestrictions || [];
+      form.customDietary = user.value.customDietary || "";
+      form.monthlyBudget = user.value.monthlyBudget || 3000;
+      monthlyBudget.value = form.monthlyBudget;
       // 更新 localStorage 中的用户信息
       updateUserInStorage({
         preferCity: user.value.preferCity,
@@ -760,18 +994,41 @@ const saveProfile = async () => {
     const res = await axios.put("/user/profile", form);
     if (res.data.code === 200) {
       ElMessage.success("保存成功");
-      loadProfile(); // 重新加载
+      monthlyBudget.value = form.monthlyBudget;
+      // 更新 user 对象中的偏好设置，保持表单状态
+      if (user.value) {
+        user.value.preferCity = form.preferCity;
+        user.value.preferCuisine = form.preferCuisine;
+        user.value.dietaryRestrictions = form.dietaryRestrictions;
+        user.value.customDietary = form.customDietary;
+        user.value.monthlyBudget = form.monthlyBudget;
+      }
       // 更新 localStorage 中的用户信息
       updateUserInStorage({
         preferCity: form.preferCity,
         preferCuisine: form.preferCuisine,
       });
+      // 保存饮食忌口到 localStorage，供 Detail.vue 使用
+      saveDietaryRestrictionsToStorage();
     } else {
       ElMessage.error(res.data.message || "保存失败");
     }
   } catch {
     ElMessage.error("保存失败");
   }
+};
+
+/**
+ * 保存饮食忌口到 localStorage
+ */
+const saveDietaryRestrictionsToStorage = () => {
+  const selectedTags = dietaryTags.value.filter(tag => 
+    form.dietaryRestrictions.includes(tag.value)
+  ).map(tag => tag.label);
+  if (form.customDietary) {
+    selectedTags.push(form.customDietary);
+  }
+  localStorage.setItem('user_dietary_restrictions', JSON.stringify(selectedTags));
 };
 /**
  * 头像上传成功回调
@@ -908,6 +1165,68 @@ const cancelReservation = async (id) => {
     loadReservations();
   } catch (error) {
     ElMessage.error(error.response?.data?.message || "操作失败");
+  }
+};
+
+/**
+ * 显示修改预约对话框
+ */
+const showModifyReservation = (item) => {
+  modifyingReservationId.value = item.id;
+  modifyReservationForm.reserveDate = item.reserveDate;
+  modifyReservationForm.reserveTime = item.reserveTime;
+  modifyReservationForm.peopleCount = item.peopleCount;
+  modifyReservationForm.contactName = item.contactName || "";
+  modifyReservationForm.contactPhone = item.contactPhone || "";
+  modifyReservationForm.remark = item.remark || "";
+  showModifyReservationDialog.value = true;
+};
+
+/**
+ * 提交修改预约
+ */
+const submitModifyReservation = async () => {
+  try {
+    await axios.put(`/reservations/${modifyingReservationId.value}`, {
+      reserveDate: modifyReservationForm.reserveDate,
+      reserveTime: modifyReservationForm.reserveTime,
+      peopleCount: modifyReservationForm.peopleCount,
+      contactName: modifyReservationForm.contactName,
+      contactPhone: modifyReservationForm.contactPhone,
+      remark: modifyReservationForm.remark,
+    });
+    ElMessage.success("预约修改成功");
+    showModifyReservationDialog.value = false;
+    loadReservations();
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || "修改失败");
+  }
+};
+
+/**
+ * 显示编辑评论对话框
+ */
+const editReview = (item) => {
+  editingReviewId.value = item.id;
+  editReviewForm.rating = item.rating;
+  editReviewForm.comment = item.comment || "";
+  showEditReviewDialog.value = true;
+};
+
+/**
+ * 提交编辑评论
+ */
+const submitEditReview = async () => {
+  try {
+    await axios.put(`/reviews/${editingReviewId.value}`, {
+      rating: editReviewForm.rating,
+      comment: editReviewForm.comment,
+    });
+    ElMessage.success("评论修改成功");
+    showEditReviewDialog.value = false;
+    loadReviews();
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || "修改失败");
   }
 };
 
@@ -1363,7 +1682,7 @@ const initConsumeChart = () => {
       left: "3%",
       right: "4%",
       bottom: "3%",
-      top: "10%",
+      top: "18%",
       containLabel: true,
     },
     xAxis: {
@@ -1507,6 +1826,21 @@ const initAllCharts = () => {
     initExpenseChart();
   }, 300);
 };
+
+/**
+ * 检测左右侧高度，决定是否显示"查看全部"按钮
+ */
+const checkFavoritesHeight = () => {
+  setTimeout(() => {
+    const leftSide = document.querySelector('.profile-left');
+    const rightSide = document.querySelector('.profile-right');
+    if (leftSide && rightSide) {
+      const leftHeight = leftSide.offsetHeight;
+      const rightHeight = rightSide.offsetHeight;
+      showFavoritesMore.value = leftHeight > rightHeight;
+    }
+  }, 500);
+};
 // ============================================================
 // 生命周期钩子
 // ============================================================
@@ -1529,7 +1863,9 @@ onMounted(async () => {
   // 3. 等待 DOM 更新后初始化图表
   await nextTick();
   initAllCharts();
-  // 4. 窗口大小变化时自适应
+  // 4. 检测左右侧高度，决定是否显示"查看全部"
+  checkFavoritesHeight();
+  // 5. 窗口大小变化时自适应
   window.addEventListener("resize", handleResize);
 });
 
@@ -1592,22 +1928,20 @@ onBeforeUnmount(() => {
 <style scoped>
 .profile-page {
   padding: var(--spacing-xl);
-  height: calc(100vh - 60px);
+  min-height: calc(100vh - 60px);
   display: flex;
   gap: var(--spacing-xl);
-  overflow: hidden;
   background: linear-gradient(135deg, #faf5f0 0%, #fff9f4 100%);
 }
 
 .profile-left {
-  width: 340px;
+  width: 380px;
   flex-shrink: 0;
+  overflow-x: hidden;
 }
 
 .profile-card {
-  height: 100%;
   padding: var(--spacing-lg);
-  overflow-y: auto;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   transition: all 0.3s ease;
@@ -1624,7 +1958,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: var(--spacing-lg);
   min-width: 0;
-  overflow-y: auto;
 }
 
 .content-grid {
@@ -1634,8 +1967,8 @@ onBeforeUnmount(() => {
 }
 
 .charts-section {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--spacing-lg);
 }
 
@@ -1679,8 +2012,7 @@ onBeforeUnmount(() => {
 }
 
 .card-content {
-  max-height: 240px;
-  overflow-y: auto;
+  overflow: visible;
   padding-right: var(--spacing-sm);
 }
 
@@ -2030,7 +2362,8 @@ onBeforeUnmount(() => {
 }
 
 .info-form :deep(.el-button--primary) {
-  width: 100%;
+  width: auto;
+  min-width: 120px;
   border-radius: var(--radius-md);
   height: 40px;
   font-weight: 600;
@@ -2053,11 +2386,32 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border-light);
 }
 
+.favorites-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-md);
+}
+
 .favorites-section h3 {
-  margin: 0 0 var(--spacing-md) 0;
+  margin: 0;
   font-size: var(--font-lg);
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.favorites-count {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
 }
 
 .favorites-item {
@@ -2068,6 +2422,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
   transition: all 0.2s ease;
+  gap: var(--spacing-sm);
 }
 
 .favorites-item:last-child {
@@ -2103,6 +2458,45 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
 }
 
+/* 收藏弹窗样式 */
+.favorites-dialog-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.favorites-dialog-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-md);
+  border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.favorites-dialog-item:last-child {
+  border-bottom: none;
+}
+
+.favorites-dialog-info {
+  flex: 1;
+  cursor: pointer;
+}
+
+.favorites-dialog-name {
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  display: block;
+}
+
+.favorites-dialog-tag {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
 :deep(.el-button--danger.is-plain) {
   border-color: rgba(231, 76, 60, 0.3);
   color: var(--danger-color);
@@ -2120,8 +2514,635 @@ onBeforeUnmount(() => {
   transition: all 0.2s ease;
 }
 
-:deep(.el-button--text:hover) {
+.info-form :deep(.el-button--text:hover) {
   color: var(--primary-color);
+}
+
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 30px !important;
+  width: 100%;
+  padding: 20px 0;
+}
+
+.save-btn {
+  min-width: 120px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+
+.change-pwd-btn {
+  min-width: 100px;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+}
+
+/* 饮食忌口标签样式 */
+.dietary-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.dietary-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-light);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: #fff;
+}
+
+.dietary-tag:hover {
+  border-color: var(--tag-color);
+  background: var(--tag-bg);
+}
+
+.dietary-tag.active {
+  border-color: var(--tag-color);
+  background: var(--tag-bg);
+}
+
+.dietary-tag.active .tag-name {
+  color: var(--tag-color);
+  font-weight: 600;
+}
+
+.tag-icon {
+  font-size: 18px;
+}
+
+.tag-name {
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* 自定义饮食忌口输入框样式 */
+.custom-dietary-input {
+  margin-top: var(--spacing-sm);
+}
+
+.custom-dietary-input :deep(.el-input__wrapper) {
+  border-radius: var(--radius-md);
+}
+
+/* 月度预算输入框样式 */
+.budget-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  background: #fff;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 0 var(--spacing-md);
+  height: 40px;
+}
+
+.budget-suffix {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+/* 订单/预约面包屑切换样式 */
+.order-reservation-card {
+  padding: 0;
+  min-height: 500px;
+}
+
+.breadcrumb-tabs {
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-bottom: 2px solid var(--border-light);
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+}
+
+.breadcrumb-list {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  flex-wrap: wrap;
+}
+
+.breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-md);
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.breadcrumb-item:hover {
+  background: rgba(230, 126, 34, 0.1);
+  color: var(--primary-color);
+}
+
+.breadcrumb-item.active {
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.3);
+}
+
+.breadcrumb-separator {
+  color: var(--text-muted);
+  font-size: var(--font-lg);
+  margin: 0 4px;
+}
+
+.tab-count {
+  background: rgba(255, 255, 255, 0.3);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: var(--font-xs);
+}
+
+.breadcrumb-item.active .tab-count {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.tab-content {
+  padding: var(--spacing-lg);
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--spacing-xxl) var(--spacing-lg);
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: var(--spacing-md);
+}
+
+.empty-text {
+  font-size: var(--font-md);
+  color: var(--text-secondary);
+  margin-bottom: var(--spacing-lg);
+}
+
+/* 订单卡片样式 */
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  overflow: visible;
+}
+
+.order-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-xl);
+  min-height: 140px;
+}
+
+.order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-md);
+}
+
+.order-restaurant-info {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.restaurant-icon {
+  color: var(--primary-color);
+}
+
+.order-restaurant-name {
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.order-card-body {
+  margin-bottom: var(--spacing-md);
+}
+
+.order-detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--spacing-xs) 0;
+}
+
+.detail-label {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.detail-value {
+  color: var(--text-primary);
+  font-size: var(--font-sm);
+}
+
+.detail-value.amount {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.order-items {
+  padding: var(--spacing-xs) 0;
+}
+
+.order-card-footer {
+  padding-top: var(--spacing-sm);
+  border-top: 1px dashed var(--border-light);
+}
+
+.order-tips {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+/* 预约卡片样式 */
+.reservations-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  overflow: visible;
+}
+
+.reservation-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-xl);
+  min-height: 160px;
+}
+
+.reservation-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-md);
+}
+
+.reservation-restaurant-info {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.reservation-restaurant-name {
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.reservation-card-body {
+  margin-bottom: var(--spacing-md);
+}
+
+.reservation-detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--spacing-xs) 0;
+}
+
+.reservation-card-footer {
+  padding-top: var(--spacing-sm);
+  border-top: 1px dashed var(--border-light);
+}
+
+.reservation-actions {
+  display: flex;
+  gap: var(--spacing-md);
+}
+
+/* 分页组件样式 */
+.pagination-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--spacing-lg) 0;
+  margin-top: var(--spacing-md);
+  border-top: 1px solid var(--border-light);
+}
+
+.pagination-wrapper :deep(.el-pagination) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 合并图表样式 */
+.merged-chart-card {
+  padding: var(--spacing-lg);
+}
+
+.merged-chart-content {
+  display: flex;
+  gap: var(--spacing-lg);
+}
+
+.taste-chart-wrapper,
+.radar-chart-wrapper {
+  flex: 1;
+}
+
+.ai-suggestion {
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: linear-gradient(135deg, #fff9f0 0%, #fff5eb 100%);
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--primary-color);
+}
+
+.suggestion-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-weight: 600;
+  color: var(--primary-color);
+  margin-bottom: var(--spacing-sm);
+}
+
+.suggestion-content p {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* 消费频次小结卡片 */
+.consume-summary-card {
+  padding: var(--spacing-lg);
+}
+
+.consume-summary-content {
+  display: flex;
+  gap: var(--spacing-lg);
+}
+
+.consume-chart-wrapper {
+  flex: 1;
+}
+
+.consume-text-wrapper {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.summary-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+}
+
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--spacing-sm) 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.summary-item:last-child {
+  border-bottom: none;
+}
+
+.summary-label {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.summary-value {
+  color: var(--primary-color);
+  font-weight: 700;
+  font-size: var(--font-lg);
+}
+
+.consume-insight h4 {
+  margin: 0 0 var(--spacing-sm);
+  font-size: var(--font-md);
+  color: var(--text-primary);
+}
+
+.consume-insight p {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* 开销预警卡片 */
+.expense-warning-card {
+  padding: var(--spacing-lg);
+}
+
+.expense-warning-content {
+  display: flex;
+  gap: var(--spacing-lg);
+}
+
+.expense-text-wrapper {
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.budget-section {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-lg);
+}
+
+.budget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-md);
+}
+
+.budget-header span:first-child {
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+
+.budget-amount {
+  color: var(--primary-color);
+  font-weight: 700;
+  font-size: var(--font-xl);
+}
+
+.budget-progress {
+  height: 8px;
+  background: var(--border-light);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: var(--spacing-sm);
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary-color) 0%, var(--warning-color) 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-bar.over-budget {
+  background: linear-gradient(90deg, var(--danger-color) 0%, #c0392b 100%);
+}
+
+.budget-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.over-budget-text {
+  color: var(--danger-color) !important;
+  font-weight: 500;
+}
+
+.expense-insight h4 {
+  margin: 0 0 var(--spacing-sm);
+  font-size: var(--font-md);
+  color: var(--text-primary);
+}
+
+.expense-insight p {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.expense-chart-wrapper {
+  flex: 1;
+}
+
+/* 评论卡片样式 */
+.reviews-card {
+  padding: var(--spacing-lg);
+  min-height: 500px;
+}
+
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+.review-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-xl);
+}
+
+.review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-md);
+}
+
+.review-restaurant {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  cursor: pointer;
+}
+
+.review-restaurant span {
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.review-restaurant:hover span {
+  color: var(--primary-color);
+}
+
+.review-content p {
+  margin: 0 0 var(--spacing-md);
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.review-reply {
+  background: #fff;
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-md);
+  border-left: 3px solid var(--primary-color);
+}
+
+.reply-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-xs);
+}
+
+.reply-label {
+  font-size: var(--font-xs);
+  color: var(--primary-color);
+  font-weight: 500;
+}
+
+.reply-time {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.review-reply p {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.review-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--spacing-sm);
+  border-top: 1px dashed var(--border-light);
+}
+
+.review-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.stat-item :deep(.el-icon) {
+  color: var(--primary-color);
+}
+
+.review-time {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.review-actions {
+  display: flex;
+  gap: var(--spacing-sm);
 }
 
 @media (max-width: 1400px) {
@@ -2173,6 +3194,13 @@ onBeforeUnmount(() => {
 
 .dialog-item:last-child {
   border-bottom: none;
+}
+
+/* 收藏拖拽对话框样式 */
+.favorites-dialog :deep(.el-dialog__body) {
+  padding: var(--spacing-md);
+  max-height: 500px;
+  overflow-y: auto;
 }
 
 .dialog-item:hover {

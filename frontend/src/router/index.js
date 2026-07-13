@@ -155,17 +155,6 @@ const routes = [
   },
   
   /**
-   * 收藏页面（需登录）
-   * 用户主动查看收藏时才加载
-   */
-  {
-    path: "/favorites",
-    name: "Favorites",
-    component: () => import("../views/Favorites.vue"),
-    meta: { requiresAuth: true },
-  },
-  
-  /**
    * 评论页面（需登录）
    * 用户主动查看评论时才加载
    */
