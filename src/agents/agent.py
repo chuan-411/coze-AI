@@ -30,10 +30,25 @@ CITY_PATTERN = re.compile(
 )
 
 
-def extract_location(text: str) -> str:
+def extract_location(text) -> str:
     """从文本中提取第一个匹配的城市或区域名称"""
     if not text:
         return ""
+
+    # 处理列表、字典等非字符串类型
+    if isinstance(text, list):
+        parts = []
+        for item in text:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and 'text' in item:
+                parts.append(item['text'])
+            else:
+                parts.append(str(item))
+        text = " ".join(parts)
+    elif not isinstance(text, str):
+        text = str(text)
+
     match = CITY_PATTERN.search(text)
     if match:
         return match.group(1)
