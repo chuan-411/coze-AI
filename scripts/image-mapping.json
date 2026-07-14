@@ -1,0 +1,842 @@
+{
+  "baihuatianpin": {
+    "old": [
+      "/images/baihuatianpin.jpg",
+      "/images/baihuatianpin_1.jpg",
+      "/images/baihuatianpin_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/baihuatianpin.webp",
+      "/uploads/restaurants/baihuatianpin_1.webp",
+      "/uploads/restaurants/baihuatianpin_2.webp"
+    ]
+  },
+  "balihe_hotpot": {
+    "old": [
+      "/images/balihe_hotpot.jpg",
+      "/images/balihe_hotpot_1.jpg",
+      "/images/balihe_hotpot_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/balihe_hotpot.webp",
+      "/uploads/restaurants/balihe_hotpot_1.webp",
+      "/uploads/restaurants/balihe_hotpot_2.webp"
+    ]
+  },
+  "bashudajiang_hotpot": {
+    "old": [
+      "/images/bashudajiang_hotpot.jpg",
+      "/images/bashudajiang_hotpot_1.jpg",
+      "/images/bashudajiang_hotpot_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/bashudajiang_hotpot.webp",
+      "/uploads/restaurants/bashudajiang_hotpot_1.webp",
+      "/uploads/restaurants/bashudajiang_hotpot_2.webp"
+    ]
+  },
+  "beijing_duck": {
+    "old": [
+      "/images/beijing_duck.jpg",
+      "/images/beijing_duck_1.jpg",
+      "/images/beijing_duck_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/beijing_duck.webp",
+      "/uploads/restaurants/beijing_duck_1.webp",
+      "/uploads/restaurants/beijing_duck_2.webp"
+    ]
+  },
+  "beiluobu": {
+    "old": [
+      "/images/beiluobu.jpg",
+      "/images/beiluobu_1.jpg",
+      "/images/beiluobu_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/beiluobu.webp",
+      "/uploads/restaurants/beiluobu_1.webp",
+      "/uploads/restaurants/beiluobu_2.webp"
+    ]
+  },
+  "big_bowl": {
+    "old": [
+      "/images/big_bowl.jpg",
+      "/images/big_bowl_1.jpg",
+      "/images/big_bowl_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/big_bowl.webp",
+      "/uploads/restaurants/big_bowl_1.webp",
+      "/uploads/restaurants/big_bowl_2.webp"
+    ]
+  },
+  "btm_east": {
+    "old": [
+      "/images/btm_east.jpg",
+      "/images/btm_east_1.jpg",
+      "/images/btm_east_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/btm_east.webp",
+      "/uploads/restaurants/btm_east_1.webp",
+      "/uploads/restaurants/btm_east_2.webp"
+    ]
+  },
+  "caiwobaolaiji": {
+    "old": [
+      "/images/caiwobaolaiji.jpg",
+      "/images/caiwobaolaiji_1.jpg",
+      "/images/caiwobaolaiji_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/caiwobaolaiji.webp",
+      "/uploads/restaurants/caiwobaolaiji_1.webp",
+      "/uploads/restaurants/caiwobaolaiji_2.webp"
+    ]
+  },
+  "chaoshan_beef": {
+    "old": [
+      "/images/chaoshan_beef.jpg",
+      "/images/chaoshan_beef_1.jpg",
+      "/images/chaoshan_beef_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chaoshan_beef.webp",
+      "/uploads/restaurants/chaoshan_beef_1.webp",
+      "/uploads/restaurants/chaoshan_beef_2.webp"
+    ]
+  },
+  "chaoshan_hotpot": {
+    "old": [
+      "/images/chaoshan_hotpot.jpg",
+      "/images/chaoshan_hotpot_1.jpg",
+      "/images/chaoshan_hotpot_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chaoshan_hotpot.webp",
+      "/uploads/restaurants/chaoshan_hotpot_1.webp",
+      "/uploads/restaurants/chaoshan_hotpot_2.webp"
+    ]
+  },
+  "chenmapodofu": {
+    "old": [
+      "/images/chenmapodofu.jpg",
+      "/images/chenmapodofu_1.jpg",
+      "/images/chenmapodofu_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chenmapodofu.webp",
+      "/uploads/restaurants/chenmapodofu_1.webp",
+      "/uploads/restaurants/chenmapodofu_2.webp"
+    ]
+  },
+  "chenpenger": {
+    "old": [
+      "/images/chenpenger.jpg",
+      "/images/chenpenger_1.jpg",
+      "/images/chenpenger_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chenpenger.webp",
+      "/uploads/restaurants/chenpenger_1.webp",
+      "/uploads/restaurants/chenpenger_2.webp"
+    ]
+  },
+  "chuanwei": {
+    "old": [
+      "/images/chuanwei.jpg",
+      "/images/chuanwei_1.jpg",
+      "/images/chuanwei_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chuanwei.webp",
+      "/uploads/restaurants/chuanwei_1.webp",
+      "/uploads/restaurants/chuanwei_2.webp"
+    ]
+  },
+  "chuiyanneo": {
+    "old": [
+      "/images/chuiyanneo.jpg",
+      "/images/chuiyanneo_1.jpg",
+      "/images/chuiyanneo_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/chuiyanneo.webp",
+      "/uploads/restaurants/chuiyanneo_1.webp",
+      "/uploads/restaurants/chuiyanneo_2.webp"
+    ]
+  },
+  "dameile": {
+    "old": [
+      "/images/dameile.jpg",
+      "/images/dameile_1.jpg",
+      "/images/dameile_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/dameile.webp",
+      "/uploads/restaurants/dameile_1.webp",
+      "/uploads/restaurants/dameile_2.webp"
+    ]
+  },
+  "diandodei": {
+    "old": [
+      "/images/diandodei.jpg",
+      "/images/diandodei_1.jpg",
+      "/images/diandodei_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/diandodei.webp",
+      "/uploads/restaurants/diandodei_1.webp",
+      "/uploads/restaurants/diandodei_2.webp"
+    ]
+  },
+  "dingjiashurou": {
+    "old": [
+      "/images/dingjiashurou.jpg",
+      "/images/dingjiashurou_1.jpg",
+      "/images/dingjiashurou_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/dingjiashurou.webp",
+      "/uploads/restaurants/dingjiashurou_1.webp",
+      "/uploads/restaurants/dingjiashurou_2.webp"
+    ]
+  },
+  "dogignore": {
+    "old": [
+      "/images/dogignore.jpg",
+      "/images/dogignore_1.jpg",
+      "/images/dogignore_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/dogignore.webp",
+      "/uploads/restaurants/dogignore_1.webp",
+      "/uploads/restaurants/dogignore_2.webp"
+    ]
+  },
+  "dumpling": {
+    "old": [
+      "/images/dumpling.jpg",
+      "/images/dumpling_1.jpg",
+      "/images/dumpling_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/dumpling.webp",
+      "/uploads/restaurants/dumpling_1.webp",
+      "/uploads/restaurants/dumpling_2.webp"
+    ]
+  },
+  "feidachu": {
+    "old": [
+      "/images/feidachu.jpg",
+      "/images/feidachu_1.jpg",
+      "/images/feidachu_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/feidachu.webp",
+      "/uploads/restaurants/feidachu_1.webp",
+      "/uploads/restaurants/feidachu_2.webp"
+    ]
+  },
+  "guangzhojiujia": {
+    "old": [
+      "/images/guangzhojiujia.jpg",
+      "/images/guangzhojiujia_1.jpg",
+      "/images/guangzhojiujia_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/guangzhojiujia.webp",
+      "/uploads/restaurants/guangzhojiujia_1.webp",
+      "/uploads/restaurants/guangzhojiujia_2.webp"
+    ]
+  },
+  "guilintin": {
+    "old": [
+      "/images/guilintin.jpg",
+      "/images/guilintin_1.jpg",
+      "/images/guilintin_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/guilintin.webp",
+      "/uploads/restaurants/guilintin_1.webp",
+      "/uploads/restaurants/guilintin_2.webp"
+    ]
+  },
+  "haidilao": {
+    "old": [
+      "/images/haidilao.jpg",
+      "/images/haidilao_1.jpg",
+      "/images/haidilao_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/haidilao.webp",
+      "/uploads/restaurants/haidilao_1.webp",
+      "/uploads/restaurants/haidilao_2.webp"
+    ]
+  },
+  "hangzhou_food": {
+    "old": [
+      "/images/hangzhou_food.jpg",
+      "/images/hangzhou_food_1.jpg",
+      "/images/hangzhou_food_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/hangzhou_food.webp",
+      "/uploads/restaurants/hangzhou_food_1.webp",
+      "/uploads/restaurants/hangzhou_food_2.webp"
+    ]
+  },
+  "hongqicai": {
+    "old": [
+      "/images/hongqicai.jpg",
+      "/images/hongqicai_1.jpg",
+      "/images/hongqicai_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/hongqicai.webp",
+      "/uploads/restaurants/hongqicai_1.webp",
+      "/uploads/restaurants/hongqicai_2.webp"
+    ]
+  },
+  "huamei_east": {
+    "old": [
+      "/images/huamei_east.jpg",
+      "/images/huamei_east_1.jpg",
+      "/images/huamei_east_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/huamei_east.webp",
+      "/uploads/restaurants/huamei_east_1.webp",
+      "/uploads/restaurants/huamei_east_2.webp"
+    ]
+  },
+  "huangfaner": {
+    "old": [
+      "/images/huangfaner.jpg",
+      "/images/huangfaner_1.jpg",
+      "/images/huangfaner_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/huangfaner.webp",
+      "/uploads/restaurants/huangfaner_1.webp",
+      "/uploads/restaurants/huangfaner_2.webp"
+    ]
+  },
+  "hudafanguan": {
+    "old": [
+      "/images/hudafanguan.jpg",
+      "/images/hudafanguan_1.jpg",
+      "/images/hudafanguan_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/hudafanguan.webp",
+      "/uploads/restaurants/hudafanguan_1.webp",
+      "/uploads/restaurants/hudafanguan_2.webp"
+    ]
+  },
+  "huguoshi_snake": {
+    "old": [
+      "/images/huguoshi_snake.jpg",
+      "/images/huguoshi_snake_1.jpg",
+      "/images/huguoshi_snake_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/huguoshi_snake.webp",
+      "/uploads/restaurants/huguoshi_snake_1.webp",
+      "/uploads/restaurants/huguoshi_snake_2.webp"
+    ]
+  },
+  "Japan_food": {
+    "old": [
+      "/images/Japan_food.jpg",
+      "/images/Japan_food_1.jpg",
+      "/images/Japan_food_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/Japan_food.webp",
+      "/uploads/restaurants/Japan_food_1.webp",
+      "/uploads/restaurants/Japan_food_2.webp"
+    ]
+  },
+  "jiasan": {
+    "old": [
+      "/images/jiasan.jpg",
+      "/images/jiasan_1.jpg",
+      "/images/jiasan_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/jiasan.webp",
+      "/uploads/restaurants/jiasan_1.webp",
+      "/uploads/restaurants/jiasan_2.webp"
+    ]
+  },
+  "kaojiangyu": {
+    "old": [
+      "/images/kaojiangyu.jpg",
+      "/images/kaojiangyu_1.jpg",
+      "/images/kaojiangyu_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/kaojiangyu.webp",
+      "/uploads/restaurants/kaojiangyu_1.webp",
+      "/uploads/restaurants/kaojiangyu_2.webp"
+    ]
+  },
+  "lanzhou_noodles": {
+    "old": [
+      "/images/lanzhou_noodles.jpg",
+      "/images/lanzhou_noodles_1.jpg",
+      "/images/lanzhou_noodles_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/lanzhou_noodles.webp",
+      "/uploads/restaurants/lanzhou_noodles_1.webp",
+      "/uploads/restaurants/lanzhou_noodles_2.webp"
+    ]
+  },
+  "laochujia": {
+    "old": [
+      "/images/laochujia.jpg",
+      "/images/laochujia_1.jpg",
+      "/images/laochujia_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/laochujia.webp",
+      "/uploads/restaurants/laochujia_1.webp",
+      "/uploads/restaurants/laochujia_2.webp"
+    ]
+  },
+  "laoliujiapaomo": {
+    "old": [
+      "/images/laoliujiapaomo.jpg",
+      "/images/laoliujiapaomo_1.jpg",
+      "/images/laoliujiapaomo_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/laoliujiapaomo.webp",
+      "/uploads/restaurants/laoliujiapaomo_1.webp",
+      "/uploads/restaurants/laoliujiapaomo_2.webp"
+    ]
+  },
+  "laomipaomo": {
+    "old": [
+      "/images/laomipaomo.jpg",
+      "/images/laomipaomo_1.jpg",
+      "/images/laomipaomo_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/laomipaomo.webp",
+      "/uploads/restaurants/laomipaomo_1.webp",
+      "/uploads/restaurants/laomipaomo_2.webp"
+    ]
+  },
+  "laorenyi": {
+    "old": [
+      "/images/laorenyi.jpg",
+      "/images/laorenyi_1.jpg",
+      "/images/laorenyi_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/laorenyi.webp",
+      "/uploads/restaurants/laorenyi_1.webp",
+      "/uploads/restaurants/laorenyi_2.webp"
+    ]
+  },
+  "laozhenxin": {
+    "old": [
+      "/images/laozhenxin.jpg",
+      "/images/laozhenxin_1.jpg",
+      "/images/laozhenxin_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/laozhenxin.webp",
+      "/uploads/restaurants/laozhenxin_1.webp",
+      "/uploads/restaurants/laozhenxin_2.webp"
+    ]
+  },
+  "lianxianlo": {
+    "old": [
+      "/images/lianxianlo.jpg",
+      "/images/lianxianlo_1.jpg",
+      "/images/lianxianlo_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/lianxianlo.webp",
+      "/uploads/restaurants/lianxianlo_1.webp",
+      "/uploads/restaurants/lianxianlo_2.webp"
+    ]
+  },
+  "lolan_kaorou": {
+    "old": [
+      "/images/lolan_kaorou.jpg",
+      "/images/lolan_kaorou_1.jpg",
+      "/images/lolan_kaorou_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/lolan_kaorou.webp",
+      "/uploads/restaurants/lolan_kaorou_1.webp",
+      "/uploads/restaurants/lolan_kaorou_2.webp"
+    ]
+  },
+  "louwailou": {
+    "old": [
+      "/images/louwailou.jpg",
+      "/images/louwailou_1.jpg",
+      "/images/louwailou_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/louwailou.webp",
+      "/uploads/restaurants/louwailou_1.webp",
+      "/uploads/restaurants/louwailou_2.webp"
+    ]
+  },
+  "lubolang": {
+    "old": [
+      "/images/lubolang.jpg",
+      "/images/lubolang_1.jpg",
+      "/images/lubolang_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/lubolang.webp",
+      "/uploads/restaurants/lubolang_1.webp",
+      "/uploads/restaurants/lubolang_2.webp"
+    ]
+  },
+  "mafenghua": {
+    "old": [
+      "/images/mafenghua.jpg",
+      "/images/mafenghua_1.jpg",
+      "/images/mafenghua_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/mafenghua.webp",
+      "/uploads/restaurants/mafenghua_1.webp",
+      "/uploads/restaurants/mafenghua_2.webp"
+    ]
+  },
+  "mahongpaomo": {
+    "old": [
+      "/images/mahongpaomo.jpg",
+      "/images/mahongpaomo_1.jpg",
+      "/images/mahongpaomo_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/mahongpaomo.webp",
+      "/uploads/restaurants/mahongpaomo_1.webp",
+      "/uploads/restaurants/mahongpaomo_2.webp"
+    ]
+  },
+  "maolongcan": {
+    "old": [
+      "/images/maolongcan.jpg",
+      "/images/maolongcan_1.jpg",
+      "/images/maolongcan_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/maolongcan.webp",
+      "/uploads/restaurants/maolongcan_1.webp",
+      "/uploads/restaurants/maolongcan_2.webp"
+    ]
+  },
+  "mawangzi": {
+    "old": [
+      "/images/mawangzi.jpg",
+      "/images/mawangzi_1.jpg",
+      "/images/mawangzi_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/mawangzi.webp",
+      "/uploads/restaurants/mawangzi_1.webp",
+      "/uploads/restaurants/mawangzi_2.webp"
+    ]
+  },
+  "nanxiangbaozi": {
+    "old": [
+      "/images/nanxiangbaozi.jpg",
+      "/images/nanxiangbaozi_1.jpg",
+      "/images/nanxiangbaozi_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/nanxiangbaozi.webp",
+      "/uploads/restaurants/nanxiangbaozi_1.webp",
+      "/uploads/restaurants/nanxiangbaozi_2.webp"
+    ]
+  },
+  "nujieqingzhen": {
+    "old": [
+      "/images/nujieqingzhen.jpg",
+      "/images/nujieqingzhen_1.jpg",
+      "/images/nujieqingzhen_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/nujieqingzhen.webp",
+      "/uploads/restaurants/nujieqingzhen_1.webp",
+      "/uploads/restaurants/nujieqingzhen_2.webp"
+    ]
+  },
+  "quanjude_duck": {
+    "old": [
+      "/images/quanjude_duck.jpg",
+      "/images/quanjude_duck_1.jpg",
+      "/images/quanjude_duck_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/quanjude_duck.webp",
+      "/uploads/restaurants/quanjude_duck_1.webp",
+      "/uploads/restaurants/quanjude_duck_2.webp"
+    ]
+  },
+  "shanhedun": {
+    "old": [
+      "/images/shanhedun.jpg",
+      "/images/shanhedun_1.jpg",
+      "/images/shanhedun_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/shanhedun.webp",
+      "/uploads/restaurants/shanhedun_1.webp",
+      "/uploads/restaurants/shanhedun_2.webp"
+    ]
+  },
+  "shiji_duck": {
+    "old": [
+      "/images/shiji_duck.jpg",
+      "/images/shiji_duck_1.jpg",
+      "/images/shiji_duck_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/shiji_duck.webp",
+      "/uploads/restaurants/shiji_duck_1.webp",
+      "/uploads/restaurants/shiji_duck_2.webp"
+    ]
+  },
+  "shuende": {
+    "old": [
+      "/images/shuende.jpg",
+      "/images/shuende_1.jpg",
+      "/images/shuende_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/shuende.webp",
+      "/uploads/restaurants/shuende_1.webp",
+      "/uploads/restaurants/shuende_2.webp"
+    ]
+  },
+  "sichuan_hotpot": {
+    "old": [
+      "/images/sichuan_hotpot.jpg",
+      "/images/sichuan_hotpot_1.jpg",
+      "/images/sichuan_hotpot_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/sichuan_hotpot.webp",
+      "/uploads/restaurants/sichuan_hotpot_1.webp",
+      "/uploads/restaurants/sichuan_hotpot_2.webp"
+    ]
+  },
+  "silubeimu": {
+    "old": [
+      "/images/silubeimu.jpg",
+      "/images/silubeimu_1.jpg",
+      "/images/silubeimu_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/silubeimu.webp",
+      "/uploads/restaurants/silubeimu_1.webp",
+      "/uploads/restaurants/silubeimu_2.webp"
+    ]
+  },
+  "sizhaoer": {
+    "old": [
+      "/images/sizhaoer.jpg",
+      "/images/sizhaoer_1.jpg",
+      "/images/sizhaoer_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/sizhaoer.webp",
+      "/uploads/restaurants/sizhaoer_1.webp",
+      "/uploads/restaurants/sizhaoer_2.webp"
+    ]
+  },
+  "stonegate": {
+    "old": [
+      "/images/stonegate.jpg",
+      "/images/stonegate_1.jpg",
+      "/images/stonegate_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/stonegate.webp",
+      "/uploads/restaurants/stonegate_1.webp",
+      "/uploads/restaurants/stonegate_2.webp"
+    ]
+  },
+  "taotaoju": {
+    "old": [
+      "/images/taotaoju.jpg",
+      "/images/taotaoju_1.jpg",
+      "/images/taotaoju_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/taotaoju.webp",
+      "/uploads/restaurants/taotaoju_1.webp",
+      "/uploads/restaurants/taotaoju_2.webp"
+    ]
+  },
+  "tiantailou": {
+    "old": [
+      "/images/tiantailou.jpg",
+      "/images/tiantailou_1.jpg",
+      "/images/tiantailou_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/tiantailou.webp",
+      "/uploads/restaurants/tiantailou_1.webp",
+      "/uploads/restaurants/tiantailou_2.webp"
+    ]
+  },
+  "wenlou": {
+    "old": [
+      "/images/wenlou.jpg",
+      "/images/wenlou_1.jpg",
+      "/images/wenlou_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/wenlou.webp",
+      "/uploads/restaurants/wenlou_1.webp",
+      "/uploads/restaurants/wenlou_2.webp"
+    ]
+  },
+  "xiangwei_people": {
+    "old": [
+      "/images/xiangwei_people.jpg",
+      "/images/xiangwei_people_1.jpg",
+      "/images/xiangwei_people_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xiangwei_people.webp",
+      "/uploads/restaurants/xiangwei_people_1.webp",
+      "/uploads/restaurants/xiangwei_people_2.webp"
+    ]
+  },
+  "xibei_noodles": {
+    "old": [
+      "/images/xibei_noodles.jpg",
+      "/images/xibei_noodles_1.jpg",
+      "/images/xibei_noodles_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xibei_noodles.webp",
+      "/uploads/restaurants/xibei_noodles_1.webp",
+      "/uploads/restaurants/xibei_noodles_2.webp"
+    ]
+  },
+  "xiezhan": {
+    "old": [
+      "/images/xiezhan.jpg",
+      "/images/xiezhan_1.jpg",
+      "/images/xiezhan_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xiezhan.webp",
+      "/uploads/restaurants/xiezhan_1.webp",
+      "/uploads/restaurants/xiezhan_2.webp"
+    ]
+  },
+  "xinfacha": {
+    "old": [
+      "/images/xinfacha.jpg",
+      "/images/xinfacha_1.jpg",
+      "/images/xinfacha_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xinfacha.webp",
+      "/uploads/restaurants/xinfacha_1.webp",
+      "/uploads/restaurants/xinfacha_2.webp"
+    ]
+  },
+  "xinjiang_chicken": {
+    "old": [
+      "/images/xinjiang_chicken.jpg",
+      "/images/xinjiang_chicken_1.jpg",
+      "/images/xinjiang_chicken_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xinjiang_chicken.webp",
+      "/uploads/restaurants/xinjiang_chicken_1.webp",
+      "/uploads/restaurants/xinjiang_chicken_2.webp"
+    ]
+  },
+  "xinzhoji": {
+    "old": [
+      "/images/xinzhoji.jpg",
+      "/images/xinzhoji_1.jpg",
+      "/images/xinzhoji_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/xinzhoji.webp",
+      "/uploads/restaurants/xinzhoji_1.webp",
+      "/uploads/restaurants/xinzhoji_2.webp"
+    ]
+  },
+  "yuewei": {
+    "old": [
+      "/images/yuewei.jpg",
+      "/images/yuewei_1.jpg",
+      "/images/yuewei_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/yuewei.webp",
+      "/uploads/restaurants/yuewei_1.webp",
+      "/uploads/restaurants/yuewei_2.webp"
+    ]
+  },
+  "yuezhen": {
+    "old": [
+      "/images/yuezhen.jpg",
+      "/images/yuezhen_1.jpg",
+      "/images/yuezhen_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/yuezhen.webp",
+      "/uploads/restaurants/yuezhen_1.webp",
+      "/uploads/restaurants/yuezhen_2.webp"
+    ]
+  },
+  "yuloudong": {
+    "old": [
+      "/images/yuloudong.jpg",
+      "/images/yuloudong_1.jpg",
+      "/images/yuloudong_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/yuloudong.webp",
+      "/uploads/restaurants/yuloudong_1.webp",
+      "/uploads/restaurants/yuloudong_2.webp"
+    ]
+  },
+  "zhiweiguan": {
+    "old": [
+      "/images/zhiweiguan.jpg",
+      "/images/zhiweiguan_1.jpg",
+      "/images/zhiweiguan_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/zhiweiguan.webp",
+      "/uploads/restaurants/zhiweiguan_1.webp",
+      "/uploads/restaurants/zhiweiguan_2.webp"
+    ]
+  },
+  "zhong_dumpligs": {
+    "old": [
+      "/images/zhong_dumpligs.jpg",
+      "/images/zhong_dumpligs_1.jpg",
+      "/images/zhong_dumpligs_2.jpg"
+    ],
+    "new": [
+      "/uploads/restaurants/zhong_dumpligs.webp",
+      "/uploads/restaurants/zhong_dumpligs_1.webp",
+      "/uploads/restaurants/zhong_dumpligs_2.webp"
+    ]
+  }
+}
