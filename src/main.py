@@ -209,7 +209,7 @@ class GraphService:
 
     # 运行指定节点：本地/HTTP 通用
     async def run_node(self, node_id: str, payload: Dict[str, Any], ctx=None) -> Any:
-        if ctx is None or Context.run_id == "":
+        if ctx is None or ctx.run_id == "":
             ctx = new_context(method="node_run")
 
         _graph = self._get_graph()
@@ -232,14 +232,15 @@ class GraphService:
     def graph_inout_schema(self) -> Any:
         if graph_helper.is_agent_proj():
             return {"input_schema": {}, "output_schema": {}}
-        builder = getattr(self._get_graph(), 'builder', None)
+        _graph = self._get_graph()
+        builder = getattr(_graph, 'builder', None)
         if builder is not None:
-            input_cls = getattr(builder, 'input_schema', None) or self.graph.get_input_schema()
-            output_cls = getattr(builder, 'output_schema', None) or self.graph.get_output_schema()
+            input_cls = getattr(builder, 'input_schema', None) or _graph.get_input_schema()
+            output_cls = getattr(builder, 'output_schema', None) or _graph.get_output_schema()
         else:
             logger.warning(f"No builder input schema found for graph_inout_schema, using graph input schema instead")
-            input_cls = self.graph.get_input_schema()
-            output_cls = self.graph.get_output_schema()
+            input_cls = _graph.get_input_schema()
+            output_cls = _graph.get_output_schema()
 
         return {
             "input_schema": input_cls.model_json_schema(), 
@@ -366,14 +367,13 @@ async def http_get_task(task_id: str) -> dict:
 HEADER_X_RUN_ID = "x-run-id"
 @app.post("/run")
 async def http_run(request: Request) -> Dict[str, Any]:
-    global result
     raw_body = await request.body()
     try:
         body_text = raw_body.decode("utf-8")
     except Exception as e:
         body_text = str(raw_body)
         raise HTTPException(status_code=400,
-                            detail=f"Invalid JSON format: {body_text}, traceback: {traceback.format_exc()}, error: {e}")
+        detail=f"Invalid JSON format: {body_text}, traceback: {traceback.format_exc()}, error: {e}")
 
     ctx = new_context(method="run", headers=request.headers)
     # 优先使用上游指定的 run_id，保证 cancel 能精确匹配
